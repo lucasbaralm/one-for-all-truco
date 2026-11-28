@@ -54,3 +54,55 @@ export async function checkSupabase(): Promise<boolean> {
   if (!url) return false;
   return responds(`${url}/auth/v1/health`, { headers: key ? { apikey: key } : {} }, (res) => res.status < 500);
 }
+
+// ── Waking a paused Supabase ────────────────────────────────────────────────
+// When the site sees Supabase down, it asks the room server Worker to restore the project (POST /wake-supabase, see
+// party/supabaseWake.ts) and shows the progress until Supabase answers again.
+
+/** The Worker's answer (it never sends error details). */
+export interface WakeReply {
+  action: "skipped" | "none" | "restore_requested" | "error";
+  status?: string;
+}
+
+/** What the screen shows: coming back, still pausing (a restore follows), or nothing we can do from here. */
+export type WakePhase = "waking" | "pausing" | "unavailable";
+
+// Project statuses that end with the project up again (a restore was requested or it is already starting).
+const WAKING_STATUSES = new Set(["INACTIVE", "RESTORING", "COMING_UP", "RESTARTING", "ACTIVE_HEALTHY", "ACTIVE_UNHEALTHY", "UPGRADING", "RESIZING"]);
+const PAUSING_STATUSES = new Set(["PAUSING", "GOING_DOWN"]);
+
+export function wakePhase(reply: WakeReply | null): WakePhase {
+  if (!reply) return "unavailable";
+  if (reply.action === "restore_requested") return "waking";
+  if (reply.action === "none" && reply.status) {
+    if (WAKING_STATUSES.has(reply.status)) return "waking";
+    if (PAUSING_STATUSES.has(reply.status)) return "pausing";
+  }
+  // no access token on the Worker, an API error, a failed restore, or the Worker reaches Supabase fine
+  return "unavailable";
+}
+
+/** Asks the Worker to wake Supabase; null when the Worker can't be reached or answers badly. */
+export async function requestSupabaseWake(): Promise<WakeReply | null> {
+  const base = partyBaseUrl();
+  if (!base) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const res = await fetch(`${base}/wake-supabase`, { method: "POST", signal: controller.signal, cache: "no-store" });
+    if (!res.ok) return null;
+    return (await res.json()) as WakeReply;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** "45 s", "1 min 05 s": how long the screen has been waiting for Supabase to come back. */
+export function elapsedLabel(ms: number): string {
+  const secs = Math.max(0, Math.floor(ms / 1000));
+  if (secs < 60) return `${secs} s`;
+  return `${Math.floor(secs / 60)} min ${String(secs % 60).padStart(2, "0")} s`;
+}

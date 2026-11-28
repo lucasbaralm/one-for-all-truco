@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkParty, checkSupabase, partyBaseUrl, partyHost } from "./services";
+import { checkParty, checkSupabase, elapsedLabel, partyBaseUrl, partyHost, requestSupabaseWake, wakePhase } from "./services";
 
 // The "is the service up?" tests that feed the menu warning and the
 // rooms' panel. The fetch is fake: answering, failing or never answering.
@@ -122,5 +122,41 @@ describe("checkSupabase", () => {
     vi.stubGlobal("fetch", fetchMock);
     expect(await checkSupabase()).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("religar o Supabase pausado (o que a tela mostra)", () => {
+  it("restore pedido ou projeto voltando = religando; pausando = esperando pausar; o resto = nada a fazer daqui", () => {
+    expect(wakePhase({ action: "restore_requested", status: "INACTIVE" })).toBe("waking");
+    for (const status of ["INACTIVE", "RESTORING", "COMING_UP", "ACTIVE_HEALTHY"]) expect(wakePhase({ action: "none", status })).toBe("waking");
+    expect(wakePhase({ action: "none", status: "PAUSING" })).toBe("pausing");
+    expect(wakePhase({ action: "none", status: "RESTORE_FAILED" })).toBe("unavailable");
+    expect(wakePhase({ action: "skipped" })).toBe("unavailable");
+    expect(wakePhase({ action: "error" })).toBe("unavailable");
+    expect(wakePhase({ action: "none" })).toBe("unavailable"); // the Worker reaches Supabase fine
+    expect(wakePhase(null)).toBe("unavailable");
+  });
+
+  it("pede ao Worker com POST /wake-supabase e devolve a resposta", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ action: "restore_requested", status: "INACTIVE" }), { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    expect(await requestSupabaseWake()).toEqual({ action: "restore_requested", status: "INACTIVE" });
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://localhost:1999/wake-supabase");
+    expect(init.method).toBe("POST");
+  });
+
+  it("Worker fora do ar ou respondendo erro: null", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
+    expect(await requestSupabaseWake()).toBeNull();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 500 })));
+    expect(await requestSupabaseWake()).toBeNull();
+  });
+
+  it("tempo de espera legível", () => {
+    expect(elapsedLabel(0)).toBe("0 s");
+    expect(elapsedLabel(45_400)).toBe("45 s");
+    expect(elapsedLabel(65_000)).toBe("1 min 05 s");
+    expect(elapsedLabel(-5)).toBe("0 s");
   });
 });

@@ -3,7 +3,16 @@
 import { useRouter } from "next/navigation";
 import { Loader2, ServerCrash } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PARTY_DOWN_TITLE, SUPABASE_DOWN_TITLE, useServiceStatus } from "@/components/ServiceStatus";
+import {
+  PARTY_DOWN_TITLE,
+  SUPABASE_DOWN_TITLE,
+  SUPABASE_PAUSING_DETAIL,
+  SUPABASE_PAUSING_TITLE,
+  SUPABASE_WAKING_DETAIL,
+  SUPABASE_WAKING_TITLE,
+  WakeProgress,
+  useServiceStatus,
+} from "@/components/ServiceStatus";
 import type { RoomStatus } from "@/lib/party/usePartyRoom";
 
 /**
@@ -24,8 +33,10 @@ export function ConnectionProblem({
   backLabel: string;
 }) {
   const router = useRouter();
-  const { party, supabase, rechecking } = useServiceStatus();
+  const { party, supabase, rechecking, wake } = useServiceStatus();
   const checking = party === "checking" || supabase === "checking";
+  // Supabase down and the room server already asked for the paused project to come back: show the progress.
+  const waking = !checking && party !== "down" && supabase === "down" && wake !== null && wake.phase !== "unavailable";
 
   let title: string;
   let detail: string;
@@ -38,6 +49,9 @@ export function ConnectionProblem({
       process.env.NODE_ENV !== "production"
         ? "Não consegui falar com o servidor de jogo. Rode `npm run party:dev` no terminal. Esta tela conecta sozinha quando ele voltar."
         : "Não consegui falar com o servidor de jogo. Esta tela conecta sozinha quando ele voltar.";
+  } else if (waking) {
+    title = wake.phase === "waking" ? SUPABASE_WAKING_TITLE : SUPABASE_PAUSING_TITLE;
+    detail = wake.phase === "waking" ? SUPABASE_WAKING_DETAIL : SUPABASE_PAUSING_DETAIL;
   } else if (supabase === "down") {
     title = SUPABASE_DOWN_TITLE;
     detail = "Sem o Supabase o servidor de jogo não consegue validar o seu login. Tente de novo em instantes.";
@@ -53,14 +67,23 @@ export function ConnectionProblem({
     detail = "Os servidores respondem, mas a sala ainda não abriu. Tentando de novo.";
   }
 
-  const failing = party === "down" || supabase === "down" || status === "unauthorized" || status === "auth_unavailable";
+  const failing = !waking && (party === "down" || supabase === "down" || status === "unauthorized" || status === "auth_unavailable");
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
-      {failing ? <ServerCrash className="h-12 w-12 text-amber-400" /> : <Loader2 className="h-10 w-10 animate-spin text-red-500" />}
+      {failing ? (
+        <ServerCrash className="h-12 w-12 text-amber-400" />
+      ) : (
+        <Loader2 className={`h-10 w-10 animate-spin ${waking ? "text-amber-400" : "text-red-500"}`} />
+      )}
       <div className="space-y-1">
         <p className="text-xl font-black text-white">{title}</p>
         <p className="max-w-sm text-sm text-zinc-400">{detail}</p>
       </div>
+      {waking && (
+        <div className="w-full max-w-xs">
+          <WakeProgress since={wake.since} tone="zinc" />
+        </div>
+      )}
       <div className="flex flex-wrap justify-center gap-2">
         {status === "unauthorized" ? (
           <Button onClick={() => router.push("/")}>Entrar de novo</Button>

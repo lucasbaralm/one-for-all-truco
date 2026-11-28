@@ -4,6 +4,7 @@ import {
   KICKED_CLOSE_CODE,
   UNAUTHORIZED_CLOSE_CODE,
 } from "../src/lib/party-codes";
+import { type WakeEnv, wakeSupabase } from "./supabaseWake";
 
 // Base of the room servers for games with rooms (Ludo, Dobble...). Each game brings only
 // what is its own: the controller (rules), how to serialize the state for the
@@ -16,7 +17,7 @@ import {
 //  • state saved in the room's own storage (no new Supabase table) and
 //    result written to match_history.
 
-export type GameRoomEnv = { SUPABASE_URL: string; SUPABASE_ANON_KEY: string };
+export type GameRoomEnv = WakeEnv;
 
 /** What the base needs from a game controller. */
 export interface RoomController<S> {
@@ -127,8 +128,11 @@ export abstract class GameRoom<S> implements RoomHandler {
     );
     const result = await auth;
     if ("error" in result) {
-      if (result.error === "unavailable") connection.close(AUTH_UNAVAILABLE_CLOSE_CODE, "auth_unavailable");
-      else connection.close(UNAUTHORIZED_CLOSE_CODE, "unauthorized");
+      if (result.error === "unavailable") {
+        connection.close(AUTH_UNAVAILABLE_CLOSE_CODE, "auth_unavailable");
+        // Supabase may be a paused project: ask for a restore (no-op without the access token; throttled).
+        void wakeSupabase(this.env).catch(() => {});
+      } else connection.close(UNAUTHORIZED_CLOSE_CODE, "unauthorized");
       return;
     }
     connection.setState({ username: result.username } satisfies ConnState);
