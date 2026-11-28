@@ -1,11 +1,11 @@
-// Controlador de uma sala de Uno: guarda o UnoState, aplica as ações dos
-// jogadores (com permissões) e dirige o que acontece sozinho — bots jogando,
-// bots "pegando" quem esqueceu o UNO, e um bot jogando por quem caiu da
-// conexão. Roda no room server (party/uno.ts).
+// Controller of an Uno room: holds the UnoState, applies the players'
+// actions (with permissions) and drives what happens on its own: bots playing,
+// bots "catching" whoever forgot UNO, and a bot playing for whoever dropped from the
+// connection. Runs on the room server (party/uno.ts).
 //
-// É por turnos como o Ludo (uma ação automática por vez), mais os "pegadores":
-// quando alguém fica com 1 carta sem gritar UNO, cada bot agenda a própria
-// reação — quem chegar primeiro pega.
+// It is turn based like Ludo (one automatic action at a time), plus the "catchers":
+// when someone is left with 1 card without shouting UNO, each bot schedules its own
+// reaction: whoever arrives first catches.
 
 import { UNO_COLORS } from "./cards";
 import { BotAction, chooseBotAction } from "./bot";
@@ -46,7 +46,7 @@ const between = (rng: Rng, min: number, max: number) => min + rng() * (max - min
 const toMessage = (a: BotAction): UnoClientMessage =>
   a.type === "play" ? { type: "play", card: a.card, color: a.color, uno: a.uno } : a.type === "draw" ? { type: "draw" } : { type: "pass" };
 
-/** A jogada automática da vez (bot ou humano desconectado); null = espera um humano. */
+/** The automatic play of the turn (bot or disconnected human); null = waits for a human. */
 export function nextAutoAction(state: UnoState, rng: Rng = Math.random): AutoAction | null {
   if (state.phase !== "playing") return null;
   const player = currentPlayer(state);
@@ -60,7 +60,7 @@ export function nextAutoAction(state: UnoState, rng: Rng = Math.random): AutoAct
   return null;
 }
 
-/** Os bots que vão tentar pegar quem está com 1 carta e sem UNO, cada um no seu tempo de reação. */
+/** The bots that will try to catch whoever has 1 card and no UNO, each on their own reaction time. */
 export function catchActions(state: UnoState, rng: Rng = Math.random): AutoAction[] {
   if (state.phase !== "playing" || !state.exposed) return [];
   const out: AutoAction[] = [];
@@ -72,7 +72,7 @@ export function catchActions(state: UnoState, rng: Rng = Math.random): AutoActio
   return out;
 }
 
-/** Quanto tempo a animação da última ação leva na tela (o jogo só segue depois). */
+/** How long the animation of the last action takes on screen (the game only continues afterwards). */
 export function settleMs(events: UnoEvent[]): number {
   let ms = 0;
   for (const e of events) {
@@ -84,13 +84,13 @@ export function settleMs(events: UnoEvent[]): number {
 
 export interface UnoControllerOptions {
   rng?: Rng;
-  /** Chamado depois de toda mudança de estado (ação de jogador ou automática). */
+  /** Called after every state change (player or automatic action). */
   onChange?: (state: UnoState) => void;
-  /** Chamado quando o host expulsa alguém (o servidor fecha a conexão dele). */
+  /** Called when the host kicks someone (the server closes their connection). */
   onKick?: (playerId: string) => void;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
-  /** Divide todas as esperas automáticas — só pra teste ponta a ponta; em produção é 1. */
+  /** Divides all automatic waits, only for end-to-end tests; in production it is 1. */
   speed?: number;
 }
 
@@ -121,7 +121,7 @@ export class UnoController {
     this.reschedule(0);
   }
 
-  /** Retoma depois de carregar um estado salvo. */
+  /** Resumes after loading a saved state. */
   resume() {
     this.reschedule(0);
   }
@@ -135,7 +135,7 @@ export class UnoController {
     if (next !== this.state) this.commit(next, 0);
   }
 
-  /** Remove da sala (lobby) ou marca desconectado (partida rolando). */
+  /** Removes from the room (lobby) or marks as disconnected (running game). */
   leave(playerId: string) {
     this.commit(removePlayer(this.state, playerId), 0);
   }
@@ -149,7 +149,7 @@ export class UnoController {
 
     switch (message.type) {
       case "join": {
-        // Sala que já acabou e ficou vazia: quem chega depois recomeça no lobby.
+        // Room that already ended and became empty: whoever arrives later starts over in the lobby.
         const stale = s.phase === "game_over" && !s.players.some((p) => p.id === actorId) && !s.players.some((p) => !p.bot && p.connected);
         result = joinLobby(stale ? returnToLobby(s) : s, { id: actorId, name: message.name, avatarUrl: message.avatarUrl });
         break;
@@ -212,7 +212,7 @@ export class UnoController {
         else result = { ok: true, state: returnToLobby(s) };
         break;
       case "emoji":
-        // efêmero: quem repassa é o servidor, o jogo não muda
+        // ephemeral: the server relays it, the game does not change
         return { ok: true, state: s };
       default:
         result = { ok: false, error: "unknown_message" };
@@ -237,9 +237,9 @@ export class UnoController {
     this.timers.push(this.setTimer(fn, ms / this.speed));
   }
 
-  // Toda mudança de estado cancela tudo que estava agendado e agenda de novo:
-  // a próxima jogada automática e, se alguém está sem UNO, a reação de cada bot.
-  // `settle` dá tempo da animação da ação que acabou de acontecer.
+  // Every state change cancels everything that was scheduled and schedules again:
+  // the next automatic play and, if someone is without UNO, each bot's reaction.
+  // `settle` leaves time for the animation of the action that just happened.
   private reschedule(settle: number) {
     this.clearTimers();
     if (this.paused) return;

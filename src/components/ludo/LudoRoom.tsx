@@ -12,7 +12,7 @@ import LudoGame from "./LudoGame";
 import LudoLobbyRoom from "./LudoLobbyRoom";
 import { LudoUser, isSoloVsBots, useRemoteLudoSession } from "./useLudoSession";
 
-// Depois desse tempo sem conectar, a tela deixa de só girar e diz o que está errado.
+// After this time without connecting, the screen stops just spinning and says what is wrong.
 const SLOW_CONNECT_MS = 5000;
 
 function Connecting({ text }: { text: string }) {
@@ -65,7 +65,7 @@ function LudoOnline({ roomId, user, setup }: { roomId: string; user: LudoUser; s
   }
   if (session.state.phase === "lobby") return <LudoLobbyRoom session={session} roomId={roomId} onExit={exit} />;
 
-  // "Eu contra bots" é uma sala como as outras — só muda o título.
+  // "Eu contra bots" is a room like the others, only the title changes.
   let title = `Sala ${roomId}`;
   if (isSoloVsBots(session.state, session.me)) {
     const bots = session.state.players.filter((p) => p.bot);

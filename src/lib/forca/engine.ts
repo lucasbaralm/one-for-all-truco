@@ -1,22 +1,22 @@
-// Regras da Forca (multiplayer, de 2 a 4 pessoas) como funções puras sobre um ForcaState — mesmo
-// molde dos outros jogos: o room server (party/forca.ts) é a autoridade e roda este código.
+// Rules of Forca (hangman, multiplayer, 2 to 4 people) as pure functions over a ForcaState, same
+// mold as the other games: the room server (party/forca.ts) is the authority and runs this code.
 //
-// Como se joga:
-//  • A cada rodada UMA pessoa escolhe a palavra (ou frase) digitando — sem categoria: a dica a
-//    galera fala na call. As outras tentam acertar, chutando letras na sua vez, e dividem o MESMO
-//    boneco: cada erro desenha mais uma parte (cabeça, tronco, braços, pernas, olhos, nariz, boca
-//    e, por último, o chapéu — com o chapéu a forca fecha).
-//  • Letra certa: +10 pontos por vez que ela aparece. Letra errada: o boneco ganha uma parte.
-//    A vez passa pro próximo a cada chute, acertando ou errando.
-//  • Chute da palavra inteira: acertou, +10 por letra que ainda estava escondida (e a rodada
-//    acaba); errou, o boneco ganha DUAS partes.
-//  • Quem completa a palavra (última letra ou chute certo) ganha +30.
-//  • Quem escolheu ganha 10 por parte do boneco que a mesa precisou desenhar pra descobrir — palavra
-//    difícil paga, mas só se for possível acertar: se o boneco fechar, o escolhedor não ganha nada.
-//  • Cada um escolhe uma vez por volta (na ordem da sala). Depois das rodadas, vence quem tem mais pontos.
+// How to play:
+//  • Each round ONE person chooses the word (or phrase) by typing it, with no category: the hint is
+//    spoken by the group on the call. The others try to guess by picking letters on their turn, and share the SAME
+//    figure: each miss draws one more part (head, torso, arms, legs, eyes, nose, mouth
+//    and, last, the hat; with the hat the gallows closes).
+//  • Right letter: +10 points for each time it appears. Wrong letter: the figure gets a part.
+//    The turn passes to the next person on every guess, hit or miss.
+//  • Whole-word guess: if right, +10 for each letter that was still hidden (and the round
+//    ends); if wrong, the figure gets TWO parts.
+//  • Whoever completes the word (last letter or right guess) gets +30.
+//  • The chooser gets 10 for each figure part the table had to draw to find the word. A
+//    hard word pays, but only if it can be guessed: if the figure closes, the chooser gets nothing.
+//  • Each person chooses once per lap (in room order). After the rounds, whoever has the most points wins.
 //
-// A palavra NUNCA sai do servidor enquanto a rodada está aberta (toView só mostra o que já foi
-// revelado — e a palavra inteira pra quem escolheu).
+// The word NEVER leaves the server while the round is open (toView only shows what has already been
+// revealed, and the whole word for the chooser).
 
 import { ALPHABET, LETTER_ORDER, MAX_WORD_CHARS, normalize, parseWord } from "./words";
 import { TIMING } from "./timing";
@@ -25,32 +25,32 @@ export type ForcaPhase = "lobby" | "choosing" | "playing" | "round_end" | "game_
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
-/** Partes do boneco: cabeça, tronco, 2 braços, 2 pernas, olhos, nariz, boca e chapéu. */
+/** Figure parts: head, torso, 2 arms, 2 legs, eyes, nose, mouth and hat. */
 export const MAX_LIVES = 10;
-/** Partes que um chute errado da palavra inteira desenha. */
+/** Parts that a wrong whole-word guess draws. */
 export const WORD_PENALTY = 2;
 export const LETTER_POINTS = 10;
 export const FINISH_BONUS = 30;
-/** Pontos do escolhedor por parte do boneco desenhada, quando a mesa acerta a palavra. */
+/** Chooser points for each figure part drawn, when the table guesses the word. */
 export const CHOOSER_POINTS_PER_ERROR = 10;
 export const ROUND_CHOICES = [1, 2, 3, 4, 5] as const;
 export const DEFAULT_ROUNDS = 3;
-/** Muda quando o formato do estado salvo muda (uma sala antiga volta pro lobby em vez de quebrar). */
+/** Changes when the saved state format changes (an old room goes back to the lobby instead of breaking). */
 export const FORCA_VERSION = 2;
 
 type Rng = () => number;
 
 export interface ForcaStats {
-  /** Letras certas chutadas (cada chute que acertou). */
+  /** Right letters guessed (each guess that hit). */
   hits: number;
   misses: number;
-  /** Palavras que EU completei como chutador. */
+  /** Words that I completed as a guesser. */
   solved: number;
-  /** Chutes de palavra inteira errados. */
+  /** Wrong whole-word guesses. */
   wordFails: number;
-  /** Palavras que EU escolhi. */
+  /** Words that I chose. */
   chosen: number;
-  /** Palavras que EU escolhi e a mesa não descobriu. */
+  /** Words that I chose and the table did not find out. */
   stumped: number;
 }
 export const emptyStats = (): ForcaStats => ({ hits: 0, misses: 0, solved: 0, wordFails: 0, chosen: 0, stumped: 0 });
@@ -66,20 +66,20 @@ export interface ForcaPlayer {
 export interface Guess {
   letter: string;
   by: string;
-  /** Quantas vezes a letra aparece na palavra (0 = errou). */
+  /** How many times the letter appears in the word (0 = missed). */
   hits: number;
-  /** O servidor chutou por falta de tempo. */
+  /** The server guessed because time ran out. */
   auto?: boolean;
 }
 
 export interface RoundState {
   n: number;
-  /** A palavra/frase com acento — SEGREDO do servidor (e de quem escolheu) até a rodada acabar. */
+  /** The word/phrase with accents: SECRET of the server (and of the chooser) until the round ends. */
   word: string;
-  /** Alinhada com `word`: a letra sem acento em cada caractere, " " nos espaços. */
+  /** Aligned with `word`: the letter without accent at each character, " " at spaces. */
   norm: string;
   guesses: Guess[];
-  /** Partes do boneco que ainda faltam desenhar (de MAX_LIVES a 0). */
+  /** Figure parts still left to draw (from MAX_LIVES down to 0). */
   lives: number;
   status: "playing" | "won" | "lost";
   solvedBy: string | null;
@@ -106,15 +106,15 @@ export interface ForcaState {
   phase: ForcaPhase;
   players: ForcaPlayer[];
   hostId: string | null;
-  /** Quantas palavras tem a partida. */
+  /** How many words the game has. */
   rounds: number;
   roundNo: number;
-  /** Quem escolhe a palavra desta rodada (null no lobby e no fim de jogo). */
+  /** Who chooses this round's word (null in the lobby and at game over). */
   chooserId: string | null;
   round: RoundState | null;
-  /** Índice (em players) de quem age: o escolhedor, enquanto escolhe; o chutador da vez, depois. */
+  /** Index (in players) of who acts: the chooser while choosing; the current guesser afterwards. */
   turn: number;
-  /** Até quando (relógio do servidor, ms) a vez dessa pessoa vale; 0 = sem contagem. */
+  /** Until when (server clock, ms) this person's turn is valid; 0 = no countdown. */
   turnDeadline: number;
   events: ForcaEvent[];
   eventSeq: number;
@@ -184,7 +184,7 @@ export function setPlayerConnected(state: ForcaState, id: string, connected: boo
   return { ...state, players: state.players.map((p) => (p.id === id ? { ...p, connected } : p)) };
 }
 
-/** Tira do lobby; numa partida rolando só marca como desconectado (a vez dele é pulada). */
+/** Removes from the lobby; in a running game it only marks as disconnected (their turn is skipped). */
 export function removePlayer(state: ForcaState, id: string): ForcaState {
   if (state.phase !== "lobby") return setPlayerConnected(state, id, false);
   const players = state.players.filter((p) => p.id !== id);
@@ -201,32 +201,32 @@ export function canStart(state: ForcaState): boolean {
   return state.phase === "lobby" && state.players.length >= MIN_PLAYERS;
 }
 
-// ── Peças do jogo ───────────────────────────────────────────────────────────
+// ── Game pieces ───────────────────────────────────────────────────────────
 
 const wrap = (n: number, i: number) => ((i % n) + n) % n;
 
 export const currentPlayer = (state: ForcaState): ForcaPlayer | undefined => state.players[state.turn];
 export const chooserOf = (state: ForcaState): ForcaPlayer | undefined => state.players.find((p) => p.id === state.chooserId);
 
-/** Letras já chutadas na rodada (sem acento, maiúsculas). */
+/** Letters already guessed in the round (without accent, uppercase). */
 export const triedLetters = (round: RoundState): Set<string> => new Set(round.guesses.map((g) => g.letter));
 
-/** Quantas letras da palavra ainda estão escondidas (contando cada ocorrência; espaço não conta). */
+/** How many letters of the word are still hidden (counting each occurrence; a space does not count). */
 export function hiddenCount(round: RoundState): number {
   const tried = triedLetters(round);
   return [...round.norm].filter((l) => l !== " " && !tried.has(l)).length;
 }
 
 /**
- * A palavra como QUEM CHUTA vê: a letra (com acento) onde já foi revelada, " " nos espaços entre
- * as palavras, null onde ainda está escondida. É a única janela pra palavra secreta.
+ * The word as the GUESSER sees it: the letter (with accent) where it was already revealed, " " at the spaces between
+ * the words, null where it is still hidden. It is the only window to the secret word.
  */
 export function publicPattern(round: RoundState, revealAll = false): (string | null)[] {
   const tried = triedLetters(round);
   return [...round.word].map((ch, i) => (round.norm[i] === " " ? " " : revealAll || tried.has(round.norm[i]) ? ch : null));
 }
 
-/** Próximo a chutar depois de `from`, pulando quem escolheu a palavra. */
+/** Next to guess after `from`, skipping whoever chose the word. */
 function nextGuesser(state: ForcaState, from: number): number {
   const n = state.players.length;
   for (let step = 1; step <= n; step++) {
@@ -238,7 +238,7 @@ function nextGuesser(state: ForcaState, from: number): number {
 
 const indexOfPlayer = (state: ForcaState, id: string | null) => state.players.findIndex((p) => p.id === id);
 
-/** Abre a rodada `n`: o escolhedor da vez tem CHOOSE_MS pra digitar a palavra. */
+/** Opens round `n`: the current chooser has CHOOSE_MS to type the word. */
 function beginChoosing(state: ForcaState, n: number, now: number): ForcaState {
   const chooser = state.players[(n - 1) % state.players.length];
   return {
@@ -273,7 +273,7 @@ export function startGame(state: ForcaState, now = 0): Result {
   );
 }
 
-/** Volta pro lobby depois da partida (revanche), mantendo quem segue conectado. */
+/** Goes back to the lobby after the game (rematch), keeping whoever is still connected. */
 export function returnToLobby(state: ForcaState): ForcaState {
   const players = state.players.filter((p) => p.connected).map((p) => ({ ...p, score: 0 }));
   return {
@@ -299,9 +299,9 @@ const bump = (stats: Record<string, ForcaStats> | undefined, id: string, field: 
 
 const addScore = (players: ForcaPlayer[], id: string | null, points: number) => players.map((p) => (p.id === id ? { ...p, score: p.score + points } : p));
 
-// ── Escolher a palavra ─────────────────────────────────────────────────────
+// ── Choosing the word ─────────────────────────────────────────────────────
 
-/** O escolhedor digita a palavra (ou frase): a rodada começa e a vez vai pro primeiro chutador. */
+/** The chooser types the word (or phrase): the round starts and the turn goes to the first guesser. */
 export function chooseWord(state: ForcaState, playerId: string, raw: string, now: number): Result {
   if (state.phase !== "choosing") return fail("not_choosing");
   if (playerId !== state.chooserId) return fail("not_chooser");
@@ -322,7 +322,7 @@ export function chooseWord(state: ForcaState, playerId: string, raw: string, now
   });
 }
 
-/** O escolhedor demorou (ou saiu): a rodada é pulada, sem pontos pra ninguém. */
+/** The chooser took too long (or left): the round is skipped, with no points for anyone. */
 export function skipChooser(state: ForcaState, now: number): Result {
   if (state.phase !== "choosing" || !state.chooserId) return fail("not_choosing");
   const skipped: ForcaEvent = { t: "skipped", p: state.chooserId };
@@ -330,20 +330,20 @@ export function skipChooser(state: ForcaState, now: number): Result {
   return ok({ ...next, events: [skipped, ...next.events] });
 }
 
-// ── Chutar ─────────────────────────────────────────────────────────────────
+// ── Guessing ─────────────────────────────────────────────────────────────────
 
-/** Fecha a rodada (palavra completa ou boneco completo): a vez e o relógio param até a próxima. */
+/** Closes the round (complete word or complete figure): the turn and the clock stop until the next one. */
 function closeRound(state: ForcaState, round: RoundState, patch: Partial<ForcaState>): ForcaState {
   return { ...state, ...patch, round, phase: "round_end", turnDeadline: 0 };
 }
 
-/** O boneco ficou completo (chapéu e tudo): a rodada acaba sem bônus, e o escolhedor não ganha nada. */
+/** The figure is complete (hat and all): the round ends with no bonus, and the chooser gets nothing. */
 function loseRound(state: ForcaState, round: RoundState, stats: Record<string, ForcaStats> | undefined, events: ForcaEvent[]): ForcaState {
   const withStump = state.chooserId ? bump(stats, state.chooserId, "stumped") : stats;
   return closeRound(state, { ...round, lives: 0, status: "lost" }, { stats: withStump, events: [...events, { t: "lost", word: round.word }], eventSeq: state.eventSeq + 1 });
 }
 
-/** Chute de uma letra (a vez é de quem chuta). `auto` = o servidor chutou por falta de tempo. */
+/** Single-letter guess (it is the guesser's turn). `auto` = the server guessed because time ran out. */
 export function guessLetter(state: ForcaState, playerId: string, rawLetter: string, now: number, auto = false): Result {
   if (state.phase !== "playing" || !state.round) return fail("not_playing");
   const me = currentPlayer(state);
@@ -363,14 +363,14 @@ export function guessLetter(state: ForcaState, playerId: string, rawLetter: stri
     let players = addScore(state.players, playerId, hits * LETTER_POINTS);
     stats = bump(stats, playerId, "hits");
     if (hiddenCount(next) === 0) {
-      // Completou a palavra: bônus de quem completou e pontos do escolhedor (10 por parte do boneco).
+      // Completed the word: bonus for whoever completed it and points for the chooser (10 per figure part).
       const chooserPoints = (MAX_LIVES - round.lives) * CHOOSER_POINTS_PER_ERROR;
       players = addScore(addScore(players, playerId, FINISH_BONUS), state.chooserId, chooserPoints);
       stats = bump(stats, playerId, "solved");
       events.push({ t: "won", p: playerId, points: hits * LETTER_POINTS + FINISH_BONUS, chooser: chooserPoints });
       return ok(closeRound(state, { ...next, status: "won", solvedBy: playerId }, { players, stats, events, eventSeq: state.eventSeq + 1 }));
     }
-    // Acertou a letra: pontua e a vez passa.
+    // Hit the letter: scores and the turn passes.
     return ok({
       ...state,
       players,
@@ -383,7 +383,7 @@ export function guessLetter(state: ForcaState, playerId: string, rawLetter: stri
     });
   }
 
-  // Errou: o boneco ganha uma parte e a vez passa.
+  // Miss: the figure gets a part and the turn passes.
   stats = bump(stats, playerId, "misses");
   const lives = round.lives - 1;
   if (lives <= 0) return ok(loseRound(state, next, stats, events));
@@ -398,7 +398,7 @@ export function guessLetter(state: ForcaState, playerId: string, rawLetter: stri
   });
 }
 
-/** Chute da palavra inteira (espaços e acentos não contam): acerta e leva o resto; erra e o boneco ganha 2 partes. */
+/** Whole-word guess (spaces and accents do not count): a right guess takes what is left; a wrong one gives the figure 2 parts. */
 export function guessWord(state: ForcaState, playerId: string, rawWord: string, now: number): Result {
   if (state.phase !== "playing" || !state.round) return fail("not_playing");
   const me = currentPlayer(state);
@@ -433,7 +433,7 @@ export function guessWord(state: ForcaState, playerId: string, rawWord: string, 
   });
 }
 
-/** Estourou o tempo da vez: chuta uma letra (das mais comuns, com um pouco de sorte) por quem não jogou. */
+/** Turn time ran out: guesses a letter (one of the most common, with a bit of luck) on behalf of whoever did not play. */
 export function timeoutTurn(state: ForcaState, rng: Rng, now: number): Result {
   if (state.phase !== "playing" || !state.round) return fail("not_playing");
   const me = currentPlayer(state);
@@ -441,12 +441,12 @@ export function timeoutTurn(state: ForcaState, rng: Rng, now: number): Result {
   const tried = triedLetters(state.round);
   const free = [...LETTER_ORDER].filter((l) => !tried.has(l));
   if (free.length === 0) return fail("no_letters");
-  // Entre as 5 mais frequentes que ainda não saíram.
+  // Among the 5 most frequent that have not come out yet.
   const pick = free[Math.floor(rng() * Math.min(5, free.length))];
   return guessLetter(state, me.id, pick, now, true);
 }
 
-/** Quem devia chutar caiu da conexão: a vez passa pro próximo chutador, sem castigo. */
+/** Whoever was supposed to guess dropped from the connection: the turn passes to the next guesser, with no penalty. */
 export function skipTurn(state: ForcaState, now: number): Result {
   if (state.phase !== "playing" || !state.round) return fail("not_playing");
   const me = currentPlayer(state);
@@ -460,7 +460,7 @@ export function skipTurn(state: ForcaState, now: number): Result {
   });
 }
 
-// ── Próxima rodada e fim ───────────────────────────────────────────────────
+// ── Next round and end ───────────────────────────────────────────────────
 
 function finishGame(state: ForcaState): ForcaState {
   const standings: Standing[] = state.players
@@ -469,18 +469,18 @@ function finishGame(state: ForcaState): ForcaState {
   return { ...state, phase: "game_over", chooserId: null, turnDeadline: 0, winnerId: standings[0].playerId, standings, events: [], eventSeq: state.eventSeq + 1 };
 }
 
-/** A próxima rodada (outro escolhedor) — ou o fim do jogo, se foi a última. */
+/** The next round (another chooser), or the end of the game if it was the last. */
 function nextRound(state: ForcaState, now: number): ForcaState {
   return state.roundNo < state.rounds ? beginChoosing(state, state.roundNo + 1, now) : finishGame(state);
 }
 
-/** Da rodada parada na mesa pra próxima — ou pro fim do jogo. */
+/** From the round sitting on the table to the next one, or to the end of the game. */
 export function advanceRound(state: ForcaState, now: number): Result {
   if (state.phase !== "round_end" || !state.round) return fail("not_round_end");
   return ok(nextRound(state, now));
 }
 
-// ── O que os clientes enxergam ─────────────────────────────────────────────
+// ── What the clients see ─────────────────────────────────────────────
 
 export interface ForcaPlayerView {
   id: string;
@@ -497,14 +497,14 @@ export interface ForcaView {
   rounds: number;
   roundNo: number;
   chooserId: string | null;
-  /** Letra (com acento) onde já foi revelada, " " nos espaços, null onde está escondida. Vazio enquanto ninguém escolheu. */
+  /** Letter (with accent) where it was already revealed, " " at spaces, null where hidden. Empty while nobody has chosen. */
   pattern: (string | null)[];
   guesses: Guess[];
   lives: number;
   maxLives: number;
   status: "playing" | "won" | "lost" | null;
   solvedBy: string | null;
-  /** A palavra inteira — só pra quem escolheu e, pra todo mundo, depois que a rodada termina. */
+  /** The whole word, only for whoever chose it and, for everyone, after the round ends. */
   word: string | null;
   turn: number;
   turnDeadline: number;
@@ -515,12 +515,12 @@ export interface ForcaView {
   gameNumber: number;
 }
 
-/** A visão de `viewerId` (null = quem só assiste): a palavra é segredo do escolhedor até a rodada acabar. */
+/** The view of `viewerId` (null = someone only watching): the word is the chooser's secret until the round ends. */
 export function toView(state: ForcaState, viewerId: string | null): ForcaView {
   const round = state.round;
   const finished = !!round && round.status !== "playing";
   const seesWord = finished || (viewerId !== null && viewerId === state.chooserId);
-  // O evento `lost` carrega a palavra: só entra depois de a rodada acabar (ou pra quem escolheu).
+  // The `lost` event carries the word: it only goes in after the round ends (or for the chooser).
   const events = state.events.map((e) => (e.t === "lost" && !seesWord ? ({ t: "lost", word: "" } as ForcaEvent) : e));
   return {
     phase: state.phase,

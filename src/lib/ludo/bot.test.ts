@@ -4,14 +4,11 @@ import { IN_BASE, LudoColor } from "./board";
 import { LudoState, createLobby, joinLobby, legalMoves, startGame } from "./engine";
 import { mulberry32 } from "../random";
 
-// A IA dos bots (bot.ts) decidindo em posições montadas à mão. Os pesos exatos
-// podem mudar; o que está fixo aqui é a ORDEM de prioridade que dá sentido ao
-// nível de cada bot.
+// The bots' AI (bot.ts) deciding in hand-built positions. The exact weights
+// may change; what is fixed here is the ORDER of priority that gives meaning to
+// each bot's level.
 
-/**
- * Partida pronta: vez do vermelho, dado `dice`, peças exatamente como pedido
- * (as cores que não aparecem em `pieces` ficam fora da partida).
- */
+/**\n * Ready match: red's turn, die `dice`, pieces exactly as requested\n * (colors that do not appear in `pieces` stay out of the match).\n */
 function position(pieces: Partial<Record<LudoColor, number[]>>, dice: number): LudoState {
   let s = createLobby();
   for (const color of Object.keys(pieces) as LudoColor[]) {
@@ -70,7 +67,7 @@ describe("nível fácil", () => {
       counts.set(piece, (counts.get(piece) ?? 0) + 1);
     }
     expect([...counts.keys()].sort()).toEqual([0, 1, 2]);
-    for (const n of counts.values()) expect(n).toBeGreaterThan(130); // ≈ 200 cada
+    for (const n of counts.values()) expect(n).toBeGreaterThan(130); // ≈ 200 each
   });
 });
 
@@ -88,19 +85,19 @@ describe("níveis médio e difícil — prioridades", () => {
       });
 
       it("capturar uma peça adversária vale mais que andar", () => {
-        // vermelho 17 + 3 = casa 20 do anel = azul no progresso 46 (sozinha, fora de casa segura)
+        // red 17 + 3 = ring square 20 = blue at progress 46 (alone, not on a safe square)
         const s = position({ red: [17, 30, IN_BASE, IN_BASE], blue: [46, IN_BASE, IN_BASE, IN_BASE] }, 3);
         expect(chooseBotMove(s, level, mulberry32(3))).toBe(0);
       });
 
       it("prefere cair numa casa segura (estrela) a andar numa casa comum", () => {
-        // 5 + 3 = 8 (estrela do vermelho); a outra peça só andaria numa casa comum
+        // 5 + 3 = 8 (red's star); the other piece would only land on a common square
         const s = position({ red: [5, 20, IN_BASE, IN_BASE], blue: [IN_BASE, IN_BASE, IN_BASE, IN_BASE] }, 3);
         for (let seed = 0; seed < 25; seed++) expect(chooseBotMove(s, level, mulberry32(seed))).toBe(0);
       });
 
       it("não captura em casa segura (não há o que capturar ali) — joga normal", () => {
-        // estrela do vermelho = casa 8; azul no progresso 34 também está na casa 8
+        // red's star = square 8; blue at progress 34 is also on square 8
         const s = position({ red: [5, 30, IN_BASE, IN_BASE], blue: [34, IN_BASE, IN_BASE, IN_BASE] }, 3);
         const choice = chooseBotMove(s, level, mulberry32(4));
         expect([0, 1]).toContain(choice);
@@ -111,21 +108,21 @@ describe("níveis médio e difícil — prioridades", () => {
 
 describe("nível difícil — enxerga o perigo", () => {
   it("foge com a peça que está na mira de um adversário", () => {
-    // azul no progresso 44 está na casa 18 do anel, 2 casas atrás da peça vermelha em 20
+    // blue at progress 44 is on ring square 18, 2 squares behind the red piece at 20
     const s = position({ red: [20, 30, IN_BASE, IN_BASE], blue: [44, IN_BASE, IN_BASE, IN_BASE] }, 5);
     for (let seed = 0; seed < 30; seed++) expect(chooseBotMove(s, "hard", mulberry32(seed))).toBe(0);
   });
 
   it("não para logo na frente de um adversário quando tem outra jogada segura", () => {
-    // azul na casa 12 (progresso 38): andar 10→14 deixaria a peça 2 casas à frente dele (casa comum);
-    // a outra (28→32) fica longe de todo mundo
+    // blue on square 12 (progress 38): moving 10→14 would leave the piece 2 squares ahead of it (common square);
+    // the other one (28→32) stays far from everyone
     const s = position({ red: [10, 28, IN_BASE, IN_BASE], blue: [38, IN_BASE, IN_BASE, IN_BASE] }, 4);
     for (let seed = 0; seed < 30; seed++) expect(chooseBotMove(s, "hard", mulberry32(seed))).toBe(1);
   });
 
   it("ficar em barreira (duas peças juntas) conta como seguro", () => {
-    // a peça de 20 andando 4 se junta à de 24 (casa comum) e as duas ficam protegidas, mesmo
-    // com o azul logo atrás (casa 18); andar com a de 24 deixaria a de 20 sozinha na mira
+    // the piece at 20 moving 4 joins the one at 24 (common square) and both are protected, even
+    // with blue right behind (square 18); moving the one at 24 would leave the one at 20 alone in the line of fire
     const s = position({ red: [20, 24, IN_BASE, IN_BASE], blue: [44, IN_BASE, IN_BASE, IN_BASE] }, 4);
     for (let seed = 0; seed < 30; seed++) expect(chooseBotMove(s, "hard", mulberry32(seed))).toBe(0);
   });

@@ -2,14 +2,14 @@
 
 import type { Guess } from "@/lib/forca/engine";
 
-// Teclado A–Z (disposição QWERTY, a que o teclado de verdade tem). Cada tecla mostra o que
-// aconteceu com a letra: acertou (verde), errou (vermelho) — e quem chutou, na cor dele.
+// A to Z keyboard (QWERTY layout, the one the real keyboard has). Each key shows what
+// happened with the letter: hit (green), miss (red), and who guessed it, in their color.
 
 const ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
 
 interface ForcaKeyboardProps {
   guesses: Guess[];
-  /** Cor de cada jogador (id → cor), pra marcar quem chutou a letra. */
+  /** Color of each player (id → color), to mark who guessed the letter. */
   colorOf: (playerId: string) => string;
   enabled: boolean;
   onPick: (letter: string) => void;

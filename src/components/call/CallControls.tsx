@@ -3,8 +3,8 @@
 import { Loader2, Mic, MicOff, PhoneOff, Video, VideoOff } from "lucide-react";
 import type { CallApi } from "@/lib/call/useCall";
 
-// Os botões da videochamada: entrar, microfone, câmera e sair. Aparecem no cabeçalho do jogo e no lobby.
-// `compact` = só ícones (cabeçalho, telas estreitas).
+// The videocall buttons: join, microphone, camera and leave. They appear in the game header and in the lobby.
+// `compact` = icons only (header, narrow screens).
 
 const BASE = "flex items-center justify-center gap-1.5 rounded-lg text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 

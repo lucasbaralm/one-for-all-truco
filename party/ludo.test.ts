@@ -4,7 +4,7 @@ import { FakeConn, makeHarness, stubSupabase } from "./test-utils";
 import type { LudoState } from "../src/lib/ludo/engine";
 import { KICKED_CLOSE_CODE } from "../src/lib/ludo/protocol";
 
-// Sala e Supabase "de mentira" vêm de party/test-utils.ts (compartilhado com o Dobble).
+// The "fake" room and Supabase come from party/test-utils.ts (shared with Dobble).
 type Conn = FakeConn;
 const lastState = (c: Conn) => c.last<{ type: string; state: LudoState }>("state")?.state;
 
@@ -135,14 +135,14 @@ describe("lobby e partida", () => {
     vi.advanceTimersByTime(5_000);
     expect(lastState(alice)?.players.map((p) => p.id)).toEqual(["Alice", "Bob"]);
 
-    // volta antes do prazo: mantém a mesma cor
+    // comes back before the deadline: keeps the same color
     const bob2 = await connect("Bob");
     await say(bob2, { type: "join", name: "Bob" });
     vi.advanceTimersByTime(60_000);
     const bobSeat = lastState(alice)?.players.find((p) => p.id === "Bob");
     expect(bobSeat).toMatchObject({ connected: true, color: "blue" });
 
-    // some de vez: perde a vaga
+    // disappears for good: loses the seat
     drop(bob2);
     vi.advanceTimersByTime(16_000);
     expect(lastState(alice)?.players.map((p) => p.id)).toEqual(["Alice"]);
@@ -169,7 +169,7 @@ describe("fim de partida e persistência", () => {
     await ctx.say(alice, { type: "join", name: "Alice" });
     await ctx.say(alice, { type: "add_bot", level: "easy" });
     await ctx.say(alice, { type: "start" });
-    // posiciona a partida: vez da Alice, dado 2, última peça a 2 casas de casa
+    // sets up the game: Alice's turn, die 2, last piece 2 squares from home
     const ctl = (ctx.server as unknown as { controller: { state: LudoState } }).controller;
     const aliceIdx = ctl.state.players.findIndex((p) => p.id === "Alice");
     ctl.state = {
@@ -206,7 +206,7 @@ describe("fim de partida e persistência", () => {
     const { server: restarted, connect: connect2 } = makeServer({ state: saved });
     await restarted.onStart();
     const again = await connect2("Alice");
-    // antes do join, a sala restaurada ainda enxerga a Alice como desconectada
+    // before the join, the restored room still sees Alice as disconnected
     expect(lastState(again)?.players.find((p) => p.id === "Alice")?.connected).toBe(false);
     expect(lastState(again)?.players.find((p) => p.bot)?.connected).toBe(true);
   });

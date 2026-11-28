@@ -1,7 +1,7 @@
-// A economia das ruas (preço, aluguel por casa, custo da casa), por posição no tabuleiro. As duas
-// edições têm as ruas nos MESMOS lugares dos 40 do tabuleiro e jogam com a mesma economia — o que
-// muda entre elas são os nomes, as cartas, as companhias e as regras. Assim, o equilíbrio do jogo
-// (que o Monopoly clássico já testou por décadas) é o mesmo nas duas.
+// The economy of the streets (price, rent per house, house cost), by board position. Both
+// editions have the streets in the SAME places of the 40 and play with the same economy; what
+// changes between them are the names, the cards, the companies and the rules. That way, the balance of the game
+// (which classic Monopoly has already tested for decades) is the same in both.
 
 import type { Group, Square } from "./types";
 
@@ -46,14 +46,14 @@ export const STREET_ECONOMY: Record<number, StreetEconomy> = {
   39: { group: "navy", price: 400, rent: [50, 200, 600, 1400, 1700, 2000], houseCost: 200 },
 };
 
-/** A rua na posição `index` do tabuleiro com esse nome. */
+/** The street at position `index` of the board with that name. */
 export function street(index: number, name: string): Square {
   const e = STREET_ECONOMY[index];
   if (!e) throw new Error(`não há rua na casa ${index}`);
   return { kind: "street", name, group: e.group, price: e.price, rent: e.rent, houseCost: e.houseCost };
 }
 
-/** Posições das casas de ferrovia / companhia e das de carta, iguais nas duas edições. */
+/** Positions of the railroad / utility squares and the card ones, the same in both editions. */
 export const TRANSPORT_SPOTS = [5, 15, 25, 35] as const;
 export const UTILITY_SPOTS = [12, 28] as const;
 export const CARD_SPOTS = { chest: [2, 17, 33], chance: [7, 22, 36] } as const;

@@ -13,7 +13,7 @@ import MimicaGame from "./MimicaGame";
 import MimicaLobbyRoom from "./MimicaLobbyRoom";
 import { useMimicaSession } from "./useMimicaSession";
 
-// Depois desse tempo sem conectar, a tela deixa de só girar e diz o que está errado.
+// After this long without connecting, the screen stops just spinning and says what is wrong.
 const SLOW_CONNECT_MS = 5000;
 
 function Connecting({ text }: { text: string }) {
@@ -32,8 +32,8 @@ function MimicaOnline({ roomId, user }: { roomId: string; user: PartyUser }) {
   const view = session.view;
   const hasState = !!view;
 
-  // A videochamada mora aqui (e não no lobby ou na partida) pra seguir de pé quando a tela troca de um pro outro.
-  // Só conecta com quem está na mesa; quem só assiste não entra na chamada.
+  // The videocall lives here (and not in the lobby or the match) so it stays up when the screen switches from one to the other.
+  // It only connects with those at the table; whoever is just watching does not join the call.
   const seated = !!view?.players.some((p) => p.id === user.name);
   const peerKey = view && seated ? view.players.filter((p) => p.id !== user.name).map((p) => p.id).join("|") : "";
   const peers = useMemo(() => (peerKey ? peerKey.split("|") : []), [peerKey]);
@@ -43,7 +43,7 @@ function MimicaOnline({ roomId, user }: { roomId: string; user: PartyUser }) {
     peers,
     sendSignal: session.sendSignal,
     subscribe: session.subscribeSignals,
-    // Quem faz a mímica sobe o vídeo em qualidade e fica com o microfone cortado (sem som).
+    // The mime performer raises the video quality and has the microphone cut (no sound).
     highQuality: inTurn,
     micLocked: !!view && view.mimerId === user.name && view.phase === "miming",
   });
@@ -77,7 +77,7 @@ function MimicaOnline({ roomId, user }: { roomId: string; user: PartyUser }) {
   }
   return (
     <>
-      {/* o som da chamada mora aqui, de pé nas duas telas (lobby e partida) */}
+      {/* the call sound lives here, kept up on both screens (lobby and match) */}
       <CallAudio peers={call.peers} />
       {view.phase === "lobby" ? (
         <MimicaLobbyRoom session={session} call={call} roomId={roomId} onExit={exit} />

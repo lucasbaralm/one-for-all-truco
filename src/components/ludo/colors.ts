@@ -5,7 +5,7 @@ export interface ColorTokens {
   light: string;
   dark: string;
   soft: string;
-  /** Texto legível em cima de `main`. */
+  /** Readable text on top of `main`. */
   ink: string;
 }
 
@@ -16,8 +16,5 @@ export const LUDO_COLORS: Record<LudoColor, ColorTokens> = {
   yellow: { main: "#facc15", light: "#fde68a", dark: "#a16207", soft: "#fef9c3", ink: "#422006" },
 };
 
-/**
- * Canto da tela onde cada cor fica por padrão: 0 = cima-esquerda, 1 = cima-direita,
- * 2 = baixo-direita, 3 = baixo-esquerda (mesma ordem das cores no sentido horário).
- */
+/**\n * Screen corner where each color sits by default: 0 = top-left, 1 = top-right,\n * 2 = bottom-right, 3 = bottom-left (same order as the colors clockwise).\n */
 export const CORNER_AREA = ["tl", "tr", "br", "bl"] as const;

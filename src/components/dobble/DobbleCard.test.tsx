@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ALL_CARDS, SYMBOLS } from "@/lib/dobble/cards";
 import { DobbleCard, GLYPH_FULL_SIZE } from "./DobbleCard";
 
-// A carta é a peça central do Dobble: tem que mostrar os símbolos certos e só
-// ser clicável quando o jogador pode jogar. Renderizada no servidor (sem DOM).
+// The card is Dobble's central piece: it has to show the right symbols and only
+// be clickable when the player can play. Rendered on the server (no DOM).
 
 const render = (props: Partial<React.ComponentProps<typeof DobbleCard>> = {}) =>
   renderToStaticMarkup(<DobbleCard card={5} size="10rem" role="mine" {...props} />);
@@ -34,7 +34,7 @@ describe("DobbleCard", () => {
     expect(count(render(), /<button/g)).toBe(0);
     const disabled = render({ onSymbol: () => {}, disabled: true });
     expect(count(disabled, /<button/g)).toBe(0);
-    expect(symbolsIn(disabled)).toHaveLength(8); // continuam visíveis, só não clicam
+    expect(symbolsIn(disabled)).toHaveLength(8); // they stay visible, they just do not click
   });
 
   it("virada pra baixo (null) não revela nenhum símbolo", () => {
@@ -52,19 +52,19 @@ describe("DobbleCard", () => {
     expect(count(render({ highlight: first }), /ring-yellow-400/g)).toBe(1);
     expect(render()).not.toContain("ring-red-500");
     expect(render({ wrong: second })).toContain("ring-red-500");
-    // símbolo que não está na carta não destaca nada
+    // a symbol that is not on the card highlights nothing
     expect(render({ highlight: 9999 })).not.toContain("ring-yellow-400");
   });
 
-  // Desempenho: cada font-size diferente obriga o navegador a montar uma fonte nova e refazer o layout
-  // do texto. Com 8 emojis de tamanhos sorteados por carta, isso virava travadinhas de 40–80ms por rodada.
+  // Performance: each different font-size forces the browser to build a new font and redo the text
+  // layout. With 8 emojis of randomly drawn sizes per card, that turned into 40 to 80ms hiccups per round.
   it("todos os símbolos de uma carta usam o MESMO font-size (o tamanho variado vem de scale)", () => {
     for (let card = 0; card < ALL_CARDS.length; card++) {
       const html = render({ card });
       const sizes = new Set([...html.matchAll(/font-size:([^;"]+)/g)].map((m) => m[1]));
       expect(sizes.size, `carta ${card}`).toBe(1);
     }
-    // e é o mesmo entre cartas diferentes (o navegador reaproveita a fonte de uma carta pra outra)
+    // and it is the same across different cards (the browser reuses the font from one card to another)
     const a = [...render({ card: 3 }).matchAll(/font-size:([^;"]+)/g)][0][1];
     const b = [...render({ card: 40 }).matchAll(/font-size:([^;"]+)/g)][0][1];
     expect(a).toBe(b);
@@ -77,7 +77,7 @@ describe("DobbleCard", () => {
     }
     expect(scales).toHaveLength(ALL_CARDS.length * 8);
     expect(Math.max(...scales)).toBeLessThanOrEqual(1);
-    expect(Math.max(...scales) / Math.min(...scales)).toBeGreaterThan(1.3); // continua variando de verdade
+    expect(Math.max(...scales) / Math.min(...scales)).toBeGreaterThan(1.3); // it really keeps varying
     expect(GLYPH_FULL_SIZE).toBeGreaterThan(0);
   });
 

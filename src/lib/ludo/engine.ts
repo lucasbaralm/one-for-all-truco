@@ -1,16 +1,16 @@
-// Regras do Ludo como funções puras sobre um LudoState — mesmo padrão do
-// state-machine.ts da Fodinha: o servidor (party/ludo.ts) e o modo local
-// contra bots rodam exatamente este código, então nunca divergem.
+// Ludo rules as pure functions over a LudoState, the same pattern as
+// Fodinha's state-machine.ts: the server (party/ludo.ts) and the local mode
+// against bots run exactly this code, so they never diverge.
 //
-// Regras implementadas (as mais comuns no Brasil):
-//  • Precisa tirar 6 pra tirar uma peça da base.
-//  • Tirar 6 dá outra jogada; três 6 seguidos perdem a vez.
-//  • Cair numa casa com peça adversária sozinha a manda de volta pra base
-//    (e dá outra jogada). Casas seguras (saídas e estrelas) não capturam.
-//  • Duas peças da mesma cor na mesma casa formam uma barreira: não podem
-//    ser capturadas.
-//  • Chegar em casa (56) exige o número exato e também dá outra jogada.
-//  • Ganha quem levar as 4 peças pra casa primeiro.
+// Implemented rules (the most common in Brazil):
+//  • You need a 6 to take a piece out of the base.
+//  • Rolling a 6 gives another roll; three 6s in a row lose the turn.
+//  • Landing on a square with a lone enemy piece sends it back to the base
+//    (and gives another roll). Safe squares (exits and stars) do not capture.
+//  • Two pieces of the same color on the same square form a barrier: they cannot
+//    be captured.
+//  • Reaching home (56) needs the exact number and also gives another roll.
+//  • Whoever gets all 4 pieces home first wins.
 
 import {
   COLORS,
@@ -36,10 +36,10 @@ export interface LudoPlayer {
   name: string;
   avatarUrl?: string | null;
   color: LudoColor;
-  /** Preenchido quando é controlado pelo servidor/modo local (nível da IA). */
+  /** Filled in when controlled by the server/local mode (AI level). */
   bot?: BotLevel;
   connected: boolean;
-  /** 4 peças: -1 base, 0..50 anel, 51..55 reta final, 56 em casa. */
+  /** 4 pieces: -1 base, 0..50 ring, 51..55 final stretch, 56 home. */
   pieces: number[];
 }
 
@@ -52,7 +52,7 @@ export interface LudoMove {
 export interface Capture {
   playerId: string;
   piece: number;
-  /** Progresso que a peça capturada tinha (relativo à cor DELA). */
+  /** Progress the captured piece had (relative to ITS color). */
   from: number;
 }
 
@@ -74,13 +74,13 @@ export interface LastMove {
   finished: boolean;
 }
 
-/** Números da partida de cada jogador (só pra tela de fim de jogo — não mexem nas regras). */
+/** Per-player match numbers (only for the end-of-game screen, they do not touch the rules). */
 export interface LudoStats {
   rolls: number;
   sixes: number;
-  /** Peças adversárias que este jogador mandou de volta pra base. */
+  /** Enemy pieces this player sent back to the base. */
   captures: number;
-  /** Peças deste jogador que foram mandadas de volta pra base. */
+  /** Pieces of this player that were sent back to the base. */
   captured: number;
 }
 
@@ -98,23 +98,23 @@ export interface LudoState {
   phase: LudoPhase;
   players: LudoPlayer[];
   hostId: string | null;
-  /** Índice (em players) de quem tem a vez. */
+  /** Index (in players) of whose turn it is. */
   turn: number;
   dice: number | null;
   sixStreak: number;
-  /** O último 6 foi o terceiro seguido: a jogada está perdida. */
+  /** The last 6 was the third in a row: the move is lost. */
   forfeit: boolean;
   rollSeq: number;
   moveSeq: number;
   lastRoll: LastRoll | null;
   lastMove: LastMove | null;
-  /** Por que o jogador da vez joga de novo (null = turno normal). */
+  /** Why the current player plays again (null = normal turn). */
   extraTurn: ExtraReason | null;
   winnerId: string | null;
   standings: Standing[] | null;
-  /** Sobe a cada partida iniciada — a UI usa pra zerar animações. */
+  /** Goes up every match started, the UI uses it to reset animations. */
   gameNumber: number;
-  /** Estatísticas por jogador (ausente em salas salvas antes deste campo existir). */
+  /** Per-player stats (absent in rooms saved before this field existed). */
   stats?: Record<string, LudoStats>;
 }
 
@@ -151,7 +151,7 @@ export function createLobby(): LudoState {
 
 // ── Lobby ──────────────────────────────────────────────────────────────────
 
-// Com 2 jogadores a segunda cor padrão é a oposta (azul), como no tabuleiro físico.
+// With 2 players the default second color is the opposite one (blue), as on the physical board.
 const COLOR_PICK_ORDER: LudoColor[] = ["red", "blue", "green", "yellow"];
 
 function firstFreeColor(players: LudoPlayer[]): LudoColor | null {
@@ -171,7 +171,7 @@ export function joinLobby(
 ): Result {
   const existing = state.players.find((p) => p.id === who.id);
   if (existing) {
-    // Reconexão (ou refresh): só atualiza nome/foto e marca como conectado.
+    // Reconnection (or refresh): only updates name/photo and marks as connected.
     return ok({
       ...state,
       players: state.players.map((p) =>
@@ -208,7 +208,7 @@ export function setPlayerConnected(state: LudoState, id: string, connected: bool
   };
 }
 
-/** Tira o jogador da sala (só no lobby); numa partida rolando só marca como desconectado. */
+/** Removes the player from the room (lobby only); in a running match only marks as disconnected. */
 export function removePlayer(state: LudoState, id: string): LudoState {
   if (state.phase !== "lobby") return setPlayerConnected(state, id, false);
   const players = state.players.filter((p) => p.id !== id);
@@ -258,7 +258,7 @@ export function startGame(state: LudoState, rng: () => number = Math.random): Re
   if (state.phase !== "lobby") return fail("not_in_lobby");
   if (state.players.length < MIN_PLAYERS) return fail("not_enough_players");
 
-  // Turno segue o sentido horário do tabuleiro, então ordena por cor.
+  // Turns follow the board's clockwise direction, so sort by color.
   const players = [...state.players]
     .sort((a, b) => COLORS.indexOf(a.color) - COLORS.indexOf(b.color))
     .map((p) => ({ ...p, pieces: freshPieces() }));
@@ -281,7 +281,7 @@ export function startGame(state: LudoState, rng: () => number = Math.random): Re
   });
 }
 
-/** Volta pro lobby depois de uma partida (revanche), mantendo bots e quem segue conectado. */
+/** Back to the lobby after a match (rematch), keeping bots and whoever is still connected. */
 export function returnToLobby(state: LudoState): LudoState {
   const players = state.players
     .filter((p) => p.bot || p.connected)
@@ -301,7 +301,7 @@ export function returnToLobby(state: LudoState): LudoState {
   };
 }
 
-// ── Jogo ───────────────────────────────────────────────────────────────────
+// ── Game ───────────────────────────────────────────────────────────────────
 
 export function currentPlayer(state: LudoState): LudoPlayer | undefined {
   return state.players[state.turn];
@@ -325,10 +325,7 @@ export function legalMoves(state: LudoState): LudoMove[] {
   return moves;
 }
 
-/**
- * Jogadas que de fato são diferentes entre si: várias peças na base (ou
- * empilhadas na mesma casa) levam ao mesmo resultado, então contam como uma.
- */
+/**\n * Moves that are really different from each other: several pieces in the base\n * (or stacked on the same square) lead to the same result, so they count as one.\n */
 export function distinctMoves(moves: LudoMove[]): LudoMove[] {
   const seen = new Set<number>();
   return moves.filter((m) => {
@@ -371,7 +368,7 @@ function capturesAt(players: LudoPlayer[], mover: LudoPlayer, to: number): Captu
     other.pieces.forEach((progress, piece) => {
       if (isOnRing(progress) && ringIndexOf(other.color, progress) === idx) here.push({ piece, progress });
     });
-    // Duas ou mais da mesma cor formam barreira: ninguém é capturado.
+    // Two or more of the same color form a barrier: nobody is captured.
     if (here.length === 1) captures.push({ playerId: other.id, piece: here[0].piece, from: here[0].progress });
   }
   return captures;
@@ -424,7 +421,7 @@ export function movePiece(state: LudoState, playerId: string, piece: number): Re
     captures,
     finished,
   };
-  // Capturas contam pra quem capturou e pra quem perdeu a peça.
+  // Captures count for whoever captured and for whoever lost the piece.
   const stats: Record<string, LudoStats> = { ...state.stats };
   if (captures.length > 0) {
     const mine = stats[mover.id] ?? emptyStats();
@@ -461,12 +458,12 @@ export function movePiece(state: LudoState, playerId: string, piece: number): Re
   return ok({ ...base, phase: "rolling", turn: nextTurn(state), sixStreak: 0, extraTurn: null });
 }
 
-/** Sem jogada possível (ou três 6 seguidos): passa a vez. */
+/** No possible move (or three 6s in a row): passes the turn. */
 export function passTurn(state: LudoState): Result {
   if (state.phase !== "moving") return fail("not_moving");
   if (legalMoves(state).length > 0) return fail("has_moves");
 
-  // 6 sem jogada ainda dá outra rolada, a menos que tenha sido o terceiro.
+  // A 6 with no move still gives another roll, unless it was the third.
   const rollsAgain = state.dice === 6 && !state.forfeit;
   return ok({
     ...state,

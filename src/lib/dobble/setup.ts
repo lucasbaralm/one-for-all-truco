@@ -1,6 +1,6 @@
-// "Eu contra N bots" no Dobble: uma sala comum do room server (como no Ludo e
-// no Modo Teste da Fodinha). O dono manda, logo que ela nasce, as mesmas
-// mensagens que mandaria na mão: modo, bots e começar.
+// "Me against N bots" in Dobble: a regular room on the room server (as in Ludo and
+// in Fodinha's Test Mode). The owner sends, as soon as it is created, the same
+// messages they would send by hand: mode, bots and start.
 
 import type { BotLevel, DobbleMode } from "./engine";
 import { MAX_PLAYERS } from "./engine";
@@ -22,7 +22,7 @@ export function botsSetupMessages({ bots, level, mode }: BotsSetup): DobbleClien
   ];
 }
 
-/** Lê ?bots=&level=&mode= da URL da sala; sem `bots` não é uma sala "contra bots". */
+/** Reads ?bots=&level=&mode= from the room URL; without `bots` it is not an "against bots" room. */
 export function parseBotsSetup(params: { bots?: string; level?: string; mode?: string }): BotsSetup | undefined {
   if (params.bots === undefined) return undefined;
   const bots = Math.min(MAX_BOTS, Math.max(1, Number.parseInt(params.bots, 10) || 3));

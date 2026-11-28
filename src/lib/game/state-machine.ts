@@ -9,8 +9,8 @@ export interface PlayerState {
   bet: number | null;
   tricks: number;
   cards: Card[];
-  wonCards: Card[][]; // Bolos de vazas ganhas no round atual
-  // undefined/null = sem foto enviada ainda, a UI cai pro ícone/inicial padrão.
+  wonCards: Card[][]; // Piles of tricks won in the current round
+  // undefined/null = no photo uploaded yet, the UI falls back to the default icon/initial.
   avatarUrl?: string | null;
 }
 
@@ -18,21 +18,21 @@ export interface GameState {
   phase: GamePhase;
   players: PlayerState[];
   currentRoundCards: number;
-  // Não usado: nesta variante as cartas só sobem até o limite do baralho, nunca descem.
+  // Unused: in this variant the cards only go up to the deck limit, never down.
   roundDirection: 'up' | 'down';
   dealerIndex: number;
-  currentPlayerIndex: number; // De quem é a vez de falar/jogar
+  currentPlayerIndex: number; // Whose turn it is to bet/play
   vira: Card | null;
   tableCards: { playerId: string; card: Card }[];
-  // Não usado para limitar rounds: o teto real é ditado por generateDeck() (ver startNextRound).
+  // Not used to limit rounds: the real cap is dictated by generateDeck() (see startNextRound).
   maxCardsLimit: number;
-  // Votação em andamento para encerrar a partida antes da hora (precisa de
-  // pelo menos metade da mesa). null = nenhuma votação ativa no momento.
+  // Vote in progress to end the match early (needs at
+  // least half the table). null = no active vote at the moment.
   endVote: { votes: string[] } | null;
 }
 
 /**
- * Cria o estado inicial do jogo com os jogadores que estavam no lobby.
+ * Creates the initial game state with the players who were in the lobby.
  */
 export function createInitialState(playerPresence: { id: string, name: string, avatarUrl?: string | null }[]): GameState {
   return {
@@ -40,40 +40,40 @@ export function createInitialState(playerPresence: { id: string, name: string, a
     players: playerPresence.map(p => ({
       id: p.id,
       name: p.name,
-      score: 0, // Cada jogador começa com 0 pontos
+      score: 0, // Each player starts with 0 points
       bet: null,
       tricks: 0,
       cards: [],
       wonCards: [],
       avatarUrl: p.avatarUrl,
     })),
-    currentRoundCards: 1, // Começa com 1 carta
+    currentRoundCards: 1, // Starts with 1 card
     roundDirection: 'up',
-    dealerIndex: 0, // O host começa dando as cartas
-    currentPlayerIndex: 0, // No shuffling, quem age é o dealer
+    dealerIndex: 0, // The host starts dealing the cards
+    currentPlayerIndex: 0, // In shuffling, the dealer is the one who acts
     vira: null,
     tableCards: [],
-    maxCardsLimit: 5, // Sobe até 5 cartas (máximo padrão da Fodinha rápida)
+    maxCardsLimit: 5, // Goes up to 5 cards (default maximum of quick Fodinha)
     endVote: null,
   };
 }
 
 /**
- * Registra o voto de um jogador para encerrar a partida antes da hora.
- * Cria a votação se ainda não existir uma ativa. Quando pelo menos metade
- * dos jogadores CONECTADOS no momento (arredondando pra cima) já votou, a
- * partida acaba imediatamente — não importa em que fase estava.
+ * Records a player's vote to end the match early.
+ * Creates the vote if there isn't an active one yet. When at least half
+ * of the players CONNECTED at the moment (rounding up) have voted, the
+ * match ends immediately, no matter which phase it was in.
  *
- * `eligibleVoterCount` é decidido por quem chama (a UI, que sabe quem está
- * conectado agora via presença) — esta função não tem acesso a rede/presença,
- * só decide a regra em cima do número que recebe.
+ * `eligibleVoterCount` is decided by the caller (the UI, which knows who is
+ * connected right now via presence); this function has no access to network/presence,
+ * it only decides the rule on top of the number it receives.
  */
 export function voteToEndMatch(state: GameState, playerId: string, eligibleVoterCount: number): GameState {
   if (state.phase === 'game_over') return state;
   if (!state.players.some(p => p.id === playerId)) return state;
 
   const currentVotes = state.endVote?.votes ?? [];
-  if (currentVotes.includes(playerId)) return state; // já votou
+  if (currentVotes.includes(playerId)) return state; // already voted
 
   const votes = [...currentVotes, playerId];
   if (votes.length * 2 >= eligibleVoterCount) {
@@ -83,39 +83,39 @@ export function voteToEndMatch(state: GameState, playerId: string, eligibleVoter
 }
 
 export function startNextRound(state: GameState): GameState {
-  // O host (dealerIndex 0) começa dando as cartas na primeira rodada da partida;
-  // depois disso o dealer roda normalmente para o próximo jogador a cada rodada.
+  // The host (dealerIndex 0) starts dealing in the first round of the match;
+  // after that the dealer rotates normally to the next player each round.
   const nextDealerIndex = state.phase === 'waiting'
     ? state.dealerIndex
     : (state.dealerIndex + 1) % state.players.length;
 
-  // Calcula se sobe a quantidade de cartas
+  // Computes whether the number of cards goes up
   let newCardCount = state.currentRoundCards;
 
   if (state.phase !== 'waiting') {
     newCardCount++;
-    // Teto real: quantas cartas por jogador cabem no baralho de 40, sobrando 1 para o vira.
+    // Real cap: how many cards per player fit in the 40-card deck, leaving 1 for the vira (turned-up card).
     const absoluteMax = Math.floor(39 / state.players.length);
 
-    // Se a próxima rodada for exigir mais cartas do que o baralho aguenta, o jogo acaba!
+    // If the next round would require more cards than the deck can hold, the game ends!
     if (newCardCount > absoluteMax) {
       return { ...state, phase: 'game_over' };
     }
   }
 
-  // Prepara os jogadores (zera cartas, apostas e vazas)
+  // Prepares the players (resets cards, bets and tricks)
   const newPlayers = state.players.map(p => {
     return { ...p, cards: [], wonCards: [], bet: null, tricks: 0 };
   });
 
   return {
     ...state,
-    phase: 'shuffling', // Agora aguarda o dealer embaralhar e distribuir
+    phase: 'shuffling', // Now waits for the dealer to shuffle and deal
     players: newPlayers,
     currentRoundCards: newCardCount,
     roundDirection: 'up',
     dealerIndex: nextDealerIndex,
-    currentPlayerIndex: nextDealerIndex, // Apenas o dealer age nesta fase
+    currentPlayerIndex: nextDealerIndex, // Only the dealer acts in this phase
     vira: null,
     tableCards: [],
   };
@@ -124,16 +124,16 @@ export function startNextRound(state: GameState): GameState {
 export type ShuffleStyle = 'random' | 'lucas_supreme';
 
 /**
- * Ação manual do dealer de embaralhar e distribuir as cartas.
- * O "Embaralhamento Supremo do Lucas" é uma pegadinha: não embaralha de
- * verdade, só pega o baralho novo na ordem em que foi gerado e distribui
- * assim mesmo — como se tivesse "empilhado tudo de novo por cima" sem
- * misturar nada.
+ * Manual action of the dealer to shuffle and deal the cards.
+ * The "Embaralhamento Supremo do Lucas" is a prank: it doesn't really
+ * shuffle, it just takes the new deck in the order it was generated and deals
+ * it that way, as if it had "stacked everything again on top"
+ * without mixing anything.
  */
 export function handleShuffleAndDeal(state: GameState, playerId: string, style: ShuffleStyle = 'random'): GameState {
   if (state.phase !== 'shuffling') return state;
   const currentPlayer = state.players[state.currentPlayerIndex];
-  if (currentPlayer.id !== playerId) return state; // Apenas o dealer
+  if (currentPlayer.id !== playerId) return state; // Only the dealer
 
   const deck = style === 'lucas_supreme' ? generateDeck() : shuffleDeck(generateDeck());
   let cardIndex = 0;
@@ -157,7 +157,7 @@ export function handleShuffleAndDeal(state: GameState, playerId: string, style: 
 }
 
 /**
- * Registra a aposta de um jogador.
+ * Records a player's bet.
  */
 export function handleBet(state: GameState, playerId: string, bet: number): GameState {
   if (state.phase !== 'betting') return state;
@@ -165,11 +165,11 @@ export function handleBet(state: GameState, playerId: string, bet: number): Game
   const currentPlayer = state.players[state.currentPlayerIndex];
   if (currentPlayer.id !== playerId) return state;
 
-  // A aposta precisa ser um valor possível de se fazer: entre 0 e a quantidade de cartas na mão.
+  // The bet must be a possible value: between 0 and the number of cards in hand.
   if (!Number.isInteger(bet) || bet < 0 || bet > currentPlayer.cards.length) return state;
 
-  // Regra do "fechamento": quem faz a última aposta da rodada não pode escolher um valor
-  // que deixe a soma das apostas igual à quantidade de cartas da rodada — alguém tem que errar.
+  // "Closing" rule: whoever makes the last bet of the round cannot choose a value
+  // that makes the sum of bets equal to the number of cards in the round: someone has to miss.
   const isClosingBet = state.players.filter(p => p.bet === null).length === 1;
   if (isClosingBet) {
     const sumOfOtherBets = state.players.reduce((sum, p) => sum + (p.bet ?? 0), 0);
@@ -180,12 +180,12 @@ export function handleBet(state: GameState, playerId: string, bet: number): Game
     p.id === playerId ? { ...p, bet } : p
   );
 
-  // Verifica se todos já apostaram
+  // Checks whether everyone has already bet
   const nextPlayerIndex = (state.currentPlayerIndex + 1) % state.players.length;
   const allBetted = newPlayers.every(p => p.bet !== null);
 
   if (allBetted) {
-    // Muda para a fase de jogar cartas e o primeiro a jogar é o que começou apostando
+    // Switches to the card-playing phase and the first to play is the one who started betting
     const firstToPlay = (state.dealerIndex + 1) % state.players.length;
     return {
       ...state,
@@ -203,7 +203,7 @@ export function handleBet(state: GameState, playerId: string, bet: number): Game
 }
 
 /**
- * Registra a jogada de carta de um jogador.
+ * Records a player's card play.
  */
 export function handlePlayCard(state: GameState, playerId: string, cardIndexInHand: number): GameState {
   if (state.phase !== 'playing') return state;
@@ -211,12 +211,12 @@ export function handlePlayCard(state: GameState, playerId: string, cardIndexInHa
   const currentPlayer = state.players[state.currentPlayerIndex];
   if (currentPlayer.id !== playerId) return state;
 
-  // Só aceita um índice que exista de fato na mão do jogador.
+  // Only accepts an index that actually exists in the player's hand.
   if (cardIndexInHand < 0 || cardIndexInHand >= currentPlayer.cards.length) return state;
 
   const cardPlayed = currentPlayer.cards[cardIndexInHand];
 
-  // Remove a carta da mão do jogador (deep copy para evitar mutações)
+  // Removes the card from the player's hand (deep copy to avoid mutations)
   const newPlayers = state.players.map(p => {
     if (p.id === playerId) {
       const newHand = p.cards.filter((_, idx) => idx !== cardIndexInHand);
@@ -227,13 +227,13 @@ export function handlePlayCard(state: GameState, playerId: string, cardIndexInHa
 
   const newTableCards = [...state.tableCards, { playerId, card: cardPlayed }];
 
-  // Verifica se a vaza acabou (todos jogaram 1 carta)
+  // Checks whether the trick is over (everyone played 1 card)
   if (newTableCards.length === state.players.length) {
     const winningCardIdx = getWinningCardIndex(newTableCards.map(tc => tc.card), state.vira!);
     const winnerId = newTableCards[winningCardIdx].playerId;
     const winnerIndex = newPlayers.findIndex(p => p.id === winnerId);
 
-    // Atualiza tricks e wonCards do vencedor (IMUTABLE — cria novo array)
+    // Updates tricks and wonCards of the winner (IMMUTABLE, creates a new array)
     const playersAfterTrick = newPlayers.map((p, idx) => {
       if (idx === winnerIndex) {
         return {
@@ -245,11 +245,11 @@ export function handlePlayCard(state: GameState, playerId: string, cardIndexInHa
       return p;
     });
 
-    // Verifica se o round acabou (sem cartas nas mãos)
+    // Checks whether the round is over (no cards in hands)
     const outOfCards = playersAfterTrick.every(p => p.cards.length === 0);
 
     if (outOfCards) {
-      // Calcula pontuação: quem errou a aposta recebe dano
+      // Computes the score: whoever missed the bet takes damage
       const playersWithScores = playersAfterTrick.map(p => {
         const damage = p.bet !== null && p.bet !== p.tricks
           ? Math.abs(p.bet - p.tricks)
@@ -261,14 +261,14 @@ export function handlePlayCard(state: GameState, playerId: string, cardIndexInHa
         ...state,
         phase: 'round_end',
         players: playersWithScores,
-        // Mantém a última vaza na mesa (não limpa) — a UI segura essa vaza
-        // visível por um tempo antes de mostrar o placar, pra dar tempo de
-        // ver o que o último jogador jogou. startNextRound() limpa depois.
+        // Keeps the last trick on the table (does not clear it); the UI holds that trick
+        // visible for a while before showing the scoreboard, to give time to
+        // see what the last player played. startNextRound() clears it afterwards.
         tableCards: newTableCards,
       };
     }
 
-    // Ainda há cartas: limpa mesa, vencedor joga primeiro
+    // There are still cards: clears the table, the winner plays first
     return {
       ...state,
       players: playersAfterTrick,
@@ -277,7 +277,7 @@ export function handlePlayCard(state: GameState, playerId: string, cardIndexInHa
     };
   }
 
-  // Ainda não acabou a vaza: próximo jogador
+  // The trick is not over yet: next player
   const nextPlayerIndex = (state.currentPlayerIndex + 1) % state.players.length;
   return {
     ...state,

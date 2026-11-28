@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { TIMING } from "@/lib/monopoly/timing";
 
-// Os dois dados: ao chegar uma rolada nova eles chacoalham (faces trocando) e caem nos valores que o
-// servidor sorteou — a tela só desenha o giro. Pontinhos numa grade 3×3, como o dado do Ludo.
+// The two dice: when a new roll arrives they shake (faces changing) and land on the values the
+// server drew; the screen only draws the spin. Pips on a 3×3 grid, like the Ludo die.
 
 const PIPS: Record<number, [number, number][]> = {
   1: [[1, 1]],
@@ -38,14 +38,14 @@ function Die({ value, rolling, tilt }: { value: number; rolling: boolean; tilt: 
   );
 }
 
-/** `rollKey` sobe a cada rolada nova (é o eventSeq da jogada); `dice` é o resultado final. */
+/** `rollKey` goes up with every new roll (it is the move's eventSeq); `dice` is the final result. */
 export function DicePair({ dice, rollKey, animate }: { dice: [number, number] | null; rollKey: number; animate: boolean }) {
   const [shown, setShown] = useState<[number, number]>(dice ?? [1, 1]);
   const [rolling, setRolling] = useState(false);
   const lastKey = useRef(rollKey);
 
   useEffect(() => {
-    // Só chacoalha quando a rolada é nova DE VERDADE (não na primeira tela de quem recarregou).
+    // Only shakes when the roll is TRULY new (not on the first screen of someone who reloaded).
     if (!dice) return;
     if (lastKey.current === rollKey || !animate) {
       setShown(dice);

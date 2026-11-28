@@ -8,10 +8,10 @@ import { RoomStatus, statusAfterClose, statusAfterOpen } from "./roomRules";
 
 export type { RoomStatus };
 
-// Conexão com um room server (PartyServer) de um jogo com salas: cuida de tudo
-// que é igual entre Ludo e Dobble — token do Supabase na URL, "join" ao abrir
-// (e ao reconectar), e o que cada código de fechamento significa. O que é de
-// cada jogo (estado, erros, reações) fica com quem usa o hook.
+// Connection to a room server (PartyServer) of a game with rooms: handles everything
+// that is the same between Ludo and Dobble: Supabase token in the URL, "join" on open
+// (and on reconnect), and what each close code means. What belongs to
+// each game (state, errors, reactions) is left to whoever uses the hook.
 
 export interface FloatingEmoji {
   id: string;
@@ -19,7 +19,7 @@ export interface FloatingEmoji {
   fromPlayerId: string;
 }
 
-/** Reações que sobem da foto de quem mandou e somem sozinhas. */
+/** Reactions that rise from the sender's photo and disappear by themselves. */
 export function useFloatingEmojis() {
   const [emojis, setEmojis] = useState<FloatingEmoji[]>([]);
   const push = useCallback((emoji: string, fromPlayerId: string) => {
@@ -44,7 +44,7 @@ export function usePartyRoom<M extends { type: string }>({
   party: string;
   room: string;
   user: PartyUser;
-  /** Recebe cada mensagem do servidor (já em objeto) e uma função pra responder. */
+  /** Receives each server message (already as an object) and a function to reply. */
   onMessage: (message: M, send: (message: object) => void) => void;
 }) {
   const [status, setStatus] = useState<RoomStatus>("connecting");
@@ -65,8 +65,8 @@ export function usePartyRoom<M extends { type: string }>({
     },
     onOpen: () => {
       setStatus(statusAfterOpen);
-      // Sempre entra ao abrir (também na reconexão): o servidor decide se vira
-      // jogador (lobby com vaga / já era da partida) ou espectador.
+      // Always joins on open (also on reconnect): the server decides whether it becomes a
+      // player (lobby with a free seat / was already in the match) or a spectator.
       socket.send(JSON.stringify({ type: "join", name: userRef.current.name, avatarUrl: userRef.current.avatarUrl }));
     },
     onClose: (event) => {

@@ -1,6 +1,6 @@
-// Formato das mensagens trocadas com o room server
-// (party/server.ts). Compartilhado entre cliente e servidor pra não
-// desalinhar os dois lados.
+// Format of the messages exchanged with the room server
+// (party/server.ts). Shared between client and server so the two
+// sides don't drift apart.
 import { Card } from './rules';
 import { GameState, ShuffleStyle } from './state-machine';
 

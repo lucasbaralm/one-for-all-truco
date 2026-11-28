@@ -1,6 +1,6 @@
-// O que vira linha no histórico do Uno, a partir de cada visão nova do servidor:
-// as jogadas (com a cor escolhida no Coringa), compras, quem foi pulado, o
-// sentido que inverteu, UNO gritado, quem foi pego e o início/fim da partida.
+// What becomes a line in the Uno history, from each new server view:
+// plays (with the color chosen on the Wild), draws, who was skipped, the
+// direction that reversed, UNO shouted, who was caught and the start/end of the game.
 
 import type { FeedInput } from "@/lib/feed";
 import { playerColor } from "@/lib/playerColors";
@@ -9,18 +9,18 @@ import type { UnoEvent, UnoView } from "./engine";
 import { cardName } from "./labels";
 
 export interface FeedCtx {
-  /** Id de quem está olhando (vira "Você"). */
+  /** Id of whoever is looking (becomes "Você"). */
   me: string | null;
 }
 
 type Players = Pick<UnoView, "players">;
 
 const nameOf = (v: Players, id: string, ctx: FeedCtx) => (id === ctx.me ? "Você" : (v.players.find((p) => p.id === id)?.name ?? "Alguém"));
-/** Como objeto da frase ("pegou você" / "pegou Zeca"). */
+/** As the object of the sentence ("pegou você" / "pegou Zeca"). */
 const objectOf = (v: Players, id: string, ctx: FeedCtx) => (id === ctx.me ? "você" : (v.players.find((p) => p.id === id)?.name ?? "alguém"));
 const cards = (n: number) => (n === 1 ? "uma carta" : `${n} cartas`);
 
-/** As linhas de um conjunto de eventos (a visão só serve pra achar os nomes). */
+/** The lines for a set of events (the view only serves to find the names). */
 export function describeUnoEvents(view: Players, events: UnoEvent[], ctx: FeedCtx): FeedInput[] {
   const out: FeedInput[] = [];
   const color = (id: string) => playerColor(view.players, id);
@@ -66,21 +66,21 @@ export function describeUnoEvents(view: Players, events: UnoEvent[], ctx: FeedCt
 }
 
 export interface FeedDiff {
-  /** Partida nova (ou lobby): a lista começa do zero. */
+  /** New game (or lobby): the list starts from zero. */
   reset: boolean;
   items: FeedInput[];
 }
 
-/** O que registrar ao passar da visão `prev` pra `next`. */
+/** What to record when going from view `prev` to `next`. */
 export function diffUno(prev: UnoView | null, next: UnoView, ctx: FeedCtx): FeedDiff {
   if (next.phase === "lobby") return { reset: true, items: [] };
   const announce = (): FeedInput[] => {
     const first = next.players[next.turn];
-    const text = first ? `▶️ Partida começou — ${first.id === ctx.me ? "você começa" : `${first.name} começa`}` : "▶️ Partida começou";
+    const text = first ? `▶️ Partida começou: ${first.id === ctx.me ? "você começa" : `${first.name} começa`}` : "▶️ Partida começou";
     return [{ text, tone: "info" as const, color: first ? playerColor(next.players, first.id) : undefined }, ...describeUnoEvents(next, next.events, ctx)];
   };
-  // Primeira tela: partida que ainda nem teve jogada ('contra bots', sem lobby) é nova → anuncia;
-  // já no meio (recarregou) não inventa histórico.
+  // First screen: a game that has had no plays yet ('contra bots', no lobby) is new → announces;
+  // already in the middle (reloaded) does not invent history.
   if (!prev) return next.discardCount <= 1 ? { reset: true, items: announce() } : { reset: true, items: [] };
   if (prev.phase === "lobby" || next.gameNumber !== prev.gameNumber) return { reset: true, items: announce() };
 
@@ -92,7 +92,7 @@ export function diffUno(prev: UnoView | null, next: UnoView, ctx: FeedCtx): Feed
     const before = prev.players.find((x) => x.id === p.id);
     if (!before) continue;
     const c = playerColor(next.players, p.id);
-    if (before.connected && !p.connected) items.push({ text: `📡 ${p.name} desconectou — um bot assume`, tone: "bad", color: c });
+    if (before.connected && !p.connected) items.push({ text: `📡 ${p.name} desconectou, um bot assume`, tone: "bad", color: c });
     else if (!before.connected && p.connected) items.push({ text: `📡 ${p.name} voltou pra partida`, tone: "good", color: c });
   }
 

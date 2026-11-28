@@ -7,7 +7,7 @@ const render = (props: Partial<React.ComponentProps<typeof LudoDice>> = {}) =>
   renderToStaticMarkup(<LudoDice value={null} rolling={false} rollKey={0} canRoll={false} color={LUDO_COLORS.red} {...props} />);
 const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
 
-/** Rotação do cubo (graus em X e Y) como sai no HTML; o framer omite o que é zero. */
+/** Rotation of the cube (degrees on X and Y) as it comes out in the HTML; framer omits zero. */
 function cubeRotation(html: string): { x: number; y: number } {
   const style = /transform-style:preserve-3d;transform:([^;"]*)/.exec(html)?.[1] ?? "";
   const num = (axis: "X" | "Y") => Number(new RegExp(`rotate${axis}\\((-?\\d+(?:\\.\\d+)?)deg\\)`).exec(style)?.[1] ?? 0);

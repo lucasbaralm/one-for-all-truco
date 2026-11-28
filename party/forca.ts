@@ -4,19 +4,19 @@ import { FORCA_VERSION, ForcaState, createLobby, toView } from "../src/lib/forca
 import type { ForcaServerMessage } from "../src/lib/forca/protocol";
 import { ControllerHooks, GameRoom, RoomController } from "./game-room";
 
-// Room server da Forca (binding "Forca" em wrangler.jsonc). Quem escolhe a palavra da rodada
-// digita ela aqui, e o servidor SEGURA o segredo: cada pessoa recebe uma mensagem só dela
-// (perViewer) e a palavra só vai pro escolhedor — as outras veem o que já foi revelado, e todo
-// mundo vê a palavra inteira quando a rodada acaba. A vez e o prazo usam o relógio do servidor
-// (`now` vai junto com o estado, como no Dobble).
-// Autenticação, salas, reconexão e histórico vêm de GameRoom (party/game-room.ts).
+// Forca (hangman) room server ("Forca" binding in wrangler.jsonc). Whoever picks the round's word
+// types it here, and the server HOLDS the secret: each person receives a message of their own
+// (perViewer) and the word only goes to the chooser; the others see what has been revealed, and
+// everyone sees the full word when the round ends. The turn and the deadline use the server clock
+// (`now` goes along with the state, as in Dobble).
+// Authentication, rooms, reconnection and history come from GameRoom (party/game-room.ts).
 
 export default class ForcaRoom extends GameRoom<ForcaState> {
   protected createController(hooks: ControllerHooks<ForcaState>): RoomController<ForcaState> {
     const env = this.room.env as unknown as { FORCA_SPEED?: string };
     return new ForcaController(createLobby(), {
       ...hooks,
-      // Só o teste ponta a ponta define FORCA_SPEED (wrangler dev --var FORCA_SPEED:8).
+      // Only the end-to-end test defines FORCA_SPEED (wrangler dev --var FORCA_SPEED:8).
       speed: Number(env.FORCA_SPEED) || 1,
     });
   }
@@ -47,7 +47,7 @@ export default class ForcaRoom extends GameRoom<ForcaState> {
   }
 
   protected markHumansDisconnected(state: ForcaState): ForcaState {
-    // Sala salva por uma versão antiga da Forca (palavra sorteada, bots...): formato incompatível — volta pro lobby.
+    // Room saved by an old version of Forca (drawn word, bots...): incompatible format, goes back to the lobby.
     if (state.version !== FORCA_VERSION) return createLobby();
     return { ...state, players: state.players.map((p) => ({ ...p, connected: false })) };
   }

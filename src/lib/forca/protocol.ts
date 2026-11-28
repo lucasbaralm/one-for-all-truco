@@ -1,6 +1,6 @@
-// Mensagens trocadas com o room server da Forca (party/forca.ts). Nenhuma carrega
-// "quem sou eu": o servidor usa a identidade verificada da conexão. O estado que
-// volta é por pessoa (ForcaView): a palavra só vai pra quem escolheu, até a rodada acabar.
+// Messages exchanged with the Forca room server (party/forca.ts). None carries
+// "who I am": the server uses the connection's verified identity. The state that
+// comes back is per person (ForcaView): the word only goes to the chooser, until the round ends.
 
 import type { ForcaView } from "./engine";
 
@@ -10,24 +10,24 @@ export type ForcaClientMessage =
   | { type: "kick"; playerId: string }
   | { type: "leave" }
   | { type: "start" }
-  /** O escolhedor da rodada digita a palavra (ou frase). */
+  /** The round's chooser types the word (or phrase). */
   | { type: "choose_word"; word: string }
-  /** Chuta uma letra (na sua vez). */
+  /** Guesses a letter (on their turn). */
   | { type: "guess"; letter: string }
-  /** Chuta a palavra inteira (na sua vez): errar custa 2 partes do boneco. */
+  /** Guesses the whole word (on their turn): a miss costs 2 figure parts. */
   | { type: "guess_word"; word: string }
   | { type: "rematch" }
   | { type: "emoji"; emoji: string };
 
 export type ForcaServerMessage =
-  /** `now` é o relógio do servidor: a UI calcula o tempo da vez sem depender do relógio do aparelho. */
+  /** `now` is the server clock: the UI computes the turn time without depending on the device clock. */
   | { type: "state"; state: ForcaView; now: number }
   | { type: "emoji"; emoji: string; fromPlayerId: string }
   | { type: "error"; error: string };
 
 export const FORCA_ERROR_LABEL: Record<string, string> = {
   room_full: "A sala está cheia (até 4 pessoas).",
-  game_in_progress: "A partida já começou — você está assistindo.",
+  game_in_progress: "A partida já começou. Você está assistindo.",
   not_host: "Só o host pode fazer isso.",
   not_enough_players: "Precisa de pelo menos 2 pessoas.",
   not_your_turn: "Calma, ainda não é a sua vez.",

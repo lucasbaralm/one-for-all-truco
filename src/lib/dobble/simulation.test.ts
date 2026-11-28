@@ -18,10 +18,10 @@ import { BOT_REACTION_MS, TIMING } from "./timing";
 import { manualClock } from "../testing/clock";
 import { mulberry32 } from "../random";
 
-// Partidas do Dobble jogadas por clientes "malucos" (acertam, erram, chegam
-// atrasados, clicam fora de hora) — conferindo a cada passo que nenhuma carta
-// some ou se duplica, que o servidor nunca vaza o que está virado pra baixo e
-// que a partida sempre termina.
+// Dobble matches played by "crazy" clients (hit, miss, arrive late, click at the
+// wrong time), checking at every step that no card disappears or gets
+// duplicated, that the server never leaks what is face down and
+// that the match always ends.
 
 function ensure(cond: boolean, message: string): asserts cond {
   if (!cond) throw new Error(message);
@@ -39,7 +39,7 @@ function room(players: number, mode: DobbleMode, rng: () => number): DobbleState
   return must(startGame(s, rng));
 }
 
-/** Toda carta existe em UM lugar só (centro, mãos, monte, montes viradores). */
+/** Every card exists in ONE place only (center, hands, pile, flipping piles). */
 function expectNoDuplicates(s: DobbleState) {
   const ids: number[] = [];
   if (s.center !== null) ids.push(s.center);
@@ -52,7 +52,7 @@ function expectNoDuplicates(s: DobbleState) {
   ensure(ids.every((c) => c >= 0 && c < ALL_CARDS.length), "id de carta inválido");
 }
 
-/** Torre: centro + monte + pilhas = 55 (56 por um instante, na rodada ganha, antes de o centro trocar). */
+/** Torre: center + pile + stacks = 55 (56 for an instant, on the won round, before the center swaps). */
 function expectTowerAccounting(s: DobbleState) {
   const inPlay = (s.center !== null ? 1 : 0) + s.draw.length + s.players.reduce((n, p) => n + p.stack, 0);
   const expected = DECK_SIZE + (s.phase === "round_end" ? 1 : 0);
@@ -76,7 +76,7 @@ function fuzzGame(players: number, mode: DobbleMode, seed: number) {
     if (s.phase === "countdown") {
       s = must(beginPlay(s));
     } else if (s.phase === "round_end") {
-      // enquanto a rodada ganha está parada, cliques atrasados não podem mudar nada
+      // while the won round is held still, late clicks cannot change anything
       const late = claim(s, "p0", 0, s.round, now);
       ensure(!late.ok && late.error === "not_playing", "clique durante round_end deveria ser recusado");
       seen.notPlaying++;
@@ -86,7 +86,7 @@ function fuzzGame(players: number, mode: DobbleMode, seed: number) {
       const who = s.players[Math.floor(rng() * players)].id;
       const roll = rng();
       if (roll < 0.15) {
-        // símbolo errado (um que a carta do jogador tem mas não é o certo)
+        // wrong symbol (one the player's card has but is not the right one)
         const me = s.players.find((p) => p.id === who)!;
         const right = matchFor(s, who)!;
         const wrongSym = ALL_CARDS[me.hand!].find((x) => x !== right)!;
@@ -101,7 +101,7 @@ function fuzzGame(players: number, mode: DobbleMode, seed: number) {
           seen.locked++;
         }
       } else if (roll < 0.25) {
-        // clique de uma rodada que já passou
+        // click from a round that already passed
         const r = claim(s, who, matchFor(s, who)!, s.round - 1, now);
         ensure(!r.ok && r.error === "late", "clique atrasado deveria ser recusado");
         seen.late++;
@@ -116,7 +116,7 @@ function fuzzGame(players: number, mode: DobbleMode, seed: number) {
           seen.locked++;
         }
       }
-      now += 400; // o tempo passa: castigos vencem
+      now += 400; // time passes: lockouts expire
     }
   }
   return { s, seen };
@@ -170,7 +170,7 @@ describe("partidas completas (cliques certos, errados, atrasados)", () => {
           expect(v.center).toBeNull();
           expect(v.players.every((p) => p.hand === null)).toBe(true);
         }
-        // só o que está virado pra cima: as mãos da visão são as mãos reais
+        // only what is face up: the view's hands are the real hands
         v.players.forEach((p, i) => {
           if (v.phase !== "countdown") expect(p.hand).toBe(s.players[i].hand);
         });
@@ -201,7 +201,7 @@ describe("jogadores humanos simulados + bots, pelo controlador (com relógio man
         clearTimer: clock.clearTimer,
         onChange: (st) => {
           if (phases.at(-1) !== st.phase) phases.push(st.phase);
-          // a cada rodada que abre, os dois humanos "reagem" depois de um tempo (às vezes errando antes)
+          // at each round that opens, both humans "react" after a while (sometimes missing first)
           if (st.phase === "playing" && st.round !== lastRound) {
             lastRound = st.round;
             for (const human of ["ana", "beto"]) {
@@ -227,15 +227,15 @@ describe("jogadores humanos simulados + bots, pelo controlador (com relógio man
       expect(clock.runAll(), `seed ${seed} não terminou`).toBe(true);
       expect(ctl.state.phase).toBe("game_over");
       expect(ctl.state.standings![0].playerId).toBe(ctl.state.winnerId);
-      // a ordem das fases respeita o fluxo: contagem → jogando ⇄ rodada ganha → fim
-      const flow = phases.slice(phases.indexOf("countdown")); // ignora o lobby (entradas e bots)
+      // the phase order respects the flow: countdown → playing ⇄ round won → end
+      const flow = phases.slice(phases.indexOf("countdown")); // ignores the lobby (joins and bots)
       expect(flow[0]).toBe("countdown");
       expect(flow.at(-1)).toBe("game_over");
       expect(flow.filter((p) => p === "countdown")).toHaveLength(1);
       expect(flow.slice(1, -1).every((p) => p === "playing" || p === "round_end")).toBe(true);
-      // rodadas alternam: nunca duas "jogando" nem duas "rodada ganha" seguidas
+      // rounds alternate: never two "playing" nor two "round won" in a row
       expect(flow.every((p, i) => i === 0 || p !== flow[i - 1])).toBe(true);
-      // o tempo da partida inteira cabe numa cota razoável (nada de timers que travam)
+      // the time of the whole match fits in a reasonable budget (no timers that hang)
       expect(clock.now()).toBeGreaterThan(TIMING.COUNTDOWN_MS);
       expect(clock.now()).toBeLessThan(60 * 60 * 1000);
     }

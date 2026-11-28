@@ -5,14 +5,14 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ScrollText } from "lucide-react";
 import { FeedEntry, FeedInput, FeedTone, appendEntries } from "@/lib/feed";
 
-// Histórico de eventos da partida, igual nos três jogos:
-//  • FeedList     — as últimas entradas, as mais velhas esmaecendo (fica num canto livre da tela);
-//  • FeedHistoryButton — botão do cabeçalho que abre a lista completa (é o único em telas pequenas).
+// Match event history, the same in the three games:
+//  • FeedList: the latest entries, the older ones fading (sits in a free corner of the screen);
+//  • FeedHistoryButton: header button that opens the full list (the only one on small screens).
 
 export function useEventFeed() {
   const [entries, setEntries] = useState<FeedEntry[]>([]);
   const push = useCallback((items: FeedInput[]) => setEntries((prev) => appendEntries(prev, items)), []);
-  /** Começa uma lista nova (partida nova), já com as primeiras entradas. */
+  /** Starts a new list (new match), already with the first entries. */
   const reset = useCallback((items: FeedInput[] = []) => setEntries(() => appendEntries([], items)), []);
   return { entries, push, reset };
 }
@@ -33,7 +33,7 @@ function Entry({ entry, opacity }: { entry: FeedEntry; opacity: number }) {
       initial={{ opacity: 0, x: -12 }}
       animate={{ opacity, x: 0 }}
       exit={{ opacity: 0 }}
-      // A entrada nova espera as antigas subirem (layout) antes de aparecer — senão as duas ficam uma em cima da outra por um instante.
+      // The new entry waits for the old ones to move up (layout) before appearing, otherwise the two overlap for an instant.
       transition={{ duration: 0.22, layout: { duration: 0.18, ease: "easeOut" }, opacity: { duration: 0.22, delay: 0.1 }, x: { duration: 0.22, delay: 0.1 } }}
       className={`rounded-lg bg-black/55 px-2 py-1 text-[0.72rem] font-semibold leading-snug ${TONE[entry.tone]}`}
       style={{ borderLeft: `3px solid ${entry.color ?? EDGE}` }}
@@ -43,7 +43,7 @@ function Entry({ entry, opacity }: { entry: FeedEntry; opacity: number }) {
   );
 }
 
-/** As últimas `visible` entradas, a mais nova embaixo e as velhas apagando. */
+/** The last `visible` entries, the newest at the bottom and the old ones fading out. */
 export const FeedList = memo(function FeedList({
   entries,
   visible = 7,
@@ -71,7 +71,7 @@ export const FeedList = memo(function FeedList({
   );
 });
 
-/** Botão do cabeçalho: abre a lista completa (a mais nova em cima). Um pontinho avisa de coisa nova. */
+/** Header button: opens the full list (newest on top). A little dot signals something new. */
 export function FeedHistoryButton({
   entries,
   className = "flex h-8 w-8 items-center justify-center rounded-lg bg-black/50 text-white hover:bg-black/70",
@@ -81,7 +81,7 @@ export function FeedHistoryButton({
   entries: FeedEntry[];
   className?: string;
   iconClassName?: string;
-  /** Lado do botão em que a lista abre (`left` quando o botão está perto da borda esquerda da tela). */
+  /** Side of the button where the list opens (`left` when the button is near the left edge of the screen). */
   align?: "left" | "right";
 }) {
   const [open, setOpen] = useState(false);
@@ -105,8 +105,8 @@ export function FeedHistoryButton({
           <>
             <button aria-label="Fechar histórico" className="fixed inset-0 z-[44] cursor-default" onClick={() => setOpen(false)} />
             <motion.div
-              // Celular: preso às bordas da TELA (o botão fica no meio do cabeçalho e a lista passaria da borda).
-              // Telas maiores: logo abaixo do botão.
+              // Mobile: pinned to the edges of the SCREEN (the button is in the middle of the header and the list would overflow the edge).
+              // Larger screens: right below the button.
               className={`fixed top-12 ${align === "left" ? "left-2 sm:left-auto" : "right-2 sm:right-auto"} sm:absolute sm:top-full ${align === "left" ? "sm:left-0" : "sm:right-0"} z-[45] sm:mt-1.5 max-h-[55vh] w-[min(18rem,calc(100vw-1rem))] space-y-1 overflow-y-auto rounded-2xl border border-white/10 bg-zinc-900 p-2 shadow-2xl`}
               initial={{ opacity: 0, y: -6, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}

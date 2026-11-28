@@ -33,8 +33,8 @@ describe("matches", () => {
   const top = find("red", "number", 5);
 
   it("mesma cor, mesmo número ou coringa", () => {
-    expect(matches(find("red", "number", 9), top, "red")).toBe(true); // cor
-    expect(matches(find("blue", "number", 5), top, "red")).toBe(true); // número
+    expect(matches(find("red", "number", 9), top, "red")).toBe(true); // color
+    expect(matches(find("blue", "number", 5), top, "red")).toBe(true); // number
     expect(matches(find(null, "wild"), top, "red")).toBe(true);
     expect(matches(find(null, "wild4"), top, "red")).toBe(true);
     expect(matches(find("blue", "number", 6), top, "red")).toBe(false);
@@ -44,7 +44,7 @@ describe("matches", () => {
     const skipRed = find("red", "skip");
     expect(matches(find("green", "skip"), skipRed, "red")).toBe(true);
     expect(matches(find("green", "reverse"), skipRed, "red")).toBe(false);
-    expect(matches(find("red", "reverse"), top, "red")).toBe(true); // cor
+    expect(matches(find("red", "reverse"), top, "red")).toBe(true); // color
     expect(matches(find("green", "draw2"), top, "red")).toBe(false);
   });
 
@@ -52,7 +52,7 @@ describe("matches", () => {
     const wild = find(null, "wild");
     expect(matches(find("green", "number", 3), wild, "green")).toBe(true);
     expect(matches(find("red", "number", 3), wild, "green")).toBe(false);
-    // número igual não vale em cima de coringa (o coringa não tem número)
+    // same number does not count on top of a wild (the wild has no number)
     expect(matches(find("red", "number", 0), wild, "green")).toBe(false);
   });
 });
@@ -94,9 +94,9 @@ describe("compareCards (ordem da mão)", () => {
     expect(reds.map((c) => (c.kind === "number" ? c.value : c.kind))).toEqual([2, 7, "skip"]);
     expect(sorted[sorted.length - 2].kind).toBe("wild");
     expect(sorted[sorted.length - 1].kind).toBe("wild4");
-    // trocar a ordem de entrada não muda o resultado
+    // changing the input order does not change the result
     expect([...hand].reverse().sort(compareCards)).toEqual([...hand].sort(compareCards));
-    // duas cópias da mesma carta não empatam
+    // two copies of the same card do not tie
     const twins = DECK.filter((c) => c.color === "red" && c.value === 5).map((c) => c.id);
     expect(compareCards(twins[0], twins[1])).toBeLessThan(0);
   });

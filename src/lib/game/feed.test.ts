@@ -7,12 +7,12 @@ import { createTestState } from "./testHelpers";
 const ctx = { me: "ana" };
 const c = (value: Card["value"], suit: Card["suit"]): Card => ({ value, suit });
 
-/** 3 jogadores, 2 cartas cada, vira 4♦ (manilha 5), pronto pra apostar. */
+/** 3 players, 2 cards each, vira 4♦ (manilha 5), ready to bet. */
 function betting(): GameState {
   return createTestState({
     vira: c("4", "diamonds"),
     phase: "betting",
-    dealerIndex: 2, // quem aposta e joga primeiro é o seguinte ao dealer: a ana
+    dealerIndex: 2, // whoever bets and plays first is the one after the dealer: ana
     hands: [
       { id: "ana", name: "ana", cards: [c("3", "clubs"), c("7", "hearts")] },
       { id: "beto", name: "beto", cards: [c("5", "spades"), c("Q", "hearts")] },
@@ -40,7 +40,7 @@ describe("diffFodinha", () => {
     const shuffling: GameState = { ...betting(), phase: "shuffling", vira: null, dealerIndex: 1 };
     const d = diffFodinha(null, shuffling, ctx);
     expect(d.reset).toBe(true);
-    expect(d.items.map((i) => i.text)).toEqual([`🃏 Rodada de ${shuffling.currentRoundCards} cartas — beto dá as cartas`]);
+    expect(d.items.map((i) => i.text)).toEqual([`🃏 Rodada de ${shuffling.currentRoundCards} cartas: beto dá as cartas`]);
     expect(diffFodinha(null, { ...shuffling, dealerIndex: 0 }, ctx).items[0].text).toContain("você dá");
     expect(diffFodinha(null, betting(), ctx).items).toEqual([]);
   });
@@ -48,14 +48,14 @@ describe("diffFodinha", () => {
   it("rodada nova anuncia quantas cartas e quem dá", () => {
     const round = startNextRound({ ...betting(), phase: "round_end" });
     const d = diffFodinha({ ...betting(), phase: "round_end" }, round, ctx);
-    expect(d.items.map((i) => i.text)).toEqual([`🃏 Rodada de ${round.currentRoundCards} cartas — ${round.players[round.dealerIndex].name === "ana" ? "você dá" : `${round.players[round.dealerIndex].name} dá`} as cartas`]);
+    expect(d.items.map((i) => i.text)).toEqual([`🃏 Rodada de ${round.currentRoundCards} cartas: ${round.players[round.dealerIndex].name === "ana" ? "você dá" : `${round.players[round.dealerIndex].name} dá`} as cartas`]);
     expect(d.reset).toBe(false);
   });
 
   it("cartas dadas mostram o vira e a manilha, com o som de dar as cartas", () => {
     const shuffling: GameState = { ...betting(), phase: "shuffling", vira: null };
     const d = diffFodinha(shuffling, betting(), ctx);
-    expect(d.items.map((i) => i.text)).toEqual(["🂠 Vira 4♦ — a manilha é o 5"]);
+    expect(d.items.map((i) => i.text)).toEqual(["🂠 Vira 4♦, a manilha é o 5"]);
     expect(d.cues).toEqual(["deal"]);
   });
 
@@ -79,7 +79,7 @@ describe("diffFodinha", () => {
     expect(diffFodinha(s, afterAna, ctx).items.map((i) => i.text)).toEqual(["🎴 Você jogou 3♣"]);
 
     const afterBeto = handlePlayCard(afterAna, "beto", 0); // 5♠ = manilha
-    const afterCris = handlePlayCard(afterBeto, "cris", 0); // 6♣; beto leva com a manilha
+    const afterCris = handlePlayCard(afterBeto, "cris", 0); // 6♣; beto takes it with the manilha
     const d = diffFodinha(afterBeto, afterCris, ctx);
     expect(d.items.map((i) => i.text)).toEqual(["🎴 cris jogou 6♣", "🏆 beto levou a vaza"]);
     expect(d.cues).toEqual(["play", "trick"]);
@@ -94,7 +94,7 @@ describe("diffFodinha", () => {
         { id: "cris", name: "cris", cards: [c("6", "clubs")], bet: 0 },
       ],
     });
-    // ana joga o 3♣ (mais forte): leva a vaza e acerta; beto e cris jogam
+    // ana plays the 3♣ (strongest): takes the trick and hits; beto and cris play
     let s = handlePlayCard(base, "ana", 0);
     s = handlePlayCard(s, "beto", 0);
     s = handlePlayCard(s, "cris", 0);
@@ -109,7 +109,7 @@ describe("diffFodinha", () => {
     expect(texts).toContain("✅ Acertaram: Você, cris");
     expect(texts).toContain("❌ beto errou: apostou 1, fez 0 (+1 ponto 💀)");
     expect(d.cues).toContain("hit");
-    // o mesmo estado de novo não repete o resultado
+    // the same state again does not repeat the result
     expect(diffFodinha(s, s, ctx).roundResults).toBeNull();
   });
 
@@ -122,7 +122,7 @@ describe("diffFodinha", () => {
       ],
     });
     let s = handlePlayCard(base, "ana", 0);
-    s = handlePlayCard(s, "beto", 0); // 7♠ vence o 4♣
+    s = handlePlayCard(s, "beto", 0); // 7♠ beats the 4♣
     const d = diffFodinha(base, s, ctx);
     const mine = d.items.find((i) => i.text.startsWith("❌ Você"))!;
     expect(mine.text).toBe("❌ Você errou: apostou 1, fez 0 (+1 ponto 💀)");
@@ -140,10 +140,10 @@ describe("diffFodinha", () => {
     });
     const over: GameState = { ...s, phase: "game_over" };
     const d = diffFodinha(s, over, ctx);
-    expect(d.items.map((i) => i.text)).toEqual(["🏁 Fim de jogo — beto venceu!"]);
+    expect(d.items.map((i) => i.text)).toEqual(["🏁 Fim de jogo: beto venceu!"]);
     expect(d.cues).toEqual(["over"]);
     const mine = diffFodinha({ ...s, players: s.players.map((p) => ({ ...p, score: p.id === "ana" ? 1 : 3 })) }, { ...over, players: s.players.map((p) => ({ ...p, score: p.id === "ana" ? 1 : 3 })) }, ctx);
-    expect(mine.items[0].text).toBe("🏁 Fim de jogo — você venceu!");
+    expect(mine.items[0].text).toBe("🏁 Fim de jogo: você venceu!");
   });
 
   it("partida nova depois do fim de jogo zera a lista", () => {

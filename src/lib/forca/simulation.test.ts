@@ -21,8 +21,8 @@ import {
 import { must } from "./testKit";
 import { LETTER_ORDER, normalize } from "./words";
 
-// Partidas INTEIRAS jogadas ao acaso (2 a 4 pessoas, 1 a 5 palavras, chutes de letra, de palavra,
-// tempo esgotado, vez pulada, escolhedor que não escolhe) conferindo as invariantes a cada passo.
+// WHOLE games played at random (2 to 4 people, 1 to 5 words, letter guesses, word guesses,
+// timeouts, skipped turn, chooser who does not choose) checking the invariants at every step.
 
 function ensure(cond: boolean, msg: () => string) {
   if (!cond) throw new Error(msg());
@@ -54,7 +54,7 @@ function checkInvariants(s: ForcaState, step: number) {
     ensure(hiddenCount(r) > 0, () => `passo ${step}: palavra completa mas a rodada segue`);
     ensure(r.lives > 0, () => `passo ${step}: sem partes e a rodada segue`);
     ensure(currentPlayer(s)!.id !== s.chooserId, () => `passo ${step}: a vez caiu no escolhedor`);
-    // ninguém além do escolhedor vê a palavra, e o padrão público só mostra letras já chutadas
+    // nobody besides the chooser sees the word, and the public pattern only shows letters already guessed
     for (const p of s.players) {
       const v = toView(s, p.id);
       if (p.id === s.chooserId) ensure(v.word === r.word, () => `passo ${step}: o escolhedor não vê a palavra`);
@@ -83,7 +83,7 @@ function playOut(seed: number, n: number, rounds: number): { final: ForcaState; 
     if (s.phase === "round_end") {
       s = must(advanceRound(s, now)).state;
     } else if (s.phase === "choosing") {
-      // 1 em cada 8 escolhedores não escolhe (a rodada é pulada)
+      // 1 in 8 choosers does not choose (the round is skipped)
       if (rng() < 1 / 8) {
         s = must(skipChooser(s, now)).state;
         skipped++;
@@ -97,7 +97,7 @@ function playOut(seed: number, n: number, rounds: number): { final: ForcaState; 
       if (roll < 0.06) r = skipTurn(s, now);
       else if (roll < 0.14) r = timeoutTurn(s, rng, now);
       else if (roll < 0.22) {
-        // chuta uma palavra: às vezes a certa, às vezes uma errada
+        // guesses a word: sometimes the right one, sometimes a wrong one
         const guess = rng() < 0.4 ? s.round!.word : "palavra errada";
         r = guessWord(s, me.id, guess, now);
       } else {
@@ -123,7 +123,7 @@ describe("partidas inteiras ao acaso", () => {
       ensure(final.standings![0].playerId === final.winnerId, () => `seed ${seed}: vencedor ≠ 1º da classificação`);
       ensure(final.standings!.every((st, i, a) => i === 0 || a[i - 1].score >= st.score), () => `seed ${seed}: classificação fora de ordem`);
       ensure(final.roundNo === rounds, () => `seed ${seed}: terminou na palavra ${final.roundNo} de ${rounds}`);
-      // cada pessoa escolhe no máximo ceil(rounds / n) vezes (e nunca a mais que o rodízio permite)
+      // each person chooses at most ceil(rounds / n) times (and never more than the rotation allows)
       const maxChosen = Math.ceil(rounds / n);
       ensure(final.standings!.every((st) => st.chosen <= maxChosen), () => `seed ${seed}: alguém escolheu mais que o rodízio permite`);
     }
@@ -148,7 +148,7 @@ describe("partidas inteiras ao acaso", () => {
     for (let i = 0; i < 20; i++) {
       let s = must(startGame(lobbyOf(3, 1), 0)).state;
       s = must(chooseWord(s, "p0", "xícara", 0)).state;
-      // a mesa só erra (letras que não estão em XICARA) até o chapéu
+      // the table only misses (letters that are not in XICARA) until the hat
       const wrong = [...LETTER_ORDER].filter((l) => !normalize("xícara").includes(l));
       let k = 0;
       while (s.phase === "playing") {

@@ -9,28 +9,28 @@ import { FloatingEmoji, PartyUser, RoomStatus, useFloatingEmojis, usePartyRoom }
 
 export type { FloatingEmoji };
 
-// Uma "sessão" de Ludo é tudo que a tela precisa: o estado da sala, quem sou
-// eu e como mandar ações. Toda partida — inclusive "eu contra bots" — roda no
-// room server (party/ludo.ts): o servidor rola o dado e joga pelos bots, e se
-// o servidor de jogo estiver fora do ar a sala simplesmente não conecta (a tela avisa).
+// A Ludo "session" is everything the screen needs: the room state, who I
+// am and how to send actions. Every match, "me against bots" included, runs on the
+// room server (party/ludo.ts): the server rolls the die and plays for the bots, and if
+// the game server is down the room simply does not connect (the screen warns).
 
 export interface LudoSession {
   state: LudoState | null;
   me: string;
   status: RoomStatus;
   send: (message: LudoClientMessage) => void;
-  /** Código do último erro devolvido pelo servidor. */
+  /** Code of the last error returned by the server. */
   error: string | null;
   clearError: () => void;
   emojis: FloatingEmoji[];
   sendEmoji: (emoji: string) => void;
-  /** Revanche: volta pro lobby da sala (e, contra bots, já começa outra partida). */
+  /** Rematch: back to the room's lobby (and, against bots, already starts another match). */
   playAgain: () => void;
 }
 
 export type LudoUser = PartyUser;
 
-/** Só eu de gente de verdade na sala (o resto são bots): é uma partida "contra bots". */
+/** Only me as a real person in the room (the rest are bots): it is a "against bots" match. */
 export function isSoloVsBots(state: LudoState | null, me: string): boolean {
   if (!state) return false;
   const humans = state.players.filter((p) => !p.bot);
@@ -41,7 +41,7 @@ export function useRemoteLudoSession(roomId: string, user: LudoUser, setup?: Bot
   const [state, setState] = useState<LudoState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { emojis, push: pushEmoji } = useFloatingEmojis();
-  // Ref (não state): duas mensagens "state" seguidas, antes de renderizar de novo, não podem montar a partida duas vezes.
+  // Ref (not state): two "state" messages in a row, before rendering again, must not set up the match twice.
   const setupDone = useRef(false);
 
   const { status, send } = usePartyRoom<LudoServerMessage>({
@@ -52,9 +52,9 @@ export function useRemoteLudoSession(roomId: string, user: LudoUser, setup?: Bot
       if (message.type === "state") {
         const s = message.state;
         setState(s);
-        // Sala "contra bots" recém-criada: o dono monta a partida uma única vez
-        // (cor, bots e começar). Depois de uma revanche (gameNumber > 0) ou
-        // num reload (a partida já está rolando) isso não se repete.
+        // A freshly created "against bots" room: the owner sets up the match exactly once
+        // (color, bots and start). After a rematch (gameNumber > 0) or
+        // on a reload (the match is already running) this does not repeat.
         if (setup && !setupDone.current && isFreshRoomOf(s, user.name)) {
           setupDone.current = true;
           for (const m of botsSetupMessages(setup)) reply(m);
@@ -73,12 +73,12 @@ export function useRemoteLudoSession(roomId: string, user: LudoUser, setup?: Bot
     clearError: () => setError(null),
     emojis,
     sendEmoji: (emoji) => {
-      pushEmoji(emoji, user.name); // otimista: aparece pra mim na hora
+      pushEmoji(emoji, user.name); // optimistic: shows up for me right away
       send({ type: "emoji", emoji } satisfies LudoClientMessage);
     },
     playAgain: () => {
       send({ type: "rematch" } satisfies LudoClientMessage);
-      // Só eu e bots: não há ninguém pra esperar no lobby, já começa de novo.
+      // Only me and bots: there is nobody to wait for in the lobby, it starts again right away.
       if (isSoloVsBots(state, user.name)) send({ type: "start" } satisfies LudoClientMessage);
     },
   };

@@ -1,16 +1,16 @@
-// Tempos (ms) da Mímica. O controlador (room server) e a UI usam os mesmos números.
+// Times (ms) for Mímica. The controller (room server) and the UI use the same numbers.
 
 export const TIMING = {
-  /** Tempo pra quem faz a mímica escolher a música da carta; estourou, o servidor escolhe uma. */
+  /** Time for the mime performer to pick the song from the card; if it runs out, the server picks one. */
   PICK_MS: 25_000,
-  /** Tempo da mímica; estourou, ninguém ganha. */
+  /** Mime time; if it runs out, nobody scores. */
   MIME_MS: 90_000,
-  /** Passada essa fração da mímica, as casinhas mostram a primeira letra de cada palavra. */
+  /** Once this fraction of the mime has passed, the boxes show the first letter of each word. */
   HINT_AT: 0.5,
-  /** Quem caiu da conexão: o servidor pula a vez dessa pessoa depois desse tempo. */
+  /** Whoever dropped the connection: the server skips that person's turn after this time. */
   DISCONNECTED_MS: 2500,
-  /** A música (e quem acertou) fica na tela antes da próxima mímica. */
+  /** The song (and who guessed it) stays on screen before the next mime. */
   TURN_END_MS: 5500,
-  /** Intervalo mínimo entre dois chutes da mesma pessoa (impede chutar a lista inteira de títulos). */
+  /** Minimum interval between two guesses from the same person (prevents guessing the whole list of titles). */
   GUESS_COOLDOWN_MS: 700,
 } as const;

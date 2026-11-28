@@ -1,6 +1,6 @@
 "use client";
 
-/* Reage a cada estado novo da mesa (histórico, som e contagem de acertos). */
+/* Reacts to every new table state (history, sound and hit count). */
 
 import { useEffect, useRef, useState } from "react";
 import { useEventFeed } from "@/components/feed/EventFeed";
@@ -8,7 +8,7 @@ import { FodinhaCue, diffFodinha } from "@/lib/game/feed";
 import type { GameState } from "@/lib/game/state-machine";
 import { sfx } from "./sfx";
 
-/** Acertos e rodadas que ESTE cliente viu fechar (quem recarrega no meio perde o começo — a tela de fim sabe disso). */
+/** Hits and rounds that THIS client saw close (whoever reloads midway loses the beginning; the end screen knows this). */
 export interface RoundStats {
   rounds: number;
   hits: Record<string, number>;
@@ -16,7 +16,7 @@ export interface RoundStats {
 
 const EMPTY: RoundStats = { rounds: 0, hits: {} };
 
-/** Histórico + sons + contagem de acertos da Fodinha, tudo derivado das mudanças do estado da mesa. */
+/** History + sounds + hit count for Fodinha, all derived from changes in the table state. */
 export function useFodinhaFeed(gameState: GameState | null, me: string) {
   const feed = useEventFeed();
   const [roundStats, setRoundStats] = useState<RoundStats>(EMPTY);
@@ -36,7 +36,7 @@ export function useFodinhaFeed(gameState: GameState | null, me: string) {
       push(d.items);
     }
 
-    // Com a aba escondida não adianta tocar: o áudio se acumularia pra quando ela voltar.
+    // No point playing with the tab hidden: the audio would pile up for when it comes back.
     if (!document.hidden) {
       const play: Record<FodinhaCue, () => void> = {
         deal: sfx.deal,

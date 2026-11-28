@@ -31,7 +31,7 @@ function room(ids: string[], mode: "tower" | "well" = "tower"): DobbleState {
   return unwrap(setMode(s, mode));
 }
 
-/** Partida já na 1ª rodada. */
+/** Match already in the 1st round. */
 function playing(ids: string[], mode: "tower" | "well" = "tower"): DobbleState {
   return unwrap(beginPlay(unwrap(startGame(room(ids, mode)))));
 }
@@ -101,7 +101,7 @@ describe("distribuição", () => {
     const v1 = toView(unwrap(beginPlay(s)));
     expect(v1.center).not.toBeNull();
     expect(v1.players.every((p) => p.hand !== null)).toBe(true);
-    // o monte nunca vaza: só a contagem
+    // the pile never leaks: only the count
     expect(v1.drawCount).toBe(DECK_SIZE - 1 - 2);
     expect(JSON.stringify(v1)).not.toContain('"pile"');
   });
@@ -114,7 +114,7 @@ describe("claim", () => {
     const next = unwrap(claim(s, "ana", sym, s.round, 1000));
     expect(next.phase).toBe("round_end");
     expect(next.lastClaim).toMatchObject({ playerId: "ana", symbol: sym, round: 1 });
-    // as cartas só trocam ao avançar
+    // the cards only swap on advancing
     expect(next.center).toBe(s.center);
     expect(next.players[0].hand).toBe(s.players[0].hand);
   });
@@ -127,9 +127,9 @@ describe("claim", () => {
     expect(next.phase).toBe("playing");
     expect(next.lastWrong).toMatchObject({ playerId: "ana", symbol: wrong });
     expect(next.lockedUntil.ana).toBe(5000 + LOCK_MS);
-    // de castigo não joga — nem o símbolo certo
+    // locked out cannot play, not even the right symbol
     expect(claim(next, "ana", matchFor(next, "ana")!, next.round, 5000 + LOCK_MS - 1)).toEqual({ ok: false, error: "locked" });
-    // passou o castigo: joga normal
+    // lockout over: plays normally
     expect(claim(next, "ana", matchFor(next, "ana")!, next.round, 5000 + LOCK_MS).ok).toBe(true);
   });
 
@@ -164,14 +164,14 @@ describe("modo Torre", () => {
     const s = playing(["ana", "beto"]);
     const centerBefore = s.center!;
     const won = unwrap(claim(s, "ana", matchFor(s, "ana")!, s.round, 0));
-    expect(won.players[0].stack).toBe(2); // pontua na hora
+    expect(won.players[0].stack).toBe(2); // scores right away
     const next = unwrap(advanceRound(won));
     expect(next.phase).toBe("playing");
     expect(next.round).toBe(2);
     expect(next.players[0].hand).toBe(centerBefore);
     expect(next.players[1].hand).toBe(s.players[1].hand);
     expect(next.center).not.toBe(centerBefore);
-    // a regra de ouro vale pra nova rodada: carta de cada um × centro novo = 1 símbolo
+    // the golden rule holds for the new round: each player's card × the new center = 1 symbol
     for (const p of next.players) expect(commonSymbol(p.hand!, next.center!)).toBeGreaterThanOrEqual(0);
     expect(next.draw).toHaveLength(s.draw.length - 1);
   });
@@ -180,7 +180,7 @@ describe("modo Torre", () => {
     let s = playing(["ana", "beto"]);
     let guard = 0;
     while (s.phase !== "game_over" && guard++ < 100) {
-      const winner = s.round % 3 === 0 ? "beto" : "ana"; // beto leva 1 em cada 3
+      const winner = s.round % 3 === 0 ? "beto" : "ana"; // beto takes 1 in every 3
       const won = unwrap(claim(s, winner, matchFor(s, winner)!, s.round, 0));
       s = unwrap(advanceRound(won));
     }
@@ -188,7 +188,7 @@ describe("modo Torre", () => {
     expect(s.center).toBeNull();
     expect(s.standings![0].playerId).toBe(s.winnerId);
     expect(s.winnerId).toBe("ana");
-    // cada carta do baralho (55) está numa pilha: 2 iniciais + 53 do centro (a primeira + 52 do monte)
+    // every card of the deck (55) is in a pile: 2 initial + 53 from the center (the first + 52 from the pile)
     const total = s.standings!.reduce((n, x) => n + x.cards, 0);
     expect(total).toBe(DECK_SIZE);
   });
@@ -204,7 +204,7 @@ describe("modo Poço", () => {
     expect(next.center).toBe(handBefore);
     expect(next.players[0].hand).not.toBe(handBefore);
     expect(next.players[0].pile).toHaveLength(pileBefore - 1);
-    expect(next.players[1].hand).toBe(s.players[1].hand); // o outro não mexe
+    expect(next.players[1].hand).toBe(s.players[1].hand); // the other one does not move
   });
 
   it("quem esvazia o monte primeiro vence", () => {

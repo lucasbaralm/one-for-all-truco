@@ -17,7 +17,7 @@ describe("trailPoints", () => {
         expect(pts).toHaveLength(to - from + 1);
         expect(pts[0]).toEqual(pieceCenter(color, from, 0));
         expect(pts[pts.length - 1]).toEqual(pieceCenter(color, to, 0));
-        // casas vizinhas (inclusive diagonal nas quinas); chegar em casa é um passo até perto do centro
+        // neighboring squares (including diagonal at the corners); arriving home is one step to near the center
         const steps = to === FINISHED ? pts.length - 2 : pts.length - 1;
         for (let i = 0; i < steps; i++) {
           expect(Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y), `${color} ${from}→${to} passo ${i}`).toBeLessThan(1.5);

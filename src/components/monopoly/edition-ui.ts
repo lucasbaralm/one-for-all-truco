@@ -1,31 +1,31 @@
-// O que a TELA sabe de cada edição (as regras e os dados ficam em src/lib/monopoly/editions): o nome
-// da rota, o servidor de sala e as cores do tabuleiro.
+// What the SCREEN knows about each edition (the rules and data live in src/lib/monopoly/editions): the route
+// name, the room server and the board colors.
 
 import type { EditionId } from "@/lib/monopoly/editions";
 
 export interface EditionUI {
   id: EditionId;
-  /** Segmento da URL do lobby/partida e nome do servidor de sala (/parties/<party>/<sala>). */
+  /** URL segment of the lobby/match and name of the room server (/parties/<party>/<room>). */
   slug: "monopoly" | "banco";
   party: "monopoly" | "banco";
   title: string;
   tagline: string;
-  /** Cor de fundo das casas e do miolo do tabuleiro. */
+  /** Background color of the squares and the middle of the board. */
   cell: string;
-  /** Linhas do tabuleiro. */
+  /** Board lines. */
   line: string;
-  /** Miolo (centro) do tabuleiro. */
+  /** Middle (center) of the board. */
   center: string;
-  /** Texto escuro por cima do papel do tabuleiro. */
+  /** Dark text on top of the board paper. */
   ink: string;
-  /** Cor de destaque dos botões principais. */
+  /** Accent color of the main buttons. */
   accent: string;
   accentHover: string;
-  /** Cor da logo no miolo. */
+  /** Color of the logo in the middle. */
   logo: string;
-  /** Emoji do baralho de cartas por baralho (casa de carta no tabuleiro). */
+  /** Card deck emoji per deck (card square on the board). */
   deckIcon: { chance: string; chest: string };
-  /** Cor do verso de cada baralho. */
+  /** Back color of each deck. */
   deckColor: { chance: string; chest: string };
 }
 

@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 
 const COLORS = ["#ef4444", "#22c55e", "#3b82f6", "#facc15", "#ec4899", "#fff"];
 
-/** Chuva de confete em tela cheia (vitória). Os pedaços são sorteados uma vez só. */
+/** Full-screen confetti rain (victory). The pieces are drawn only once. */
 export function Confetti({ count = 70 }: { count?: number }) {
   const [pieces] = useState(() =>
     Array.from({ length: count }, (_, i) => ({

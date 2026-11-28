@@ -1,5 +1,5 @@
-// Edição "Monopoly": o tabuleiro clássico (nomes das ruas de Atlantic City), US$ 1.500 de partida,
-// Sorte + Caixa Comunitária, leilão quando alguém recusa a compra.
+// "Monopoly" edition: the classic board (street names of Atlantic City), US$ 1.500 at start,
+// Sorte + Caixa Comunitária, auction when someone declines the purchase.
 
 import { street } from "./economy";
 import type { Card, Edition, Square } from "./types";

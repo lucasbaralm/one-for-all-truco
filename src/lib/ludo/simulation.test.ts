@@ -16,11 +16,11 @@ import {
 import { mulberry32 } from "../random";
 import { moveAnimationMs, TIMING } from "./timing";
 
-// Partidas inteiras jogadas direto pelas funções do motor (sem controlador nem
-// timers) com dados e escolhas aleatórias porém legais — conferindo, a CADA
-// passo, as invariantes que as regras do Ludo prometem.
+// Whole matches played straight through the engine functions (no controller or
+// timers) with random but legal dice and choices, checking, at EVERY
+// step, the invariants the Ludo rules promise.
 
-/** Asserção leve pros laços quentes (o expect do vitest, chamado milhões de vezes, estoura o tempo). */
+/** Light assertion for hot loops (vitest's expect, called millions of times, times out). */
 function ensure(cond: boolean, message: string): asserts cond {
   if (!cond) throw new Error(message);
 }
@@ -36,7 +36,7 @@ function newGame(players: number, rng: () => number): LudoState {
   return must(startGame(s, rng));
 }
 
-/** Quem está em cada casa COMUM do anel: casa → (jogador → quantas peças). */
+/** Who is on each COMMON ring square: square → (player → how many pieces). */
 function occupancy(s: LudoState) {
   const byRing = new Map<number, Map<string, number>>();
   for (const p of s.players) {
@@ -54,23 +54,19 @@ function occupancy(s: LudoState) {
   return byRing;
 }
 
-/** Duas cores com UMA peça cada na mesma casa comum (sem barreira nenhuma). */
+/** Two colors with ONE piece each on the same common square (no barrier at all). */
 function loneCoexisting(byRing: Map<number, Map<string, number>>) {
   return new Set([...byRing].filter(([, here]) => here.size > 1 && [...here.values()].every((n) => n === 1)).map(([ring]) => ring));
 }
 
-/**
- * Captura só acontece quando uma peça CAI numa casa — então duas peças solitárias
- * de cores diferentes só dividem uma casa comum se isso nasceu de uma barreira
- * que se desfez (A em barreira + B pousou ali; A move uma peça e sobram A:1 e B:1).
- */
+/**\n * A capture only happens when a piece LANDS on a square, so two lone pieces\n * of different colors only share a common square if that came from a barrier\n * that dissolved (A in a barrier + B landed there; A moves one piece and A:1 and B:1 remain).\n */
 function expectBoardValid(s: LudoState, prev?: LudoState) {
   const now = occupancy(s);
   if (!prev) return;
   const before = occupancy(prev);
   const wasLone = loneCoexisting(before);
   for (const ring of loneCoexisting(now)) {
-    if (wasLone.has(ring)) continue; // já era assim antes (ninguém pousou ali desde então)
+    if (wasLone.has(ring)) continue; // it was already like that before (nobody has landed there since)
     const hadBarrier = [...(before.get(ring)?.values() ?? [])].some((n) => n >= 2);
     ensure(hadBarrier, `casa ${ring}: duas peças solitárias de cores diferentes sem barreira desfeita`);
   }
@@ -111,7 +107,7 @@ function play(players: number, seed: number, smart: boolean) {
       const r = passTurn(s);
       if (!r.ok) throw new Error(r.error);
       s = r.state;
-      // sem jogada: passa a vez — exceto um 6 (que dá nova rolada, menos o 3º seguido)
+      // no move: passes the turn, except a 6 (which gives a new roll, except the 3rd in a row)
       if (before.dice === 6 && !before.forfeit) {
         ensure(s.turn === turnBefore && s.extraTurn === "six", "6 sem jogada deveria dar nova rolada");
       } else {
@@ -124,7 +120,7 @@ function play(players: number, seed: number, smart: boolean) {
       s = r.state;
       const lm = s.lastMove!;
       stats.captures += lm.captures.length;
-      // jogar de novo só por 6, captura ou chegada em casa; senão a vez passa
+      // play again only for a 6, capture or reaching home; otherwise the turn passes
       const extra = lm.dice === 6 || lm.captures.length > 0 || lm.finished;
       if (s.phase !== "game_over") {
         if (extra) {
@@ -135,9 +131,9 @@ function play(players: number, seed: number, smart: boolean) {
           ensure(s.turn === (turnBefore + 1) % players && s.extraTurn === null, "turno normal deveria passar a vez");
         }
       }
-      // uma peça em casa nunca sai de lá
+      // a piece at home never leaves
       before.players.forEach((p, pi) => p.pieces.forEach((x, i) => ensure(x !== FINISHED || s.players[pi].pieces[i] === FINISHED, "peça em casa saiu de casa")));
-      // capturadas voltam pra base
+      // captured ones go back to the base
       for (const c of lm.captures) {
         ensure(s.players.find((p) => p.id === c.playerId)!.pieces[c.piece] === IN_BASE, "peça capturada não voltou pra base");
       }
@@ -160,7 +156,7 @@ describe("partidas completas pelo motor", () => {
         expect(s.standings![0].finished).toBe(4);
         captures += stats.captures;
       }
-      expect(captures).toBeGreaterThan(0); // capturas acontecem de verdade
+      expect(captures).toBeGreaterThan(0); // captures really happen
     });
   }
 

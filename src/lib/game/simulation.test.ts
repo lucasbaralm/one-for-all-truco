@@ -2,18 +2,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GameState, createInitialState, handleBet, handlePlayCard, handleShuffleAndDeal, startNextRound } from "./state-machine";
 import { mulberry32 } from "../random";
 
-// Partidas INTEIRAS jogadas por "jogadores" que escolhem ações legais
-// aleatórias (com semente — repetível), de 2 a 8 mesas. A cada passo conferimos
-// as invariantes do jogo: cartas únicas, contas das vazas, dano por aposta
-// errada, rodízio do dealer e o fim exatamente quando o baralho não aguenta mais.
+// WHOLE matches played by "players" who pick random legal
+// actions (seeded, so repeatable), with 2 to 8 seats. At every step we check
+// the game invariants: unique cards, trick accounting, damage for a missed
+// bet, dealer rotation and the end exactly when the deck can no longer hold more.
 
 afterEach(() => vi.restoreAllMocks());
 
 const cardKey = (c: { suit: string; value: string }) => `${c.suit}-${c.value}`;
 
 function expectValid(s: GameState) {
-  // No fim da rodada a última vaza continua na mesa (o servidor a segura pra todo
-  // mundo ver) E já conta como ganha — então ali a mesa não entra na conta.
+  // At the end of the round the last trick stays on the table (the server holds it for everyone
+  // to see) AND already counts as won, so there the table is not part of the count.
   const onTable = s.phase === "round_end" ? [] : s.tableCards.map((t) => t.card);
   const cards = [...s.players.flatMap((p) => p.cards), ...onTable, ...s.players.flatMap((p) => p.wonCards.flat())];
   if (s.vira) cards.push(s.vira);
@@ -23,7 +23,7 @@ function expectValid(s: GameState) {
   expect(s.currentPlayerIndex).toBeLessThan(s.players.length);
 }
 
-/** Uma aposta legal qualquer (respeitando a regra do fechamento). */
+/** Any legal bet (respecting the closing rule). */
 function legalBet(s: GameState, rng: () => number): number {
   const me = s.players[s.currentPlayerIndex];
   const isClosing = s.players.filter((p) => p.bet === null).length === 1;
@@ -50,7 +50,7 @@ function playFullGame(playerCount: number, seed: number) {
     if (s.phase === "shuffling") {
       const next = handleShuffleAndDeal(s, actor.id, "random");
       expect(next.phase).toBe("betting");
-      // cada um recebeu a quantidade da rodada, e sobrou um vira
+      // each one received the round's amount, and one vira is left over
       expect(next.players.every((p) => p.cards.length === s.currentRoundCards)).toBe(true);
       expect(next.vira).not.toBeNull();
       s = next;
@@ -62,7 +62,7 @@ function playFullGame(playerCount: number, seed: number) {
     } else if (s.phase === "playing") {
       s = handlePlayCard(s, actor.id, Math.floor(rng() * actor.cards.length));
     } else if (s.phase === "round_end") {
-      // fecha as contas da rodada ANTES de avançar
+      // settles the round's accounts BEFORE advancing
       const tricksTotal = s.players.reduce((n, p) => n + p.tricks, 0);
       expect(tricksTotal, "vazas ganhas ≠ cartas da rodada").toBe(s.currentRoundCards);
       rounds.push({
@@ -82,14 +82,14 @@ describe("partidas completas, de 2 a 8 jogadores", () => {
       const { final, rounds } = playFullGame(n, 100 + n);
       expect(final.phase).toBe("game_over");
 
-      // o baralho de 40 sustenta floor(39 / n) cartas por jogador (sobra 1 pro vira)
+      // the 40-card deck supports floor(39 / n) cards per player (1 is left for the vira)
       const maxCards = Math.floor(39 / n);
       expect(rounds.map((r) => r.cards)).toEqual(Array.from({ length: maxCards }, (_, i) => i + 1));
 
-      // o dealer roda um assento por rodada, começando no host (índice 0)
+      // the dealer rotates one seat per round, starting at the host (index 0)
       rounds.forEach((r, i) => expect(r.dealer).toBe(i % n));
 
-      // o placar final é a soma exata do dano de cada rodada (nunca negativo)
+      // the final score is the exact sum of each round's damage (never negative)
       const expected = Array.from({ length: n }, (_, p) => rounds.reduce((sum, r) => sum + r.scoreDelta[p], 0));
       expect(final.players.map((p) => p.score)).toEqual(expected);
       expect(final.players.every((p) => p.score >= 0)).toBe(true);

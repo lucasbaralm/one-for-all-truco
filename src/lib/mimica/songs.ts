@@ -1,20 +1,20 @@
-// As músicas da Mímica: 300 do Brasil e 300 do mundo, dos últimos ~40 anos (1984–2025).
+// The Mímica songs: 300 from Brazil and 300 from the world, from the last ~40 years (1984 to 2025).
 //
-// Não é um ranking puro de streams — o Spotify só enxerga bem o que toca agora, e a ideia aqui é uma mesa que reconheça
-// de tudo: muita MPB e rock nacional, pagode, axé, sertanejo clássico e atual, os hits dos anos 80, 90 e 2000, e os de hoje.
-// Como foi montada (curadoria + dados, em 03/11/2026):
-//  • cada lado foi montado por década (distribuição final — Brasil: 80s 30 · 90s 62 · 2000s 83 · 2010s 70 · 2020s 55; mundo: 80s 25 ·
-//    90s 60 · 2000s 80 · 2010s 80 · 2020s 55), escolhendo
-//    músicas que todo mundo reconhece e usando o total de streams do Spotify (kworb.net/spotify/songs.html no mundo;
-//    kworb.net/spotify/country/br_daily_totals.html no Brasil) pra conferir título/artista e desempatar. O que o Spotify
-//    não mostra (muita coisa dos anos 80 e 90, quase toda a MPB) entrou pela curadoria;
-//  • no máximo 6 músicas por artista no Brasil e 5 no mundo (senão três artistas ocupam a mesa);
-//  • nada de antes de 1984, nenhuma música nas duas listas, nenhum título repetido, nenhum medley, set de DJ ou palavrão no título;
-//  • o título é o da música sem "- Ao Vivo", "(feat. ...)" e afins; o que vem entre parênteses é só um complemento
-//    (a resposta vale com ou sem ele — ver titles.ts).
-// Pra trocar uma música é só editar a linha: o teste do catálogo confere o resto (tamanho, repetidos, títulos parecidos demais).
+// Not a pure streams ranking: Spotify only sees well what is playing now, and the idea here is a table that recognizes
+// everything: lots of MPB and Brazilian rock, pagode, axé, classic and current sertanejo, the hits of the 80s, 90s and 2000s, and today's.
+// How it was put together (curation + data, on 03/11/2026):
+//  • each side was built by decade (final distribution, Brazil: 80s 30 · 90s 62 · 2000s 83 · 2010s 70 · 2020s 55; world: 80s 25 ·
+//    90s 60 · 2000s 80 · 2010s 80 · 2020s 55), choosing
+//    songs that everyone recognizes and using Spotify's total streams (kworb.net/spotify/songs.html for the world;
+//    kworb.net/spotify/country/br_daily_totals.html for Brazil) to check title/artist and break ties. What Spotify
+//    does not show (a lot of the 80s and 90s, almost all of MPB) came in through curation;
+//  • at most 6 songs per artist in Brazil and 5 in the world (otherwise three artists take over the table);
+//  • nothing from before 1984, no song in both lists, no repeated title, no medley, DJ set or swear word in the title;
+//  • the title is the song's without "- Ao Vivo", "(feat. ...)" and the like; what comes in parentheses is just an extra
+//    (the answer counts with or without it, see titles.ts).
+// To swap a song just edit the line: the catalog test checks the rest (size, repeats, titles that are too similar).
 
-/** [título, artista] */
+/** [title, artist] */
 export type SongRow = readonly [title: string, artist: string];
 
 export const BR_SONGS: readonly SongRow[] = [

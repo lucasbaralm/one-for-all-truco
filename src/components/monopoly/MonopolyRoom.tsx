@@ -15,7 +15,7 @@ import MonopolyGame from "./MonopolyGame";
 import MonopolyLobbyRoom from "./MonopolyLobbyRoom";
 import { isSoloVsBots, useMonopolySession } from "./useMonopolySession";
 
-// Depois desse tempo sem conectar, a tela deixa de só girar e diz o que está errado.
+// After this time without connecting, the screen stops just spinning and says what is wrong.
 const SLOW_CONNECT_MS = 5000;
 
 function Connecting({ text }: { text: string }) {
@@ -62,7 +62,7 @@ function MonopolyOnline({ edition, roomId, user, setup }: { edition: EditionId; 
   }
   if (session.view.phase === "lobby") return <MonopolyLobbyRoom session={session} roomId={roomId} onExit={exit} />;
 
-  // "Eu contra bots" é uma sala como as outras — só muda o título.
+  // "Me against bots" is a room like the others, only the title changes.
   let title = `${ui.title} · sala ${roomId}`;
   if (isSoloVsBots(session.view, session.me)) {
     const bots = session.view.players.filter((p) => p.bot);

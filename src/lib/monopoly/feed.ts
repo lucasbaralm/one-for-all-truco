@@ -1,6 +1,6 @@
-// O que vira linha no histórico do Monopoly / Banco Imobiliário, a partir de cada visão nova do
-// servidor: dados e movimento, compras, aluguéis, cartas, prisão, leilão, construções, hipotecas,
-// trocas, dívidas, falências e o fim.
+// What becomes a line in the Monopoly / Banco Imobiliário history, from each new view of the
+// server: dice and movement, purchases, rents, cards, jail, auction, buildings, mortgages,
+// trades, debts, bankruptcies and the end.
 
 import type { FeedInput } from "@/lib/feed";
 import { playerColor } from "@/lib/playerColors";
@@ -9,22 +9,22 @@ import type { MonoEvent, MonoView } from "./engine";
 import { cardText, money, squareLabel } from "./labels";
 
 export interface FeedCtx {
-  /** Id de quem está olhando (vira "Você"). */
+  /** Id of whoever is looking (becomes "Você"). */
   me: string | null;
 }
 
 type Scene = Pick<MonoView, "players" | "edition" | "settings">;
 
 const nameOf = (v: Scene, id: string, ctx: FeedCtx) => (id === ctx.me ? "Você" : (v.players.find((p) => p.id === id)?.name ?? "Alguém"));
-/** Como objeto da frase ("pagou a você" / "pagou a Zeca"). */
+/** As the object of the sentence ("pagou a você" / "pagou a Zeca"). */
 const objectOf = (v: Scene, id: string, ctx: FeedCtx) => (id === ctx.me ? "você" : (v.players.find((p) => p.id === id)?.name ?? "alguém"));
-/** Quem recebe os bens de um falido: um jogador ou o banco ("para o banco", "para você"). */
+/** Who receives a bankrupt player's assets: a player or the bank ("para o banco", "para você"). */
 const partyOf = (v: Scene, id: string, ctx: FeedCtx) => (id === "bank" ? "o banco" : objectOf(v, id, ctx));
-/** Quem recebe uma dívida, já com a preposição ("ao banco", "a cada jogador", "a Zeca"). */
+/** Who receives a debt, already with the preposition ("ao banco", "a cada jogador", "a Zeca"). */
 const owedTo = (v: Scene, id: string, ctx: FeedCtx) => (id === "bank" ? "ao banco" : id === "each" ? "a cada jogador" : `a ${objectOf(v, id, ctx)}`);
 const houses = (n: number) => (n === 1 ? "1 casa" : `${n} casas`);
 
-/** As linhas de um conjunto de eventos (a visão só serve pra achar nomes, moeda e tabuleiro). */
+/** The lines for a set of events (the view only serves to find names, currency and board). */
 export function describeMonoEvents(view: Scene, events: MonoEvent[], ctx: FeedCtx): FeedInput[] {
   const out: FeedInput[] = [];
   const ed = getEdition(view.edition);
@@ -38,11 +38,11 @@ export function describeMonoEvents(view: Scene, events: MonoEvent[], ctx: FeedCt
     switch (e.t) {
       case "roll": {
         const double = e.d[0] === e.d[1];
-        out.push({ text: `🎲 ${who(e.p)} rolou ${e.d[0]} e ${e.d[1]}${double ? " — dupla!" : ""}`, tone: double ? "special" : "info", color: color(e.p) });
+        out.push({ text: `🎲 ${who(e.p)} rolou ${e.d[0]} e ${e.d[1]}${double ? ", dupla!" : ""}`, tone: double ? "special" : "info", color: color(e.p) });
         break;
       }
       case "move": {
-        // Quem vai preso já tem a própria linha logo depois.
+        // Whoever goes to jail already has their own line right after.
         const next = events[i + 1];
         if (next?.t === "jail" && next.p === e.p) break;
         const steps = (e.to - e.from + 40) % 40;
@@ -164,7 +164,7 @@ export function describeMonoEvents(view: Scene, events: MonoEvent[], ctx: FeedCt
         break;
       case "bankrupt":
         out.push({
-          text: `💀 ${who(e.p)} faliu — os bens vão para ${partyOf(view, e.to, ctx)}`,
+          text: `💀 ${who(e.p)} faliu. Os bens vão para ${partyOf(view, e.to, ctx)}`,
           tone: e.p === ctx.me ? "bad" : e.to === ctx.me ? "good" : "special",
           color: color(e.p),
         });
@@ -176,10 +176,10 @@ export function describeMonoEvents(view: Scene, events: MonoEvent[], ctx: FeedCt
         out.push({
           text:
             e.mode === "limit"
-              ? `🏁 Acabaram as ${view.settings.limit} rodadas — fim de jogo`
+              ? `🏁 Acabaram as ${view.settings.limit} rodadas. Fim de jogo`
               : e.mode === "humans"
-                ? "🏁 Só sobraram bots — fim de jogo, vence o maior patrimônio"
-                : "🏁 Só sobrou um jogador — fim de jogo",
+                ? "🏁 Só sobraram bots. Fim de jogo, vence o maior patrimônio"
+                : "🏁 Só sobrou um jogador. Fim de jogo",
           tone: "special",
         });
         break;
@@ -189,23 +189,23 @@ export function describeMonoEvents(view: Scene, events: MonoEvent[], ctx: FeedCt
 }
 
 export interface FeedDiff {
-  /** Partida nova (ou lobby): a lista começa do zero. */
+  /** New match (or lobby): the list starts from scratch. */
   reset: boolean;
   items: FeedInput[];
 }
 
-/** O que registrar ao passar da visão `prev` pra `next`. */
+/** What to record when going from view `prev` to `next`. */
 export function diffMono(prev: MonoView | null, next: MonoView, ctx: FeedCtx): FeedDiff {
   if (next.phase === "lobby") return { reset: true, items: [] };
   const announce = (): FeedInput[] => {
     const first = next.players[next.turn];
-    const text = first ? `▶️ Partida começou — ${first.id === ctx.me ? "você começa" : `${first.name} começa`}` : "▶️ Partida começou";
-    // O aviso de quem começa já cobre o primeiro "turn" do estado inicial.
+    const text = first ? `▶️ Partida começou: ${first.id === ctx.me ? "você começa" : `${first.name} começa`}` : "▶️ Partida começou";
+    // The notice of who starts already covers the first "turn" of the initial state.
     const rest = next.events.filter((e) => e.t !== "turn");
     return [{ text, tone: "info" as const, color: first ? playerColor(next.players, first.id) : undefined }, ...describeMonoEvents(next, rest, ctx)];
   };
-  // Primeira tela: partida em que ninguém rolou ainda ('contra bots', sem lobby) é nova → anuncia;
-  // já no meio (recarregou) não inventa histórico.
+  // First screen: a match where nobody has rolled yet ('against bots', no lobby) is new, so it announces;
+  // already in the middle (reloaded) it does not invent history.
   if (!prev) return next.dice === null ? { reset: true, items: announce() } : { reset: true, items: [] };
   if (prev.phase === "lobby" || next.gameNumber !== prev.gameNumber) return { reset: true, items: announce() };
 
@@ -217,7 +217,7 @@ export function diffMono(prev: MonoView | null, next: MonoView, ctx: FeedCtx): F
     const before = prev.players.find((x) => x.id === p.id);
     if (!before) continue;
     const c = playerColor(next.players, p.id);
-    if (before.connected && !p.connected) items.push({ text: `📡 ${p.name} desconectou — um bot assume`, tone: "bad", color: c });
+    if (before.connected && !p.connected) items.push({ text: `📡 ${p.name} desconectou. Um bot assume`, tone: "bad", color: c });
     else if (!before.connected && p.connected) items.push({ text: `📡 ${p.name} voltou pra partida`, tone: "good", color: c });
   }
 

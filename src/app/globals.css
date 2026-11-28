@@ -125,14 +125,14 @@
   }
   html {
     @apply font-sans;
-    /* Abaixo do breakpoint sm (640px), os componentes usam classes "mobile"
-       (sem prefixo) pensadas numa largura de referência ~375px. Em celulares
-       maiores/mais altos (ex: telas de 6.7"+ como Moto Edge 60), sem isso os
-       ícones/textos/cartas ficam do mesmo tamanho fixo mesmo sobrando muito
-       mais espaço de tela, e parecem pequenos demais. Como praticamente todo
-       tamanho do Tailwind é em rem (relativo à raiz), escalar o font-size da
-       <html> já deixa ícones, textos, paddings e cartas proporcionais à tela
-       real de cada aparelho, sem precisar reescrever cada classe.
+    /* Below the sm breakpoint (640px), components use "mobile" classes
+       (no prefix) designed for a ~375px reference width. On larger/taller
+       phones (e.g. 6.7"+ screens like the Moto Edge 60), without this the
+       icons/text/cards stay at the same fixed size even with lots more
+       screen space left, and look too small. Since practically every
+       Tailwind size is in rem (relative to the root), scaling the font-size of
+       <html> makes icons, text, paddings and cards proportional to each
+       device's real screen, with no need to rewrite every class.
     */
     font-size: clamp(16px, 12px + 1.2vw, 19px);
   }
@@ -144,8 +144,8 @@
   }
 }
 
-/* ── Fodinha: histórico na célula de baixo à esquerda ────────────────────────
-   O contêiner mede a largura que sobrou ao lado das vazas ganhas; estreito demais, o histórico some. */
+/* ── Fodinha: history in the bottom-left cell ────────────────────────
+   The container measures the width left over beside the vazas (tricks) won; too narrow and the history disappears. */
 .fodinha-feed {
   container-type: inline-size;
 }
@@ -156,11 +156,11 @@
 }
 
 /* ── Ludo ────────────────────────────────────────────────────────────────────
-   Layout estrutural (nada de números mágicos por tela): o palco mede o espaço
-   que sobrou e o tabuleiro vira o maior quadrado que cabe nele.
-   • Retrato: painéis dos jogadores em cima e embaixo do tabuleiro.
-   • Paisagem (palco bem mais largo que alto): painéis nas laterais.
-   Cada cor ocupa o canto do tabuleiro onde ela mora (tl/tr/br/bl). */
+   Structural layout (no magic numbers per screen): the stage measures the space
+   left over and the board becomes the largest square that fits in it.
+   • Portrait: player panels above and below the board.
+   • Landscape (stage much wider than tall): panels on the sides.
+   Each color occupies the corner of the board where it lives (tl/tr/br/bl). */
 .ludo-stage {
   container-type: size;
   display: grid;
@@ -237,13 +237,13 @@
   .ludo-ping, .ludo-bob, .ludo-marker, .ludo-base-pulse { animation: none; }
 }
 
-/* Painel com altura fixa: o dado entrando no painel ativo não pode empurrar nada. */
+/* Fixed-height panel: the die entering the active panel can't push anything. */
 .ludo-panel > div {
   min-height: calc(var(--dice) + 1.1rem);
 }
 
-/* Histórico: ocupa o vão da coluna da esquerda, entre os dois painéis (só em tela larga — no
-   resto da tela não há vão, e o botão do topo abre a lista). */
+/* History: fills the gap in the left column, between the two panels (only on wide screens, since on
+   the rest of the screen there is no gap, and the top button opens the list). */
 .ludo-feed {
   display: none;
 }
@@ -263,10 +263,10 @@
 }
 
 /* ── Uno ─────────────────────────────────────────────────────────────────────
-   Mesma ideia dos outros jogos: o palco mede o espaço que sobrou e o tamanho da carta (--uc,
-   a LARGURA) sai dele — tudo o mais (mão, pilhas, botões) é múltiplo dela.
-   • Retrato: oponentes numa faixa em cima, a mesa no meio, a minha mão embaixo.
-   • Paisagem: histórico à esquerda, mesa + minha mão no centro, oponentes numa coluna à direita. */
+   Same idea as the other games: the stage measures the space left over and the card size (--uc,
+   the WIDTH) comes from it; everything else (hand, piles, buttons) is a multiple of it.
+   • Portrait: opponents in a strip on top, the table in the middle, my hand at the bottom.
+   • Landscape: history on the left, table + my hand in the center, opponents in a column on the right. */
 .uno-stage {
   container-type: size;
   display: grid;
@@ -322,7 +322,7 @@
   gap: 0.3rem;
   min-width: 0;
 }
-/* A mão rola de lado quando não cabe; o respiro de cima deixa a carta "subir" no hover sem ser cortada. */
+/* The hand scrolls sideways when it doesn't fit; the headroom on top lets the card "rise" on hover without being clipped. */
 .uno-handscroll {
   max-width: 100%;
   overflow-x: auto;
@@ -375,10 +375,10 @@
 }
 
 /* ── Forca ───────────────────────────────────────────────────────────────────
-   Mesma ideia do Uno: o palco mede o espaço que sobrou e tudo se distribui nele.
-   • Retrato: jogadores numa faixa em cima, a forca + a palavra no meio, o teclado embaixo.
-   • Paisagem: histórico à esquerda, forca ao lado da palavra + teclado no centro, jogadores
-     numa coluna à direita. As letras da palavra e as teclas medem a largura do PRÓPRIO bloco. */
+   Same idea as Uno: the stage measures the space left over and everything is distributed in it.
+   • Portrait: players in a strip on top, the gallows + the word in the middle, the keyboard at the bottom.
+   • Landscape: history on the left, gallows beside the word + keyboard in the center, players
+     in a column on the right. The word's letters and the keys measure the width of the block ITSELF. */
 .forca-stage {
   container-type: size;
   display: grid;
@@ -433,7 +433,7 @@
   align-items: center;
   gap: 0.5rem;
 }
-/* O SVG preenche a caixa (position absolute) e se ajusta por dentro: não depende de altura "definida" pelo flex. */
+/* The SVG fills the box (position absolute) and fits itself inside: it doesn't depend on a "definite" height from the flex. */
 .forca-gallowsbox {
   position: relative;
   flex: 1 1 0%;
@@ -466,7 +466,7 @@
   width: 100%;
 }
 .forca-word {
-  /* --maxw = letras da MAIOR palavra: ela cabe numa linha; as palavras de uma frase se arrumam em linhas */
+  /* --maxw = letters of the LONGEST word: it fits on one line; the words of a phrase arrange themselves in lines */
   --sw: min(var(--swmax, 3.2rem), calc((100cqw - (var(--maxw) - 1) * 0.35rem) / var(--maxw)));
   display: flex;
   flex-wrap: wrap;
@@ -553,7 +553,7 @@
   display: none;
 }
 
-/* O boneco balança na corda quando a forca fecha. */
+/* The figure swings on the rope when the gallows closes. */
 @keyframes forca-swing {
   0%,
   100% {
@@ -615,7 +615,7 @@
     pointer-events: none;
   }
 }
-/* Paisagem estreita (celular deitado): sem coluna de histórico — o botão do topo faz o papel. */
+/* Narrow landscape (phone on its side): no history column; the top button takes its place. */
 @container (min-aspect-ratio: 13/10) and (max-width: 60rem) {
   .forca-layout {
     grid-template-columns: minmax(0, 1fr) 12rem;
@@ -629,10 +629,10 @@
 }
 
 /* ── Mímica ──────────────────────────────────────────────────────────────────
-   O palco mede o espaço que sobrou e tudo se distribui nele; o vídeo de quem faz a mímica é o maior bloco.
-   • Retrato: jogadores (cada um com a sua câmera) numa faixa em cima, o quadro grande, depois título/tempo e o chute.
-   • Paisagem: histórico à esquerda, o quadro grande no meio, título/tempo/chute numa coluna ao lado dele e os
-     jogadores numa coluna à direita. As casinhas do título medem a largura do PRÓPRIO bloco. */
+   The stage measures the space left over and everything is distributed in it; the video of whoever is doing the mime is the biggest block.
+   • Portrait: players (each with their own camera) in a strip on top, the big frame, then title/time and the guess.
+   • Landscape: history on the left, the big frame in the middle, title/time/guess in a column beside it and the
+     players in a column on the right. The title's little boxes measure the width of the block ITSELF. */
 .mimica-stage {
   container-type: size;
   display: grid;
@@ -682,7 +682,7 @@
   border-radius: 1rem;
 }
 
-/* No retrato as duas partes da coluna do lado entram direto na grade; na paisagem viram uma coluna. */
+/* In portrait the two parts of the side column go straight into the grid; in landscape they become one column. */
 .mimica-side {
   display: contents;
 }
@@ -701,7 +701,7 @@
   gap: 0.35rem;
   min-width: 0;
 }
-/* Só a LISTA rola (e é baixa, pra o vídeo ter espaço): o campo de chute fica sempre à vista. */
+/* Only the LIST scrolls (and it's short, so the video has room): the guess field is always in view. */
 .mimica-guesslist {
   max-height: clamp(3.4rem, 12cqh, 8.5rem);
   overflow-y: auto;
@@ -710,7 +710,7 @@
   display: none;
 }
 
-/* Telas baixas (celular em pé pequeno): tudo em volta do vídeo encolhe pra ele não virar uma faixa. */
+/* Short screens (small phone upright): everything around the video shrinks so it doesn't become a strip. */
 @container (max-height: 36rem) {
   .mimica-layout {
     --gap: 0.35rem;
@@ -728,16 +728,16 @@
   width: 100%;
 }
 .mimica-word {
-  /* --maxw = letras da MAIOR palavra: ela cabe numa linha; as palavras de um título se arrumam em linhas */
+  /* --maxw = letters of the LONGEST word: it fits on one line; the words of a title arrange themselves in lines */
   --sw: min(var(--swmax, 3.4rem), calc((100cqw - (var(--maxw) - 1) * 0.3rem) / var(--maxw)));
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.45rem calc(var(--sw) * 0.6);
 }
-/* Celular em pé: título comprido (4 palavras) em 4 linhas come o espaço do vídeo — as palavras se juntam em 3 linhas
-   (palco até 56rem de altura) ou 2 (até 44rem); --pu/--pl/--r (largura, letras e linhas da arrumação) vêm de lib/mimica/wordFit;
-   a casinha também não passa de uma fatia da altura do palco. */
+/* Phone upright: a long title (4 words) in 4 lines eats the video's space; the words are joined into 3 lines
+   (stage up to 56rem tall) or 2 (up to 44rem); --pu/--pl/--r (width, letters and lines of the arrangement) come from lib/mimica/wordFit;
+   the little box also doesn't exceed a slice of the stage height. */
 @container (max-aspect-ratio: 13/10) and (max-height: 56rem) {
   .mimica-word {
     --sw: min(var(--swmax, 3.4rem), calc((100cqw - (var(--pl3) - 1) * 0.3rem) / var(--pu3)), calc((28cqh - (var(--r3) - 1) * 0.45rem) / (var(--r3) * 1.25)));
@@ -815,13 +815,13 @@
     pointer-events: none;
   }
 }
-/* Notebook com pouca altura: no máximo 4 linhas de casinhas, que não passam de 40% do palco (o campo de chute nunca sai da coluna). */
+/* Short-height notebook: at most 4 lines of little boxes, which don't exceed 40% of the stage (the guess field never leaves the column). */
 @container (min-aspect-ratio: 13/10) and (max-height: 44rem) {
   .mimica-word {
     --sw: min(var(--swmax, 3.4rem), calc((100cqw - (var(--pl4) - 1) * 0.3rem) / var(--pu4)), calc((40cqh - (var(--r4) - 1) * 0.45rem) / (var(--r4) * 1.25)));
   }
 }
-/* Celular deitado (muito baixo): o painel do lado fica mais compacto pra o campo de chute caber sem rolar. */
+/* Phone on its side (very short): the side panel gets more compact so the guess field fits without scrolling. */
 @container (min-aspect-ratio: 13/10) and (max-height: 26rem) {
   .mimica-side {
     --swmax: 2.1rem;
@@ -839,7 +839,7 @@
   .mimica-word {
     --sw: min(var(--swmax, 3.4rem), calc((100cqw - (var(--pl2) - 1) * 0.3rem) / var(--pu2)), calc((30cqh - (var(--r2) - 1) * 0.45rem) / (var(--r2) * 1.25)));
   }
-  /* quem faz a mímica: o cartão da música secreta perde o rótulo e o aviso (as regras estão no painel de regras) */
+  /* whoever is doing the mime: the secret song card loses the label and the warning (the rules are in the rules panel) */
   .mimica-secret-label,
   .mimica-secret-note {
     display: none;
@@ -848,7 +848,7 @@
     font-size: 1.05rem;
   }
 }
-/* Paisagem estreita (celular deitado): sem coluna de histórico — o botão do topo faz o papel. */
+/* Narrow landscape (phone on its side): no history column; the top button takes its place. */
 @container (min-aspect-ratio: 13/10) and (max-width: 64rem) {
   .mimica-layout {
     grid-template-columns: minmax(0, 1fr) 16rem 8.5rem;
@@ -860,10 +860,10 @@
 }
 
 /* ── Dobble ──────────────────────────────────────────────────────────────────
-   Mesma ideia do Ludo: o palco mede o espaço que sobrou e as duas cartas
-   (a do centro e a minha) viram os maiores círculos que cabem.
-   • Retrato: oponentes numa faixa em cima, carta do centro, minha carta.
-   • Paisagem: oponentes numa coluna à esquerda, as duas cartas lado a lado. */
+   Same idea as Ludo: the stage measures the space left over and the two cards
+   (the center one and mine) become the largest circles that fit.
+   • Portrait: opponents in a strip on top, center card, my card.
+   • Landscape: opponents in a column on the left, the two cards side by side. */
 .dobble-stage {
   container-type: size;
   display: grid;
@@ -889,12 +889,12 @@
     "center"
     "mine";
 }
-/* muitos oponentes: a faixa ganha uma segunda linha */
+/* many opponents: the strip gets a second line */
 .dobble-layout[data-rows="2"] {
   --strip: 9.2rem;
 }
 
-/* Coluna dos oponentes (e do histórico, em tela larga). */
+/* Opponents column (and the history one, on wide screens). */
 .dobble-side {
   grid-area: opp;
   display: flex;
@@ -957,7 +957,7 @@
     gap: 0.5rem;
     padding: 0.35rem 0.5rem;
   }
-  /* o histórico ocupa o vão embaixo dos oponentes (sem espaço com muita gente na mesa) */
+  /* the history fills the gap below the opponents (no room with many people at the table) */
   .dobble-feed {
     display: flex;
     flex: 0 1 42%;

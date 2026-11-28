@@ -17,7 +17,7 @@ import { at, faces, game, must, own, ownAll, rollBy, withCash, withPlayer } from
 
 const me = (s: MonoState, id: string) => s.players.find((p) => p.id === id)!;
 
-/** `a` (com `cash`) cai na Oriental Avenue (6) de `b`, que tem `houses` casas lá. */
+/** `a` (with `cash`) lands on b's Oriental Avenue (6), where b has `houses` houses. */
 function owes(cash: number, houses: number, prep: (s: MonoState) => MonoState = (s) => s): MonoState {
   let s = prep(own(game(), 6, "b", { houses }));
   s = withCash(s, "a", cash);
@@ -45,10 +45,10 @@ describe("dívida", () => {
   });
 
   it("hipoteca e venda de casas levantam o dinheiro; aí paga e a vez segue", () => {
-    let s = owes(70, 2, (x) => ownAll(x, "a", [1, 3], { houses: 1 })); // aluguel $90
+    let s = owes(70, 2, (x) => ownAll(x, "a", [1, 3], { houses: 1 })); // rent $90
     expect(s.step).toBe("debt");
     expect(actionsFor(s, "a").sell).toEqual([1, 3]);
-    expect(actionsFor(s, "a").mortgage).toEqual([]); // grupo com casas
+    expect(actionsFor(s, "a").mortgage).toEqual([]); // group with houses
     s = must(sellBuilding(s, "a", 1)).state; // +25 = 95
     expect(actionsFor(s, "a").payDebt).toBe(true);
     s = must(payDebt(s, "a")).state;
@@ -62,7 +62,7 @@ describe("dívida", () => {
 
   it("pagar a dívida de uma rodada em dupla ainda dá a jogada de novo", () => {
     let s = withCash(own(own(game(), 8, "b", { houses: 3 }), 1, "a"), "a", 50);
-    s = must(roll(s, "a", faces(4, 4))).state; // dupla caindo em Vermont (aluguel $270)
+    s = must(roll(s, "a", faces(4, 4))).state; // double landing on Vermont (rent $270)
     expect(s.step).toBe("debt");
     s = withCash(s, "a", 300);
     s = must(payDebt(s, "a")).state;
@@ -87,7 +87,7 @@ describe("falência", () => {
     const s = must(declareBankruptcy(s0, "a")).state;
     const a = me(s, "a");
     expect(a).toMatchObject({ bankrupt: true, cash: 0, jailCards: [] });
-    // b ganha: $100 + 2 casas × $25
+    // b earns: $100 + 2 houses × $25
     expect(me(s, "b").cash).toBe(1500 + 100 + 50);
     expect(s.props[1]).toEqual({ owner: "b", houses: 0, mortgaged: false });
     expect(s.props[3]).toEqual({ owner: "b", houses: 0, mortgaged: false });
@@ -95,7 +95,7 @@ describe("falência", () => {
     expect(me(s, "b").jailCards).toEqual([{ deck: "chance", idx: 7 }]);
     expect(s.events).toContainEqual({ t: "bankrupt", p: "a", to: "b" });
     expect(s.eliminated).toEqual(["a"]);
-    // a vez passa pra próxima pessoa; o jogo continua com 2
+    // the turn passes to the next person; the game continues with 2
     expect(s.phase).toBe("playing");
     expect(s.turn).toBe(1);
     expect(s.step).toBe("roll");
@@ -104,7 +104,7 @@ describe("falência", () => {
 
   it("pro banco (imposto): tudo volta livre e sem hipoteca; cartas de prisão voltam pro baralho", () => {
     let s0 = withCash(at(rich(game()), "a", 1), "a", 100);
-    s0 = must(rollBy(s0, "a", 3)).state; // imposto de renda $200
+    s0 = must(rollBy(s0, "a", 3)).state; // income tax $200
     expect(s0.debt).toMatchObject({ to: "bank", reason: "tax" });
     const s = must(declareBankruptcy(s0, "a")).state;
     for (const i of [1, 3, 5]) expect(s.props[i]).toEqual({ owner: null, houses: 0, mortgaged: false });
@@ -163,7 +163,7 @@ describe("desistir / ser removido", () => {
     let s = must(forfeit(game(), "c")).state;
     expect(s.turn).toBe(0);
     expect(s.phase).toBe("playing");
-    // o último na ordem desiste na vez dele: volta pro primeiro e a rodada sobe
+    // the last in the order quits on their turn: goes back to the first and the round goes up
     s = must(forfeit({ ...s, turn: 1 }, "b")).state;
     expect(s.phase).toBe("game_over");
   });
@@ -201,7 +201,7 @@ describe("duração da partida (limite de rodadas)", () => {
 
   it("acabou a última rodada: vence quem tem o maior patrimônio", () => {
     let s = withCash(game({ limit: 1 }), "b", 2000);
-    s = own(s, 39, "c"); // Boardwalk ($400) pra c: 1900 < 2000
+    s = own(s, 39, "c"); // Boardwalk ($400) to c: 1900 < 2000
     const done = endAll(s);
     expect(done.phase).toBe("game_over");
     expect(done.winnerId).toBe("b");
@@ -254,11 +254,11 @@ describe("só sobraram bots", () => {
     s = own(withCash(s, "d", 2000), 39, "d");
     expect(closeIfNoHumans(s)).toBeNull();
     s = must(forfeit(s, "a")).state;
-    expect(closeIfNoHumans(s)).toBeNull(); // b ainda é humano
+    expect(closeIfNoHumans(s)).toBeNull(); // b is still human
     s = must(forfeit(s, "b")).state;
     const closed = closeIfNoHumans(s)!;
     expect(closed.phase).toBe("game_over");
-    expect(closed.winnerId).toBe("d"); // o mais rico dos bots
+    expect(closed.winnerId).toBe("d"); // the richest of the bots
     expect(closed.standings!.map((x) => x.playerId)).toEqual(["d", "c", "b", "a"]);
     expect(closed.events.at(-1)).toEqual({ t: "end", mode: "humans" });
     expect(closed.eventSeq).toBe(s.eventSeq + 1);

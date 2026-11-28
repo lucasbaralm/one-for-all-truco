@@ -8,9 +8,9 @@ import { ServiceHealth, checkParty, checkSupabase } from "@/lib/services";
 const RECHECK_MS = 15_000;
 
 /**
- * Estado do room server (Worker do PartyServer) e do Supabase, conferido na hora que a
- * tela abre, de tempos em tempos, e quando a aba volta a ter foco / a rede volta.
- * `enabled = false` não confere nada (quando já existe um provider conferindo por todos).
+ * State of the room server (PartyServer Worker) and of Supabase, checked when the
+ * screen opens, from time to time, and when the tab regains focus / the network comes back.
+ * `enabled = false` checks nothing (when a provider already exists checking for everyone).
  */
 function useServicePoller(enabled = true) {
   const [party, setParty] = useState<ServiceHealth>("checking");
@@ -30,7 +30,7 @@ function useServicePoller(enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     alive.current = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza com serviços externos (rede)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs with external services (network)
     void recheck();
     const timer = setInterval(recheck, RECHECK_MS);
     window.addEventListener("focus", recheck);
@@ -49,13 +49,13 @@ function useServicePoller(enabled = true) {
 type ServiceStatusValue = ReturnType<typeof useServicePoller>;
 const StatusContext = createContext<ServiceStatusValue | null>(null);
 
-/** Confere os serviços UMA vez pra tudo que está embaixo (o aviso do topo e os cartões do menu usam o mesmo resultado). */
+/** Checks the services ONCE for everything below (the top warning and the menu cards use the same result). */
 export function ServiceStatusProvider({ children }: { children: ReactNode }) {
   const value = useServicePoller(true);
   return <StatusContext.Provider value={value}>{children}</StatusContext.Provider>;
 }
 
-/** Estado dos serviços: o do provider, se houver; senão confere por conta própria. */
+/** Services state: the provider's, if any; otherwise it checks on its own. */
 export function useServiceStatus() {
   const shared = useContext(StatusContext);
   const own = useServicePoller(!shared);
@@ -68,8 +68,8 @@ export const SUPABASE_DOWN_TITLE = "Supabase não está respondendo";
 const isDev = process.env.NODE_ENV !== "production";
 
 /**
- * Aviso no topo da tela inicial (login e menu de jogos) quando o servidor de jogo ou o
- * Supabase estão fora do ar. Some sozinho quando voltam.
+ * Warning at the top of the home screen (login and game menu) when the game server or
+ * Supabase are down. It goes away by itself when they come back.
  */
 export function ServiceStatusBanner() {
   const { party, supabase, recheck, rechecking } = useServiceStatus();
@@ -87,12 +87,12 @@ export function ServiceStatusBanner() {
     problems.push({
       key: "supabase",
       title: SUPABASE_DOWN_TITLE,
-      detail: "Login, foto de perfil e histórico de partidas podem falhar — e o servidor de jogo não consegue validar quem é você.",
+      detail: "Login, foto de perfil e histórico de partidas podem falhar, e o servidor de jogo não consegue validar quem é você.",
     });
   }
 
-  // No fluxo da página (não flutuando): o aviso empurra o conteúdo pra baixo em
-  // vez de cobrir o título; a margem de cima no mobile deixa o botão de temas livre.
+  // In the page flow (not floating): the warning pushes the content down
+  // instead of covering the title; the top margin on mobile keeps the theme button free.
   return (
     <AnimatePresence>
       {problems.length > 0 && (

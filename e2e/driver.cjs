@@ -1,15 +1,15 @@
-// Jogadores automáticos do Monopoly / Banco Imobiliário nos testes E2E.
-//  • uiStep(page)  — joga PELA TELA: lê os data-* e clica nos botões de verdade (rolar, comprar, lance, pagar,
-//    construir, hipotecar, encerrar). Nunca decide nada que a tela não ofereça.
-//  • rawStep(player) — joga pelo WebSocket olhando só `view.me` (o que o servidor diz que dá pra fazer).
-// Os dois usam a mesma "política": comprar quase tudo, construir sempre que dá, hipotecar só quando deve,
-// dar lance pequeno em leilão — o suficiente pra partida andar, ter monopólios, casas, falências.
+// Automatic players for Monopoly / Banco Imobiliário in the E2E tests.
+//  • uiStep(page)  plays THROUGH THE SCREEN: reads the data-* attributes and clicks the real buttons (roll, buy, bid, pay,
+//    build, mortgage, end). Never decides anything the screen doesn't offer.
+//  • rawStep(player) plays through the WebSocket looking only at `view.me` (what the server says can be done).
+// Both use the same "policy": buy almost everything, build whenever possible, mortgage only when needed,
+// make small bids in auctions, enough for the game to move along, with monopolies, houses, bankruptcies.
 
 const { sleep } = require("./kit.cjs");
 
 const GAME_OVER = 'div.fixed.inset-0[class*="z-[65]"]';
 
-/** Estado resumido da tela do jogo (null se não for a tela de partida). */
+/** Summarized state of the game screen (null if it is not the game screen). */
 async function screen(page) {
   return page.evaluate(() => {
     const root = document.querySelector("[data-mono-game]");
@@ -28,7 +28,7 @@ const present = (page, sel) => page.evaluate((s) => !!document.querySelector(s),
 const enabled = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return !!e && !e.disabled; }, sel).catch(() => false);
 const click = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e || e.disabled) return false; e.click(); return true; }, sel).catch(() => false);
 
-/** Abre o diálogo de propriedades, executa `fn` e fecha. */
+/** Opens the properties dialog, runs `fn` and closes it. */
 async function withAssets(page, fn) {
   if (!(await click(page, "[data-mono-open-assets]"))) return false;
   await page.waitForSelector("[data-mono-assets-dialog]", { timeout: 4000 }).catch(() => {});
@@ -43,15 +43,15 @@ async function withAssets(page, fn) {
 }
 
 /**
- * Uma jogada pela tela. Devolve o nome do que fez ("roll", "buy"...) ou null se não havia nada a fazer.
- * opts: { buy: 0..1 (chance de comprar), bid: 0..1, build: bool, rng }
+ * One play through the screen. Returns the name of what it did ("roll", "buy"...) or null if there was nothing to do.
+ * opts: { buy: 0..1 (chance to buy), bid: 0..1, build: bool, rng }
  */
 async function uiStep(page, opts = {}) {
   const rng = opts.rng || Math.random;
   const buyChance = opts.buy ?? 0.85;
   const bidChance = opts.bid ?? 0.5;
 
-  // proposta de troca dirigida a mim
+  // trade proposal addressed to me
   if (await present(page, "[data-mono-trade-offer]")) {
     const accept = opts.acceptTrades ?? rng() < 0.5;
     return (await click(page, accept ? "[data-mono-trade-accept]" : "[data-mono-trade-decline]")) ? (accept ? "trade-accept" : "trade-decline") : null;
@@ -60,7 +60,7 @@ async function uiStep(page, opts = {}) {
   const s = await screen(page);
   if (!s || s.phase !== "playing") return null;
 
-  // leilão: o painel mostra os lances só pra quem tem a vez de dar lance
+  // auction: the panel shows the bids only to whoever has the turn to bid
   if (s.step === "auction") {
     if (await present(page, "[data-mono-pass]")) {
       if (rng() < bidChance && (await enabled(page, "[data-mono-bid]"))) return (await click(page, "[data-mono-bid]")) ? "bid" : null;
@@ -71,7 +71,7 @@ async function uiStep(page, opts = {}) {
   if (!s.myTurn) return null;
 
   if (s.step === "roll") {
-    // preso e com dinheiro sobrando: às vezes paga a fiança
+    // in jail and with money to spare: sometimes pays bail
     if ((await enabled(page, "[data-mono-bail]")) && rng() < 0.4) return (await click(page, "[data-mono-bail]")) ? "bail" : null;
     if ((await enabled(page, "[data-mono-jailcard]")) && rng() < 0.7) return (await click(page, "[data-mono-jailcard]")) ? "jailcard" : null;
     if (opts.buildBeforeRoll && (await tryBuild(page))) return "build";
@@ -83,7 +83,7 @@ async function uiStep(page, opts = {}) {
   }
   if (s.step === "debt") {
     if (await enabled(page, "[data-mono-pay-debt]")) return (await click(page, "[data-mono-pay-debt]")) ? "pay-debt" : null;
-    // levanta dinheiro: vende casa, senão hipoteca
+    // raises money: sells a house, otherwise mortgages
     const raised = await withAssets(page, async () => {
       for (const sel of ["[data-mono-sell]:not(:disabled)", "[data-mono-mortgage]:not(:disabled)"]) {
         if (await click(page, sel)) return true;
@@ -110,7 +110,7 @@ async function tryUnmortgage(page) {
   return withAssets(page, async () => click(page, "[data-mono-unmortgage]:not(:disabled)"));
 }
 
-/** Joga pela tela até acabar a partida (ou estourar o tempo). Devolve { actions, over }. */
+/** Plays through the screen until the game ends (or time runs out). Returns { actions, over }. */
 async function uiPlayUntil(page, { until, timeoutMs = 240000, opts = {}, every = 60, onStep } = {}) {
   const t0 = Date.now();
   const counts = {};
@@ -127,9 +127,9 @@ async function uiPlayUntil(page, { until, timeoutMs = 240000, opts = {}, every =
   return { counts, over: false, timeout: true };
 }
 
-// ── pelo WebSocket ──────────────────────────────────────────────────────────
+// ── through the WebSocket ───────────────────────────────────────────────────
 
-/** Uma jogada olhando só o que o servidor diz que dá (`view.me`). Devolve o nome da ação ou null. */
+/** One play looking only at what the server says is possible (`view.me`). Returns the action name or null. */
 function rawStep(p, rng = Math.random, opts = {}) {
   const v = p.view;
   if (!v || v.phase !== "playing") return null;
@@ -146,7 +146,7 @@ function rawStep(p, rng = Math.random, opts = {}) {
   if (a.useJailCard && rng() < 0.7) return send({ type: "use_card" }, "jailcard");
   if (a.payBail && rng() < 0.4) return send({ type: "pay_bail" }, "bail");
   if (a.roll) return send({ type: "roll" }, "roll");
-  // (as flags de `view.me` já são só da pessoa da vez: `decline` e `bankrupt` nunca são verdadeiras pros outros)
+  // (the `view.me` flags are already only for the person whose turn it is: `decline` and `bankrupt` are never true for the others)
   if (a.decline) {
     if (a.buy && rng() < (opts.buy ?? 0.85)) return send({ type: "buy" }, "buy");
     return send({ type: "decline" }, "decline");

@@ -1,8 +1,8 @@
-// Controlador de uma sala de Forca: guarda o ForcaState, aplica as ações dos
-// jogadores (com permissões) e dirige o que acontece sozinho — o chute automático quando
-// o tempo da vez estoura, pular a vez (ou a escolha da palavra) de quem caiu da conexão
-// e a passagem de uma palavra pra outra. Roda no room server (party/forca.ts), com o
-// mesmo relógio "do jogo" do Dobble (clock()).
+// Controller of a Forca room: holds the ForcaState, applies the players'
+// actions (with permissions) and drives what happens on its own: the automatic guess when
+// the turn time runs out, skipping the turn (or the word choice) of whoever dropped from the
+// connection, and moving from one word to the next. Runs on the room server (party/forca.ts), with the
+// same "game" clock as Dobble (clock()).
 
 import {
   ForcaState,
@@ -29,7 +29,7 @@ import { TIMING } from "./timing";
 
 type Rng = () => number;
 
-/** O que o próprio jogo faz, sem ninguém clicar. */
+/** What the game itself does, with nobody clicking. */
 type AutoMessage = { type: "timeout" } | { type: "advance" } | { type: "skip_chooser" } | { type: "skip_turn" };
 
 interface AutoAction {
@@ -37,13 +37,13 @@ interface AutoAction {
   message: AutoMessage;
 }
 
-/** O que o jogo faz sozinho a seguir (null = espera um humano). `now` = relógio do jogo, em ms. */
+/** What the game does on its own next (null = waits for a human). `now` = game clock, in ms. */
 export function nextAutoAction(state: ForcaState, now: number): AutoAction | null {
   if (state.phase === "round_end") return { delayMs: TIMING.ROUND_END_MS, message: { type: "advance" } };
 
   if (state.phase === "choosing") {
     const chooser = state.players.find((p) => p.id === state.chooserId);
-    // Escolhedor fora da conexão: não dá pra esperar — pula a rodada depois de uma folga.
+    // Chooser offline: cannot wait, skips the round after a grace period.
     if (!chooser || !chooser.connected) return { delayMs: TIMING.DISCONNECTED_MS, message: { type: "skip_chooser" } };
     return { delayMs: Math.max(0, state.turnDeadline - now), message: { type: "skip_chooser" } };
   }
@@ -52,23 +52,23 @@ export function nextAutoAction(state: ForcaState, now: number): AutoAction | nul
   const player = currentPlayer(state);
   if (!player) return null;
   if (player.connected) return { delayMs: Math.max(0, state.turnDeadline - now), message: { type: "timeout" } };
-  // Chutador fora da conexão: pula a vez dele — mas só se sobrou alguém conectado pra jogar
-  // (senão ficaria passando a vez em círculos; a sala espera alguém voltar).
+  // Guesser offline: skips their turn, but only if someone connected is left to play
+  // (otherwise it would keep passing the turn in circles; the room waits for someone to come back).
   const someoneToPlay = state.players.some((p) => p.connected && p.id !== state.chooserId && p.id !== player.id);
   return someoneToPlay ? { delayMs: TIMING.DISCONNECTED_MS, message: { type: "skip_turn" } } : null;
 }
 
 export interface ForcaControllerOptions {
   rng?: Rng;
-  /** Relógio em ms (padrão: Date.now). Os testes injetam um relógio manual. */
+  /** Clock in ms (default: Date.now). Tests inject a manual clock. */
   now?: () => number;
-  /** Chamado depois de toda mudança de estado (ação de jogador ou automática). */
+  /** Called after every state change (player or automatic action). */
   onChange?: (state: ForcaState) => void;
-  /** Chamado quando o host expulsa alguém (o servidor fecha a conexão dele). */
+  /** Called when the host kicks someone (the server closes their connection). */
   onKick?: (playerId: string) => void;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
-  /** Divide todas as esperas (e o tempo da vez) — só pra teste ponta a ponta; em produção é 1. */
+  /** Divides all waits (and the turn time), only for end-to-end tests; in production it is 1. */
   speed?: number;
 }
 
@@ -95,7 +95,7 @@ export class ForcaController {
     this.speed = opts.speed && opts.speed > 0 ? opts.speed : 1;
   }
 
-  /** Relógio "do jogo": com speed > 1 o tempo anda mais rápido (o tempo da vez incluído). */
+  /** "Game" clock: with speed > 1 time runs faster (turn time included). */
   clock(): number {
     return this.nowFn() * this.speed;
   }
@@ -104,8 +104,8 @@ export class ForcaController {
     if (this.paused === paused) return;
     this.paused = paused;
     if (!paused && (this.state.phase === "choosing" || this.state.phase === "playing")) {
-      // A sala ficou vazia e o relógio seguiu andando: quem volta não pode encontrar a vez já vencida.
-      // Recomeça a contagem de quem estava na vez (e avisa todo mundo do prazo novo).
+      // The room became empty and the clock kept running: whoever comes back must not find the turn already expired.
+      // Restarts the countdown of whoever was on turn (and tells everyone about the new deadline).
       const window = this.state.phase === "choosing" ? TIMING.CHOOSE_MS : TIMING.TURN_MS;
       this.commit({ ...this.state, turnDeadline: this.clock() + window }, 0);
       return;
@@ -113,7 +113,7 @@ export class ForcaController {
     this.reschedule(0);
   }
 
-  /** Retoma depois de carregar um estado salvo. */
+  /** Resumes after loading a saved state. */
   resume() {
     this.reschedule(0);
   }
@@ -127,7 +127,7 @@ export class ForcaController {
     if (next !== this.state) this.commit(next, 0);
   }
 
-  /** Remove da sala (lobby) ou marca desconectado (partida rolando). */
+  /** Removes from the room (lobby) or marks as disconnected (running game). */
   leave(playerId: string) {
     this.commit(removePlayer(this.state, playerId), 0);
   }
@@ -141,7 +141,7 @@ export class ForcaController {
 
     switch (message.type) {
       case "join": {
-        // Sala que já acabou e ficou vazia: quem chega depois recomeça no lobby.
+        // Room that already ended and became empty: whoever arrives later starts over in the lobby.
         const stale = s.phase === "game_over" && !s.players.some((p) => p.id === actorId) && !s.players.some((p) => p.connected);
         result = joinLobby(stale ? returnToLobby(s) : s, { id: actorId, name: message.name, avatarUrl: message.avatarUrl });
         break;
@@ -183,7 +183,7 @@ export class ForcaController {
         else result = { ok: true, state: returnToLobby(s) };
         break;
       case "emoji":
-        // efêmero: quem repassa é o servidor, o jogo não muda
+        // ephemeral: the server relays it, the game does not change
         return { ok: true, state: s };
       default:
         result = { ok: false, error: "unknown_message" };
@@ -206,14 +206,14 @@ export class ForcaController {
     }
   }
 
-  // Toda mudança de estado cancela o timer anterior e agenda a próxima ação
-  // automática; `settle` dá tempo da animação da letra que acabou de entrar.
+  // Every state change cancels the previous timer and schedules the next automatic
+  // action; `settle` leaves time for the animation of the letter that just came in.
   private reschedule(settle: number) {
     this.cancelTimer();
     if (this.paused) return;
     const auto = nextAutoAction(this.state, this.clock());
     if (!auto) return;
-    // O fim do prazo da vez é medido no relógio do jogo (não soma a animação).
+    // The end of the turn deadline is measured on the game clock (it does not add the animation).
     const waitsDeadline = auto.message.type === "timeout" || (auto.message.type === "skip_chooser" && this.state.players.find((p) => p.id === this.state.chooserId)?.connected);
     const wait = waitsDeadline ? auto.delayMs : settle + auto.delayMs;
     this.timer = this.setTimer(() => {

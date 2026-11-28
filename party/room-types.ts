@@ -1,10 +1,10 @@
-// O que os room servers (GameRoom, a Fodinha) precisam de quem os hospeda — só isso.
-// Eles não importam o framework de WebSocket: `worker/adapter.ts` liga estas interfaces
-// ao PartyServer (Durable Objects da Cloudflare), e `party/test-utils.ts` liga a uma
-// sala de mentira. Foi assim que a troca PartyKit → PartyServer não mexeu em nenhuma
-// regra de jogo nem nos testes de integração dos servidores.
+// What the room servers (GameRoom, Fodinha) need from whoever hosts them, and only that.
+// They don't import the WebSocket framework: `worker/adapter.ts` plugs these interfaces
+// into PartyServer (Cloudflare Durable Objects), and `party/test-utils.ts` plugs them into a
+// fake room. That is how the PartyKit → PartyServer switch touched no game
+// rule nor the servers' integration tests.
 
-/** Uma conexão WebSocket. `state` guarda o que o servidor decidir (aqui: o usuário verificado). */
+/** A WebSocket connection. `state` holds whatever the server decides (here: the verified user). */
 export interface Conn<S = unknown> {
   readonly id: string;
   readonly state: S | null;
@@ -13,7 +13,7 @@ export interface Conn<S = unknown> {
   close(code?: number, reason?: string): void;
 }
 
-/** Contexto da conexão que acabou de abrir (só a URL do upgrade interessa: token e playerId vão nela). */
+/** Context of the connection that just opened (only the upgrade URL matters: token and playerId go in it). */
 export interface ConnContext {
   request: { url: string };
 }
@@ -23,19 +23,19 @@ export interface RoomStorage {
   put(key: string, value: unknown): Promise<void>;
 }
 
-/** A "sala" vista pelo servidor do jogo. */
+/** The "room" as seen by the game server. */
 export interface RoomPort {
-  /** Nome da sala (o código que está na URL). */
+  /** Room name (the code that is in the URL). */
   readonly id: string;
-  /** Variáveis do ambiente (SUPABASE_URL, SUPABASE_ANON_KEY, *_SPEED). */
+  /** Environment variables (SUPABASE_URL, SUPABASE_ANON_KEY, *_SPEED). */
   readonly env: Record<string, unknown>;
   readonly storage: RoomStorage;
-  /** Manda pra todas as conexões, menos as de `without` (ids de conexão). */
+  /** Sends to all connections, except those in `without` (connection ids). */
   broadcast(message: string, without?: string[]): void;
   getConnections<S = unknown>(): Iterable<Conn<S>>;
 }
 
-/** O ciclo de vida que o framework chama. */
+/** The lifecycle the framework calls. */
 export interface RoomHandler {
   onStart?(): void | Promise<void>;
   onConnect?(connection: Conn, ctx: ConnContext): void | Promise<void>;
@@ -44,5 +44,5 @@ export interface RoomHandler {
   onError?(connection: Conn): void;
 }
 
-/** Como se constrói o servidor de uma sala. */
+/** How a room's server is built. */
 export type RoomFactory = new (room: RoomPort) => RoomHandler;

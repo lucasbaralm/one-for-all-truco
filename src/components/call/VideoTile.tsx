@@ -4,26 +4,26 @@ import { ReactNode, useEffect, useRef } from "react";
 import { MicOff, VideoOff } from "lucide-react";
 import { PlayerAvatar } from "@/components/game/PlayerAvatar";
 
-// Um quadrinho da videochamada: o vídeo de uma pessoa (ou o avatar, se a câmera está desligada ou ela só assiste),
-// com o nome, a pontuação e os avisos de microfone/câmera. O vídeo é SEMPRE mudo aqui: o som de cada pessoa sai
-// de UM <audio> (CallAudio) — assim a mesma pessoa pode aparecer em dois lugares (no quadro grande e na lista)
-// sem o áudio sair dobrado.
+// A videocall tile: one person's video (or the avatar, if the camera is off or they are just watching),
+// with the name, the score and the microphone/camera warnings. The video is ALWAYS muted here: each person's sound comes out
+// of ONE <audio> (CallAudio), so the same person can appear in two places (in the big frame and in the list)
+// without the audio coming out doubled.
 
 interface VideoTileProps {
   stream: MediaStream | null;
-  /** É o meu próprio vídeo: aparece espelhado, como num espelho. */
+  /** This is my own video: it appears mirrored, like in a mirror. */
   local?: boolean;
   name: string;
   avatarUrl?: string | null;
-  /** Ela disse que a câmera está ligada (null = não sei ainda). */
+  /** They said the camera is on (null = not known yet). */
   cam?: boolean | null;
   mic?: boolean | null;
-  /** Enquanto não há vídeo: o texto embaixo do avatar. */
+  /** While there is no video: the text under the avatar. */
   placeholder?: string;
   className?: string;
-  /** Vai no cantinho de baixo, à direita do nome (a pontuação). */
+  /** Goes in the bottom corner, to the right of the name (the score). */
   corner?: ReactNode;
-  /** Vai por cima de tudo (selos, avisos). */
+  /** Goes on top of everything (badges, warnings). */
   children?: ReactNode;
   testId?: string;
 }

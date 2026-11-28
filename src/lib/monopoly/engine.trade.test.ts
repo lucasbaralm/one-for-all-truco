@@ -4,7 +4,7 @@ import { faces, game, must, own, ownAll, withCash, withPlayer } from "./testKit"
 
 const me = (s: MonoState, id: string) => s.players.find((p) => p.id === id)!;
 
-/** a tem Mediterranean (1) e uma ferrovia (5); b tem Oriental (6). */
+/** a has Mediterranean (1) and a railroad (5); b has Oriental (6). */
 function setup(): MonoState {
   return own(own(own(game(), 1, "a"), 5, "a"), 6, "b");
 }

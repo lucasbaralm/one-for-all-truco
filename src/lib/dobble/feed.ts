@@ -1,6 +1,6 @@
-// O que vira linha no histórico do Dobble, a partir das mudanças entre duas
-// visões do servidor: quem achou o símbolo (e em quanto tempo), quem errou,
-// quem caiu, início e fim da partida.
+// What becomes a line in the Dobble history, from the changes between two
+// server views: who found the symbol (and how fast), who got it wrong,
+// who dropped, start and end of the match.
 
 import type { FeedInput } from "@/lib/feed";
 import { SYMBOLS } from "./cards";
@@ -11,20 +11,20 @@ import { MODE_LABEL } from "./labels";
 import { fmtSeconds } from "./summary";
 
 export interface FeedCtx {
-  /** Id de quem está olhando (vira "Você"). */
+  /** Id of whoever is looking (becomes "Você"). */
   me: string | null;
 }
 
 const who = (v: DobbleView, id: string, ctx: FeedCtx) => (id === ctx.me ? "Você" : (v.players.find((p) => p.id === id)?.name ?? "Alguém"));
 
-/** O que registrar ao passar da visão `prev` pra `next`. */
+/** What to record when going from the view `prev` to `next`. */
 export function diffDobble(prev: DobbleView | null, next: DobbleView, ctx: FeedCtx): { reset: boolean; items: FeedInput[] } {
   if (next.phase === "lobby") return { reset: true, items: [] };
-  // Primeira tela. Partida na contagem é NOVA (no "contra bots" a tela já nasce com ela rodando, sem lobby): anuncia.
-  // Já no meio (recarregou): não inventa histórico.
+  // First screen. A match in the countdown is NEW (in "against bots" the screen is born with it running, with no lobby): announces it.
+  // Already in the middle (reloaded): does not invent history.
   if (!prev && next.phase !== "countdown") return { reset: true, items: [] };
   if (!prev || prev.phase === "lobby" || next.gameNumber !== prev.gameNumber) {
-    return { reset: true, items: [{ text: `▶️ Partida começou — modo ${MODE_LABEL[next.mode]}`, tone: "info" }] };
+    return { reset: true, items: [{ text: `▶️ Partida começou: modo ${MODE_LABEL[next.mode]}`, tone: "info" }] };
   }
 
   const items: FeedInput[] = [];
@@ -42,7 +42,7 @@ export function diffDobble(prev: DobbleView | null, next: DobbleView, ctx: FeedC
   const wrong = next.lastWrong;
   if (wrong && wrong.seq > (prev.lastWrong?.seq ?? 0)) {
     items.push({
-      text: `❌ ${who(next, wrong.playerId, ctx)} errou ${SYMBOLS[wrong.symbol]} — ${LOCK_MS / 1000} s de castigo`,
+      text: `❌ ${who(next, wrong.playerId, ctx)} errou ${SYMBOLS[wrong.symbol]} (${LOCK_MS / 1000} s de castigo)`,
       tone: wrong.playerId === ctx.me ? "bad" : "info",
       color: playerColor(next.players, wrong.playerId),
     });

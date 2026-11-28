@@ -1,0 +1,322 @@
+/* ── Dominó ──────────────────────────────────────────────────────────────────
+   Same idea as the other games: the stage measures the space that is left and everything is
+   laid out in it with a grid and container queries.
+   • Portrait: the other players in a strip on top (the partner in the middle, across the
+     table), the score, the table with the line, my hand at the bottom.
+   • Landscape: the score goes to a column on the right. Very wide screens also get the feed
+     on the left. Short landscape (a phone lying down) moves the other players into the right
+     column too, so the table keeps some height.
+   --cw (width of the central column) and --dt (width of a standing tile in my hand) are
+   REGISTERED lengths: they are resolved once on .dom-layout, against the stage's container
+   units, instead of being recomputed against some other container by each descendant. */
+@property --cw {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 320px;
+}
+@property --dt {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 40px;
+}
+
+.dom-stage {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+}
+
+.dom-layout {
+  --gap: 0.5rem;
+  --cw: min(100cqw, 46rem);
+  --dt: clamp(1.3rem, min(calc((var(--cw) - 2.5rem) / 8.6), calc(100cqh / 9.5)), 3.1rem);
+  display: grid;
+  gap: var(--gap);
+  width: var(--cw);
+  height: 100cqh;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "opp"
+    "score"
+    "table"
+    "hand";
+}
+
+/* ── the other players ── */
+.dom-opp {
+  grid-area: opp;
+  display: flex;
+  gap: 0.4rem;
+  min-width: 0;
+  justify-content: center;
+}
+.dom-seat {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 13rem;
+  padding: 0.35rem 0.5rem;
+}
+.dom-seattiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 0.3rem;
+  min-height: 1.2rem;
+}
+.dom-seattile {
+  width: 0.6rem;
+  aspect-ratio: 1 / 2;
+}
+
+/* ── score ── */
+.dom-score {
+  grid-area: score;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem 0.6rem;
+  min-width: 0;
+}
+.dom-sides {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.dom-side {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 12rem;
+  border-left: 4px solid;
+  border-radius: 0.6rem;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #e4e4e7;
+}
+.dom-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2rem 0.6rem;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #a1a1aa;
+}
+
+/* ── the table and the line ── */
+.dom-table {
+  grid-area: table;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: radial-gradient(ellipse at center, #166534 0%, #14532d 62%, #052e16 100%);
+  box-shadow:
+    inset 0 0 0 3px rgba(120, 53, 15, 0.85),
+    inset 0 0 32px rgba(0, 0, 0, 0.45);
+}
+/* The box the layout is computed for (its aspect ratio is measured). */
+.dom-chain {
+  position: absolute;
+  inset: 0.6rem;
+}
+.dom-chaintile {
+  position: absolute;
+  transition:
+    left 0.35s ease,
+    top 0.35s ease,
+    width 0.35s ease,
+    height 0.35s ease;
+}
+/* An open end you can play on: the half of the end tile, lit, with a bigger invisible hit area. */
+.dom-end {
+  position: absolute;
+  z-index: 5;
+  border-radius: 0.35rem;
+  background: rgba(250, 204, 21, 0.35);
+  outline: 3px solid #facc15;
+  cursor: pointer;
+  animation: dom-pulse 0.9s ease-in-out infinite;
+}
+.dom-end::before {
+  content: "";
+  position: absolute;
+  inset: -60%;
+}
+@keyframes dom-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.75);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgba(250, 204, 21, 0);
+  }
+}
+.dom-result {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  padding: 0.75rem;
+  pointer-events: none;
+}
+.dom-resultcard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(0, 0, 0, 0.72);
+  padding: 0.75rem 1.1rem;
+  text-align: center;
+}
+
+/* ── my hand ── */
+.dom-hand {
+  grid-area: hand;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.dom-handbar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 1.75rem;
+}
+/* Tiles shrink to fit the column when the hand grows (down to a minimum; past it, the row scrolls).
+   The top padding leaves room for the lifted (playable / picked) tiles. */
+.dom-handrow {
+  --tw: max(1.1rem, min(var(--dt), calc((var(--cw) - 1.2rem) / var(--n, 7) * 0.88)));
+  display: flex;
+  gap: calc(var(--tw) * 0.12);
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.95rem 0.4rem 0.25rem;
+}
+.dom-handtile {
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--tw);
+  aspect-ratio: 1 / 2;
+}
+
+.dom-feed {
+  display: none;
+}
+
+/* ── landscape: score in a column on the right ── */
+@container (min-aspect-ratio: 13/10) {
+  .dom-layout {
+    --cw: calc(min(100cqw, 84rem) - 12.5rem - var(--gap));
+    --dt: clamp(1.3rem, min(calc(100cqh / 7.6), calc((var(--cw) - 2rem) / 9)), 3.2rem);
+    width: min(100cqw, 84rem);
+    grid-template-columns: minmax(0, 1fr) 12.5rem;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "opp score"
+      "table score"
+      "hand score";
+  }
+  .dom-score {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    justify-content: flex-start;
+    align-self: start;
+  }
+  .dom-sides {
+    flex-direction: column;
+  }
+  .dom-side {
+    max-width: none;
+    padding: 0.35rem 0.6rem;
+    font-size: 0.8rem;
+  }
+}
+
+/* ── short landscape (phone lying down): the other players join the right column ── */
+@container (min-aspect-ratio: 13/10) and (max-height: 26rem) {
+  .dom-layout {
+    --cw: calc(min(100cqw, 84rem) - 11rem - var(--gap));
+    --dt: clamp(1.2rem, min(calc(100cqh / 8.4), calc((var(--cw) - 2rem) / 9)), 3.2rem);
+    grid-template-columns: minmax(0, 1fr) 11rem;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "table score"
+      "table opp"
+      "hand opp";
+  }
+  .dom-opp {
+    flex-direction: column;
+    justify-content: flex-start;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .dom-seat {
+    flex: 0 0 auto;
+    max-width: none;
+  }
+  /* No room for the face down tiles here: the count (×N) is on the name row. They come back
+     face up at the end of a hand. */
+  .dom-seattiles[data-revealed="false"] {
+    display: none;
+  }
+  .dom-side {
+    padding: 0.15rem 0.5rem;
+    font-size: 0.72rem;
+  }
+  .dom-handbar {
+    min-height: 1.5rem;
+  }
+}
+
+/* ── wide screens: the feed gets its own column on the left ── */
+@container (min-aspect-ratio: 13/10) and (min-width: 62rem) {
+  .dom-layout {
+    --cw: calc(min(100cqw, 84rem) - 14rem - 13rem - 2 * var(--gap));
+    grid-template-columns: 14rem minmax(0, 1fr) 13rem;
+    grid-template-areas:
+      "feed opp score"
+      "feed table score"
+      "feed hand score";
+  }
+  .dom-feed {
+    grid-area: feed;
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    justify-content: flex-end;
+    pointer-events: none;
+  }
+}
+@container (min-aspect-ratio: 13/10) and (min-width: 62rem) and (max-height: 26rem) {
+  .dom-layout {
+    grid-template-areas:
+      "feed table score"
+      "feed table opp"
+      "feed hand opp";
+  }
+}

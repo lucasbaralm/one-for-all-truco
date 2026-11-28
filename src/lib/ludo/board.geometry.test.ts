@@ -13,9 +13,9 @@ import {
   rotatePoint,
 } from "./board";
 
-// Geometria do tabuleiro varrida por inteiro (board.test.ts cobre o anel e as
-// saídas; aqui entram o caminho completo de cada cor, as bases e a rotação
-// usada pra deixar a cor do jogador embaixo à esquerda).
+// Board geometry swept in full (board.test.ts covers the ring and the
+// exits; here come the complete path of each color, the bases and the rotation
+// used to leave the player's color at the bottom left).
 
 const inBase = (col: number, row: number) =>
   COLORS.some((c) => {
@@ -36,7 +36,7 @@ describe("caminho de cada cor", () => {
 
   it("51 casas no anel + 5 na reta final = 56 casas diferentes por cor", () => {
     for (const color of COLORS) {
-      // progresso 0..55 tem casa no tabuleiro; o 56 ("em casa") é o centro e não tem casa própria
+      // progress 0..55 has a square on the board; 56 ("home") is the center and has no square of its own
       const cells = Array.from({ length: FINISHED }, (_, p) => cellOf(color, p)!).map((c) => `${c.col},${c.row}`);
       expect(cells).toHaveLength(56);
       expect(new Set(cells).size).toBe(56);
@@ -52,7 +52,7 @@ describe("caminho de cada cor", () => {
   it("a reta final de cada cor termina encostada no bloco central 3x3", () => {
     for (const color of COLORS) {
       const last = HOME_COLUMN[color].at(-1)!;
-      // distância até o retângulo do centro (colunas/linhas 6..8): 1 = encostada
+      // distance to the center rectangle (columns/rows 6..8): 1 = touching
       const dx = Math.max(6 - last.col, 0, last.col - 8);
       const dy = Math.max(6 - last.row, 0, last.row - 8);
       expect(Math.max(dx, dy)).toBe(1);
@@ -60,7 +60,7 @@ describe("caminho de cada cor", () => {
   });
 
   it("as 4 cores fazem o mesmo caminho, só girado (simetria do tabuleiro)", () => {
-    // girar o caminho do vermelho 90° no sentido horário dá o caminho do verde, etc.
+    // rotating red's path 90° clockwise gives green's path, etc.
     COLORS.forEach((color, i) => {
       for (let p = 0; p < FINISHED - 1; p++) {
         const red = cellOf("red", p)!;

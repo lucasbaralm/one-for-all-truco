@@ -1,5 +1,5 @@
-// Suíte "errors": o que a pessoa vê quando algo não está certo — sem login, login recusado pelo servidor de
-// jogo, código de sala em minúsculas, e que o menu continua saudável.
+// "errors" suite: what the person sees when something is not right: no login, login refused by the game
+// server, lowercase room code, and that the menu stays healthy.
 
 const { BASE, suite, check, newUser, waitSel, sleep } = require("../kit.cjs");
 

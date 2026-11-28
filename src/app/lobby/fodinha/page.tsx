@@ -20,7 +20,7 @@ export default function FodinhaLobby() {
   const [createRoomError, setCreateRoomError] = useState("");
 
   const generateRoomCode = () => {
-    // Gera um código aleatório de 4 letras para a sala
+    // Generates a random 4-letter code for the room
     const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     let code = "";
     for (let i = 0; i < 4; i++) {
@@ -33,8 +33,8 @@ export default function FodinhaLobby() {
     setCreatingRoom(true);
     setCreateRoomError("");
 
-    // Com apenas 26^4 códigos possíveis e salas que nunca expiram, colisão é
-    // questão de tempo — tenta algumas vezes com um código novo se acontecer.
+    // With only 26^4 possible codes and rooms that never expire, a collision is
+    // a matter of time: retries a few times with a new code if it happens.
     const MAX_ATTEMPTS = 5;
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       const code = generateRoomCode();
@@ -45,7 +45,7 @@ export default function FodinhaLobby() {
         return;
       }
 
-      // 23505 = violação de unicidade no Postgres (código já existe): tenta outro.
+      // 23505 = unique violation in Postgres (code already exists): tries another.
       if (error.code !== "23505") {
         setCreateRoomError("Não foi possível criar a sala. Tente novamente.");
         setCreatingRoom(false);
@@ -64,9 +64,9 @@ export default function FodinhaLobby() {
   };
 
   const handleStartTestMode = () => {
-    // Não precisa criar a linha da sala aqui — o room server faz upsert
-    // sozinho na primeira jogada. Mesmo formato de código das salas normais,
-    // só que ninguém mais vai usar esse (o Modo Teste é só pra mim + bots).
+    // No need to create the room row here: the room server upserts
+    // by itself on the first move. Same code format as normal rooms,
+    // only that nobody else will use this one (Modo Teste is just me + bots).
     router.push(`/game/${generateRoomCode()}?test=1`);
   };
 

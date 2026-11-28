@@ -14,9 +14,9 @@ import { MonopolyRulesList } from "./Rules";
 import { BundleList, TradeComposer, TradeOffer } from "./TradeDialog";
 import type { MonopolySession } from "./useMonopolySession";
 
-// As telas do Monopoly renderizadas no servidor (sem navegador): o que aparece em cada estado e quais botões
-// existem/estão habilitados. A lógica de "o que dá pra fazer" vem pronta do servidor em `view.me`, então aqui
-// se confere que a TELA obedece a ela. (O que depende de animação e de clique é coberto pelo E2E em e2e/.)
+// The Monopoly screens rendered on the server (no browser): what appears in each state and which buttons
+// exist/are enabled. The logic of "what can be done" comes ready from the server in `view.me`, so here
+// we check that the SCREEN obeys it. (What depends on animation and clicking is covered by the E2E in e2e/.)
 
 function session(state: MonoState, me = "a", edition: EditionId = state.edition): MonopolySession {
   return {
@@ -35,7 +35,7 @@ function session(state: MonoState, me = "a", edition: EditionId = state.edition)
 }
 
 const html = (node: React.ReactElement) => renderToStaticMarkup(node);
-/** Procura um botão pelo atributo data-* e diz se está desabilitado (`disabled=""`; as classes do Tailwind `disabled:` não contam). */
+/** Looks for a button by its data-* attribute and says whether it is disabled (`disabled=""`; the Tailwind `disabled:` classes do not count). */
 const button = (markup: string, attr: string) => {
   const m = new RegExp(`<button[^>]*${attr}[^>]*>`).exec(markup);
   return m ? { found: true, disabled: /\sdisabled=""/.test(m[0]), tag: m[0] } : { found: false, disabled: false, tag: "" };
@@ -72,7 +72,7 @@ describe("tabuleiro", () => {
     expect(m).toMatch(/data-mono-sq="1"[^>]*data-owner="b"[^>]*data-houses="2"/);
     expect(m).toMatch(/data-mono-sq="6"[^>]*data-owner="a"[^>]*data-mortgaged="true"/);
     expect(m).toMatch(/data-mono-sq="39"[^>]*data-houses="5"/);
-    expect(count(m, /class="mono-house"/g)).toBe(4); // 2 casas em cada uma das duas ruas
+    expect(count(m, /class="mono-house"/g)).toBe(4); // 2 houses on each of the two streets
     expect(count(m, /class="mono-hotel"/g)).toBe(1);
     expect(count(m, /class="mono-mortgaged"/g)).toBe(1);
   });
@@ -110,7 +110,7 @@ describe("escritura", () => {
     expect(m).toContain("Preço $400");
     expect(m).toContain("$2.000"); // hotel
     expect(m).toContain("Hipoteca $200");
-    expect(m).toContain("Livre — à venda");
+    expect(m).toContain("Livre, à venda");
     expect(deed("banco", 39)).toContain("Brooklin");
     expect(deed("banco", 39)).toContain("Preço R$ 400");
   });
@@ -223,7 +223,7 @@ describe("painel de ações", () => {
     m = panel(session(withCash(mono, "a", 10), "a"));
     expect(button(m, "data-mono-buy").disabled).toBe(true);
     expect(m).toContain("Dinheiro insuficiente");
-    // quem espera vê o que está sendo decidido, sem botões
+    // whoever waits sees what is being decided, without buttons
     const wait = panel(session(mono, "b"));
     expect(wait).not.toContain("data-mono-buy");
     expect(wait).toContain("Oriental Avenue");
@@ -248,7 +248,7 @@ describe("painel de ações", () => {
 
   it("dívida: mostra quanto deve, a quem, e só deixa pagar quando tem o dinheiro", () => {
     let s = withCash(at(game(), "a", 1), "a", 100);
-    s = must(rollBy(s, "a", 3)).state; // imposto de renda $200
+    s = must(rollBy(s, "a", 3)).state; // income tax $200
     const m = panel(session(s, "a"));
     expect(m).toContain("Você deve $200 a o banco");
     expect(button(m, "data-mono-pay-debt").disabled).toBe(true);
@@ -273,7 +273,7 @@ describe("painel de ações", () => {
     const watching = panel(session(s, other));
     expect(watching).not.toContain("data-mono-pass");
     expect(watching).toContain("dar lance");
-    // o botão +10/+50/+100 sobe a partir do maior lance
+    // the +10/+50/+100 button goes up from the highest bid
     const raised = { ...s, auction: { ...s.auction!, bid: 70, leader: other } };
     expect(panel(session(raised, bidder))).toContain('data-mono-bid="80"');
     expect(panel(session(raised, bidder))).toContain("Maior lance");
@@ -320,7 +320,7 @@ describe("propriedades (construir / hipotecar)", () => {
     expect(button(m, 'data-mono-build="3"').disabled).toBe(false);
     expect(button(m, 'data-mono-sell="1"').disabled).toBe(false);
     expect(button(m, 'data-mono-sell="3"').disabled).toBe(true);
-    // com casa no grupo não hipoteca
+    // with a house in the group it does not mortgage
     expect(button(m, 'data-mono-mortgage="1"').disabled).toBe(true);
     expect(button(m, 'data-mono-mortgage="1"').tag).toContain("Venda as construções");
   });
@@ -338,7 +338,7 @@ describe("propriedades (construir / hipotecar)", () => {
     expect(button(dialog(s, "a", "b"), "data-mono-build")).toMatchObject({ found: false });
     expect(dialog(s, "a", "b")).toContain("Propriedades de B");
     const mine = { ...ownAll(game(), "b", [1, 3]), step: "manage" as const };
-    const m = dialog(mine, "b"); // b não tem a vez
+    const m = dialog(mine, "b"); // b does not have the turn
     expect(button(m, 'data-mono-build="1"').disabled).toBe(true);
   });
 
@@ -360,7 +360,7 @@ describe("trocas", () => {
     expect(m).toContain('data-mono-trade-to="c"');
     expect(m).toContain("Escolha com quem trocar");
     expect(button(m, "data-mono-trade-send").disabled).toBe(true);
-    // com um só adversário já vem selecionado: aparecem as duas colunas
+    // with a single opponent it already comes selected: the two columns appear
     const duo = { ...s, players: s.players.filter((p) => p.id !== "c") };
     const sess2 = session(duo, "a");
     const m2 = html(<TradeComposer session={sess2} view={sess2.view!} onClose={() => {}} />);
@@ -391,7 +391,7 @@ describe("trocas", () => {
     expect(m).toContain("Oriental Avenue");
     expect(button(m, "data-mono-trade-accept").disabled).toBe(false);
     expect(html(<TradeOffer session={session(offered, "c")} view={session(offered, "c").view!} />)).toBe("");
-    // pedindo $300 do Bruno, que depois gastou o dinheiro: aceitar fica desabilitado com o aviso
+    // asking $300 from Bruno, who then spent the money: accepting becomes disabled with the notice
     const askCash = must(proposeTrade({ ...s, step: "manage" }, "a", { to: "b", take: { cash: 300 } })).state;
     const poor = session(withCash(askCash, "b", 100), "b");
     const mp = html(<TradeOffer session={poor} view={poor.view!} />);

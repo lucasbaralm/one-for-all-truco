@@ -43,7 +43,7 @@ export default function MimicaLobbyRoom({ session, call, roomId, onExit }: { ses
           <p className="text-xs font-bold uppercase tracking-widest text-zinc-400">Mímica · sala</p>
           <h1 className="font-mono text-4xl font-black tracking-[0.25em] text-white">{roomId}</h1>
           <p className="text-sm text-zinc-400">
-            {view.players.length}/{MAX_PLAYERS} pessoas — chame os amigos (de {MIN_PLAYERS} a {MAX_PLAYERS}) e entrem na videochamada.
+            {view.players.length}/{MAX_PLAYERS} pessoas. Chame os amigos (de {MIN_PLAYERS} a {MAX_PLAYERS}) e entrem na videochamada.
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
@@ -69,7 +69,7 @@ export default function MimicaLobbyRoom({ session, call, roomId, onExit }: { ses
       {!seated && (
         <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/50 p-3 text-sm text-zinc-300">
           <Eye className="h-4 w-4 shrink-0" />
-          {full ? "A sala está cheia — você está só assistindo." : "Entrando na sala…"}
+          {full ? "A sala está cheia. Você está só assistindo." : "Entrando na sala…"}
         </div>
       )}
 
@@ -180,7 +180,7 @@ export default function MimicaLobbyRoom({ session, call, roomId, onExit }: { ses
         </AnimatePresence>
         {!full && (
           <p className="px-1 text-xs text-zinc-500">
-            {MAX_PLAYERS - view.players.length} {MAX_PLAYERS - view.players.length === 1 ? "vaga" : "vagas"} — manda o link.
+            {MAX_PLAYERS - view.players.length} {MAX_PLAYERS - view.players.length === 1 ? "vaga" : "vagas"}. Manda o link.
           </p>
         )}
       </div>

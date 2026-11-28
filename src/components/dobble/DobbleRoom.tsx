@@ -13,7 +13,7 @@ import DobbleGame from "./DobbleGame";
 import DobbleLobbyRoom from "./DobbleLobbyRoom";
 import { isSoloVsBots, useDobbleSession } from "./useDobbleSession";
 
-// Depois desse tempo sem conectar, a tela deixa de só girar e diz o que está errado.
+// After this time without connecting, the screen stops just spinning and says what is wrong.
 const SLOW_CONNECT_MS = 5000;
 
 function Connecting({ text }: { text: string }) {
@@ -66,7 +66,7 @@ function DobbleOnline({ roomId, user, setup }: { roomId: string; user: PartyUser
   }
   if (session.view.phase === "lobby") return <DobbleLobbyRoom session={session} roomId={roomId} onExit={exit} />;
 
-  // "Eu contra bots" é uma sala como as outras — só muda o título.
+  // "Eu contra bots" is a room like the others, only the title changes.
   let title = `Sala ${roomId}`;
   if (isSoloVsBots(session.view, session.me)) {
     const bots = session.view.players.filter((p) => p.bot);

@@ -20,7 +20,7 @@ function newController(opts: { seed?: number; speed?: number; clock?: ReturnType
   return { ctl, clock, snapshots };
 }
 
-/** Humano "host" + bots; a partida roda sozinha (o humano nunca clica). */
+/** Human "host" + bots; the match runs by itself (the human never clicks). */
 function botsGame(levels: BotLevel[], mode: DobbleMode, seed: number) {
   const g = newController({ seed });
   g.ctl.dispatch("host", { type: "join", name: "Host" });
@@ -87,7 +87,7 @@ describe("fluxo automático", () => {
     ctl.dispatch("ana", { type: "start" });
     clock.advance(TIMING.COUNTDOWN_MS + 1);
     const pendingBefore = clock.pending();
-    // Ana erra de propósito (um símbolo que está só na carta dela)
+    // Ana makes a mistake on purpose (a symbol that is only on her card)
     const hand = ctl.state.players[0].hand!;
     const right = matchFor(ctl.state, "ana")!;
     const wrong = [0, 1, 2, 3, 4, 5, 6, 7].find((i) => i !== right && ctl.state.center !== hand)!;
@@ -140,7 +140,7 @@ describe("permissões e erros", () => {
     const { ctl, clock } = twoPlayers();
     ctl.dispatch("ana", { type: "start" });
     clock.advance(TIMING.COUNTDOWN_MS + 1);
-    expect(ctl.dispatch("beto", { type: "claim", symbol: 9999, round: 1 }).ok).toBe(true); // errou (não é erro de API)
+    expect(ctl.dispatch("beto", { type: "claim", symbol: 9999, round: 1 }).ok).toBe(true); // mistake (not an API error)
     expect(ctl.state.lastWrong?.playerId).toBe("beto");
     const sym = matchFor(ctl.state, "beto")!;
     expect(ctl.dispatch("beto", { type: "claim", symbol: sym, round: 1 })).toEqual({ ok: false, error: "locked" });
@@ -186,13 +186,13 @@ describe("partidas só de bots", () => {
         expect(end.standings?.[0].playerId).toBe(end.winnerId);
 
         if (mode === "tower") {
-          // todas as 55 cartas acabam em alguma pilha
+          // all 55 cards end up in some pile
           expect(end.standings!.reduce((n, s) => n + s.cards, 0)).toBe(DECK_SIZE);
         } else {
           const winner = end.players.find((p) => p.id === end.winnerId)!;
           expect(cardsOf(end, winner)).toBe(0);
         }
-        // rodadas só avançam de 1 em 1
+        // rounds only advance one at a time
         let last = 0;
         for (const s of snapshots) {
           expect(s.round >= last).toBe(true);

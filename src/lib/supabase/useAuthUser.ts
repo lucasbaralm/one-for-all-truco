@@ -11,9 +11,9 @@ export interface AuthUser {
 }
 
 /**
- * Usuário logado (nome e foto vêm do user_metadata, como no resto do app).
- * Com `required`, quem não tem sessão é mandado de volta pro login; sem ele
- * (ex.: partida local contra bots) o hook só devolve `user = null`.
+ * Logged-in user (name and photo come from user_metadata, as in the rest of the app).
+ * With `required`, someone without a session is sent back to login; without it
+ * (e.g. a local match against bots) the hook just returns `user = null`.
  */
 export function useAuthUser(required = true) {
   const router = useRouter();

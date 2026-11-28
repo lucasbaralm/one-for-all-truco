@@ -1,11 +1,11 @@
-// Controlador de uma sala de Dobble: guarda o DobbleState, aplica as ações dos
-// jogadores (com permissões) e dirige o que acontece sozinho — a contagem
-// regressiva, a rodada ganha parada na mesa antes de avançar, e os bots
-// "achando" o símbolo depois de um tempo de reação. Roda no room server
-// (party/dobble.ts), como o controlador do Ludo.
+// Controller for a Dobble room: holds the DobbleState, applies the players'
+// actions (with permissions) and drives what happens by itself: the countdown,
+// the won round held on the table before advancing, and the bots
+// "finding" the symbol after a reaction time. It runs on the room server
+// (party/dobble.ts), like the Ludo controller.
 //
-// Diferente do Ludo (uma ação automática por vez), aqui vários bots correm ao
-// mesmo tempo: cada rodada agenda um timer por bot, e vence quem chegar primeiro.
+// Unlike Ludo (one automatic action at a time), here several bots race at the
+// same time: each round schedules one timer per bot, and whoever arrives first wins.
 
 import {
   DobbleState,
@@ -34,13 +34,13 @@ type Rng = () => number;
 
 export interface DobbleControllerOptions {
   rng?: Rng;
-  /** Relógio em ms (padrão: Date.now). Os testes injetam um relógio manual. */
+  /** Clock in ms (default: Date.now). Tests inject a manual clock. */
   now?: () => number;
   onChange?: (state: DobbleState) => void;
   onKick?: (playerId: string) => void;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
-  /** Divide todas as esperas (e o castigo) — só pra teste ponta a ponta; em produção é 1. */
+  /** Divides all waits (and the lockout), only for end-to-end tests; 1 in production. */
   speed?: number;
 }
 
@@ -54,7 +54,7 @@ export class DobbleController {
   private readonly clearTimer: (handle: unknown) => void;
   private readonly speed: number;
   private timers: unknown[] = [];
-  /** Identifica a situação pra qual os timers atuais foram agendados (fase + rodada + partida). */
+  /** Identifies the situation the current timers were scheduled for (phase + round + match). */
   private signature = "";
   private paused = false;
 
@@ -69,7 +69,7 @@ export class DobbleController {
     this.speed = opts.speed && opts.speed > 0 ? opts.speed : 1;
   }
 
-  /** Relógio "do jogo": com speed > 1 o tempo anda mais rápido (castigos incluídos). */
+  /** The "game" clock: with speed > 1 time runs faster (lockouts included). */
   clock(): number {
     return this.nowFn() * this.speed;
   }
@@ -81,7 +81,7 @@ export class DobbleController {
     this.reschedule();
   }
 
-  /** Retoma depois de carregar um estado salvo. */
+  /** Resumes after loading a saved state. */
   resume() {
     this.signature = "";
     this.reschedule();
@@ -96,7 +96,7 @@ export class DobbleController {
     if (next !== this.state) this.commit(next);
   }
 
-  /** Remove da sala (lobby) ou marca desconectado (partida rolando). */
+  /** Removes from the room (lobby) or marks as disconnected (running match). */
   leave(playerId: string) {
     this.commit(removePlayer(this.state, playerId));
   }
@@ -109,7 +109,7 @@ export class DobbleController {
 
     switch (message.type) {
       case "join": {
-        // Sala que já acabou e ficou vazia: quem chega depois recomeça no lobby.
+        // A room that already ended and was left empty: whoever arrives later restarts in the lobby.
         const stale =
           s.phase === "game_over" &&
           !s.players.some((p) => p.id === actorId) &&
@@ -167,7 +167,7 @@ export class DobbleController {
         }
         break;
       case "emoji":
-        // efêmero: quem repassa é o servidor, o jogo não muda
+        // ephemeral: the server relays it, the game does not change
         return { ok: true, state: s };
       default:
         result = { ok: false, error: "unknown_message" };
@@ -192,9 +192,9 @@ export class DobbleController {
     this.timers.push(this.setTimer(fn, ms / this.speed));
   }
 
-  // Os timers só são refeitos quando a SITUAÇÃO muda (fase, rodada ou partida).
-  // Um erro de símbolo durante a rodada muda o estado mas não a situação — se
-  // reagendasse, os bots ganhariam um tempo de reação novo a cada erro de alguém.
+  // Timers are only rebuilt when the SITUATION changes (phase, round or match).
+  // A symbol mistake during the round changes the state but not the situation; if it
+  // rescheduled, the bots would get a fresh reaction time every time someone made a mistake.
   private reschedule() {
     if (this.paused) {
       this.clearTimers();
@@ -227,7 +227,7 @@ export class DobbleController {
       const [lo, hi] = BOT_REACTION_MS[p.bot];
       let delay = lo + this.rng() * (hi - lo);
 
-      // Às vezes o bot se apressa, clica num símbolo errado, leva o castigo e só então acerta.
+      // Sometimes the bot rushes, clicks a wrong symbol, takes the lockout and only then gets it right.
       if (this.rng() < BOT_MISS_RATE[p.bot]) {
         const wrongAt = delay * 0.55;
         this.after(wrongAt, () => this.botClaim(p.id, round, false));

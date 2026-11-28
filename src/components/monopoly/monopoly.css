@@ -1,11 +1,11 @@
 /* ── Monopoly / Banco Imobiliário ─────────────────────────────────────────────
-   Mesma ideia dos outros jogos: o palco mede o espaço que sobrou e o tabuleiro vira o maior
-   quadrado que cabe (--s); tudo o mais (fontes, peças, dados) é múltiplo dele.
-   • Retrato: tabuleiro em cima, ações no meio, faixa dos jogadores embaixo.
-   • Paisagem (palco bem mais largo que alto): jogadores + histórico à esquerda, ações à direita. */
-/* --s (o lado do tabuleiro) usa unidades de container (cqw/cqh): como propriedade REGISTRADA ela vira um comprimento
-   já resolvido no .mono-layout. Sem isso cada descendente a recalcularia contra o container mais próximo dele (o próprio
-   tabuleiro, que só mede a largura) e dados, logo e peças sairiam menores que o previsto. */
+   Same idea as the other games: the stage measures the space left over and the board becomes the largest
+   square that fits (--s); everything else (fonts, pieces, dice) is a multiple of it.
+   • Portrait: board on top, actions in the middle, strip of players at the bottom.
+   • Landscape (stage much wider than tall): players + history on the left, actions on the right. */
+/* --s (the side of the board) uses container units (cqw/cqh): as a REGISTERED property it becomes a length
+   already resolved on .mono-layout. Without that each descendant would recompute it against its nearest container (the
+   board itself, which only measures the width) and dice, logo and pieces would come out smaller than expected. */
 @property --s {
   syntax: "<length>";
   inherits: true;
@@ -59,7 +59,7 @@
 
 @container (min-aspect-ratio: 13/10) {
   .mono-layout {
-    /* celular deitado: o tabuleiro encolhe até caber (mínimo 10rem) em vez de passar da tela */
+    /* phone in landscape: the board shrinks until it fits (minimum 10rem) instead of overflowing the screen */
     --s: max(10rem, min(100cqh, calc(100cqw - 2 * 13rem - 2 * var(--gap))));
     --pw: clamp(13rem, calc((100cqw - var(--s)) / 2 - var(--gap)), 22rem);
     width: calc(var(--s) + 2 * var(--pw) + 2 * var(--gap));
@@ -86,7 +86,7 @@
   }
 }
 
-/* ── tabuleiro ─────────────────────────────────────────────────────────────── */
+/* ── board ─────────────────────────────────────────────────────────────────── */
 .mono-board {
   grid-area: board;
   position: relative;
@@ -224,7 +224,7 @@
   font-size: 0.8em;
   text-transform: uppercase;
   letter-spacing: -0.02em;
-  /* "ESTACIONAMENTO" não pode quebrar no meio da palavra */
+  /* "ESTACIONAMENTO" cannot break in the middle of the word */
   overflow-wrap: normal;
   word-break: normal;
 }
@@ -255,7 +255,7 @@
   to { box-shadow: inset 0 0 0 0.35em #facc15, 0 0 1.2em 0.3em rgba(250, 204, 21, 0.9); }
 }
 
-/* Palco pequeno (celular em pé ou deitado): o tabuleiro é menor, então a letra relativa sobe — o preço continua legível. */
+/* Small stage (phone portrait or landscape): the board is smaller, so the relative font goes up; the price stays legible. */
 @container (max-width: 35rem) {
   .mono-board { font-size: calc(var(--s) * 0.02); }
 }
@@ -263,7 +263,7 @@
   .mono-board { font-size: calc(var(--s) * 0.02); }
 }
 
-/* Tabuleiro pequeno (celular): só ícone e preço — o nome vem tocando na casa. */
+/* Small board (phone): only icon and price; the name comes by tapping the square. */
 @container (max-width: 31rem) {
   .mono-sq-name { display: none; }
   .mono-sq[data-side="corner"] .mono-sq-name { display: -webkit-box; font-size: 0.7em; }
@@ -271,7 +271,7 @@
   .mono-sq-price { font-size: 0.95em; }
 }
 
-/* ── peças ─────────────────────────────────────────────────────────────────── */
+/* ── pieces ────────────────────────────────────────────────────────────────── */
 .mono-tokens {
   position: absolute;
   inset: 2px;
@@ -317,7 +317,7 @@
   80%, 100% { transform: scale(1.35); opacity: 0; }
 }
 
-/* carta tirada (Sorte / Caixa Comunitária) no miolo do tabuleiro */
+/* drawn card (Sorte / Caixa Comunitária) in the middle of the board */
 .mono-card {
   width: 82%;
   border-radius: 0.8rem;

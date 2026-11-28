@@ -23,7 +23,7 @@ import { game, lobby, must, own, ownAll, rollBy, withCash } from "./testKit";
 const ctx = { me: "a" };
 const viewOf = (s: MonoState, who = "a") => toView(s, who);
 const texts = (items: { text: string }[]) => items.map((i) => i.text);
-/** As linhas de uma lista de eventos, vistas por `me` (jogo "monopoly" ou "banco", 3 jogadores A, B, C). */
+/** The lines of a list of events, seen by `me` ("monopoly" or "banco" game, 3 players A, B, C). */
 const say = (events: MonoEvent[], me = "a", edition: "monopoly" | "banco" = "monopoly", limit = 0) => {
   const s = game({ edition, limit });
   return describeMonoEvents(viewOf(s, me), events, { me });
@@ -34,12 +34,12 @@ describe("describeMonoEvents — dados e movimento", () => {
     expect(texts(say([{ t: "roll", p: "a", d: [3, 4] }]))).toEqual(["🎲 Você rolou 3 e 4"]);
     expect(texts(say([{ t: "roll", p: "b", d: [3, 4] }]))).toEqual(["🎲 B rolou 3 e 4"]);
     const dbl = say([{ t: "roll", p: "a", d: [4, 4] }]);
-    expect(dbl[0]).toMatchObject({ text: "🎲 Você rolou 4 e 4 — dupla!", tone: "special" });
+    expect(dbl[0]).toMatchObject({ text: "🎲 Você rolou 4 e 4, dupla!", tone: "special" });
     expect(texts(say([{ t: "move", p: "a", from: 0, to: 6 }]))).toEqual(["🚶 Você andou até Oriental Avenue"]);
-    // mais de 12 casas (ou pra trás) é salto: "foi para"
+    // more than 12 squares (or backwards) is a jump: "foi para"
     expect(texts(say([{ t: "move", p: "b", from: 0, to: 13 }]))).toEqual(["🚶 B foi para States Avenue"]);
     expect(texts(say([{ t: "move", p: "a", from: 10, to: 7 }]))).toEqual(["🚶 Você foi para Sorte"]);
-    // casa de carta usa o nome do baralho; cada edição, o seu vocabulário
+    // a card square uses the deck name; each edition, its own vocabulary
     expect(texts(say([{ t: "go", p: "a", amount: 200 }]))).toEqual(["💰 Você recebeu $200 de salário ao passar por Saída"]);
     expect(texts(say([{ t: "go", p: "b", amount: 200 }], "a", "banco"))).toEqual(["💰 B recebeu R$ 200 de salário ao passar por Ponto de Partida"]);
   });
@@ -142,16 +142,16 @@ describe("describeMonoEvents — trocas, dívida, falência e fim", () => {
       "⚠️ B precisa pagar $90 a cada jogador e está sem dinheiro",
       "⚠️ B precisa pagar $30 a você e está sem dinheiro",
     ]);
-    expect(say([{ t: "bankrupt", p: "a", to: "bank" }])[0]).toMatchObject({ text: "💀 Você faliu — os bens vão para o banco", tone: "bad" });
-    expect(say([{ t: "bankrupt", p: "b", to: "a" }])[0]).toMatchObject({ text: "💀 B faliu — os bens vão para você", tone: "good" });
-    expect(say([{ t: "bankrupt", p: "b", to: "c" }])[0]).toMatchObject({ text: "💀 B faliu — os bens vão para C", tone: "special" });
+    expect(say([{ t: "bankrupt", p: "a", to: "bank" }])[0]).toMatchObject({ text: "💀 Você faliu. Os bens vão para o banco", tone: "bad" });
+    expect(say([{ t: "bankrupt", p: "b", to: "a" }])[0]).toMatchObject({ text: "💀 B faliu. Os bens vão para você", tone: "good" });
+    expect(say([{ t: "bankrupt", p: "b", to: "c" }])[0]).toMatchObject({ text: "💀 B faliu. Os bens vão para C", tone: "special" });
   });
 
   it("vez e fim de jogo (por rodadas ou último sobrevivente)", () => {
     expect(say([{ t: "turn", p: "a" }])[0]).toMatchObject({ text: "👉 É a sua vez", tone: "special" });
     expect(say([{ t: "turn", p: "b" }])[0]).toMatchObject({ text: "👉 Vez de B", tone: "info" });
-    expect(texts(say([{ t: "end", mode: "last" }]))).toEqual(["🏁 Só sobrou um jogador — fim de jogo"]);
-    expect(texts(say([{ t: "end", mode: "limit" }], "a", "monopoly", 20))).toEqual(["🏁 Acabaram as 20 rodadas — fim de jogo"]);
+    expect(texts(say([{ t: "end", mode: "last" }]))).toEqual(["🏁 Só sobrou um jogador. Fim de jogo"]);
+    expect(texts(say([{ t: "end", mode: "limit" }], "a", "monopoly", 20))).toEqual(["🏁 Acabaram as 20 rodadas. Fim de jogo"]);
   });
 
   it("cada linha traz a cor de quem fez", () => {
@@ -193,7 +193,7 @@ describe("com o motor de verdade", () => {
     expect(texts(describeMonoEvents(viewOf(offered), must(declineTrade(offered, "b")).state.events, ctx))).toEqual(["❌ B recusou a sua troca"]);
 
     const quit = must(forfeit(game(), "b")).state;
-    expect(texts(describeMonoEvents(viewOf(quit), quit.events, ctx))).toEqual(["💀 B faliu — os bens vão para o banco"]);
+    expect(texts(describeMonoEvents(viewOf(quit), quit.events, ctx))).toEqual(["💀 B faliu. Os bens vão para o banco"]);
     const owed = must(rollBy(withCash(own(game(), 6, "b", { houses: 5 }), "a", 10), "a", 6)).state;
     expect(texts(describeMonoEvents(viewOf(owed), owed.events, ctx)).at(-1)).toBe("⚠️ Você precisa pagar $550 a B e está sem dinheiro");
   });
@@ -210,7 +210,7 @@ describe("diffMono", () => {
 
   it("partida nova (do lobby, ou primeira tela de uma partida em que ninguém rolou) anuncia quem começa — sem repetir 'Vez de'", () => {
     const first = started.players[started.turn];
-    const want = first.id === "a" ? "▶️ Partida começou — você começa" : `▶️ Partida começou — ${first.name} começa`;
+    const want = first.id === "a" ? "▶️ Partida começou: você começa" : `▶️ Partida começou: ${first.name} começa`;
     const fromLobby = diffMono(lobbyView, toView(started, "a"), ctx);
     expect(fromLobby.reset).toBe(true);
     expect(texts(fromLobby.items)).toEqual([want]);
@@ -243,14 +243,14 @@ describe("diffMono", () => {
   it("quem cai e quem volta (humano, não eu, não falido); bot e falido nunca", () => {
     const s = game();
     const dropped = { ...s, players: s.players.map((p) => (p.id === "b" ? { ...p, connected: false } : p)) };
-    expect(texts(diffMono(toView(s, "a"), toView(dropped, "a"), ctx).items)).toEqual(["📡 B desconectou — um bot assume"]);
+    expect(texts(diffMono(toView(s, "a"), toView(dropped, "a"), ctx).items)).toEqual(["📡 B desconectou. Um bot assume"]);
     expect(texts(diffMono(toView(dropped, "a"), toView(s, "a"), ctx).items)).toEqual(["📡 B voltou pra partida"]);
-    // eu mesmo não apareço
+    // I myself do not appear
     expect(diffMono(toView(s, "b"), toView(dropped, "b"), { me: "b" }).items).toEqual([]);
-    // falido não conta
+    // a bankrupt player does not count
     const dead = { ...dropped, players: dropped.players.map((p) => (p.id === "b" ? { ...p, bankrupt: true } : p)) };
     expect(diffMono(toView(s, "a"), toView(dead, "a"), ctx).items).toEqual([]);
-    // bot não "desconecta"
+    // a bot does not "disconnect"
     const bot = { ...s, players: s.players.map((p) => (p.id === "b" ? { ...p, bot: "easy" as const, connected: true } : p)) };
     expect(diffMono(toView(bot, "a"), toView({ ...bot, players: bot.players.map((p) => (p.id === "b" ? { ...p, connected: false } : p)) }, "a"), ctx).items).toEqual([]);
   });
@@ -259,7 +259,7 @@ describe("diffMono", () => {
     const two = game({ players: ["a", "b"] });
     const over = must(forfeit(two, "b")).state;
     const d = diffMono(toView(two, "a"), toView(over, "a"), ctx);
-    expect(texts(d.items)).toEqual(["💀 B faliu — os bens vão para o banco", "🏁 Só sobrou um jogador — fim de jogo", "🏆 Você venceu!"]);
+    expect(texts(d.items)).toEqual(["💀 B faliu. Os bens vão para o banco", "🏁 Só sobrou um jogador. Fim de jogo", "🏆 Você venceu!"]);
     expect(texts(diffMono(toView(two, "b"), toView(over, "b"), { me: "b" }).items).at(-1)).toBe("🏆 A venceu!");
     expect(diffMono(toView(over, "a"), toView(over, "a"), ctx).items).toEqual([]);
   });

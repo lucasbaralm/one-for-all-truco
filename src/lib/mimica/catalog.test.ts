@@ -4,7 +4,7 @@ import { MAX_GUESS_CHARS } from "./engine";
 import { BR_SONGS, WORLD_SONGS } from "./songs";
 import { mainTitle, matchesTitle, titleKey, titlePattern } from "./titles";
 
-// O catálogo é dado em arquivo: aqui ficam as regras que o jogo assume sobre ele.
+// The catalog is a data file: this is where the rules the game assumes about it live.
 
 describe("as listas", () => {
   it("são 300 do Brasil e 300 do mundo, com ids que são a posição", () => {
@@ -40,7 +40,7 @@ describe("as listas", () => {
   });
 
   it("ficaram de fora as versões e o que não é música", () => {
-    // "Ao Vivo E A Cores" é título de verdade; o que não pode é "- Ao Vivo" / "(Ao Vivo)" sobrando no fim.
+    // "Ao Vivo E A Cores" is a real title; what must not happen is a leftover "- Ao Vivo" / "(Ao Vivo)" at the end.
     const bad = /(-|\()\s*(ao vivo|live)|\b(live|ao vivo)\s*$|remix|remaster|feat\.|sped up|slowed|instrumental|karaoke|pot-pourri|medley|\bmtg\b/i;
     for (const s of SONGS) expect(s.title, s.title).not.toMatch(bad);
   });
@@ -53,7 +53,7 @@ describe("as listas", () => {
 
 describe("a tolerância a erro de digitação não confunde uma música com outra", () => {
   it("o título de uma música nunca vale como resposta de outra", () => {
-    // "Love Yourself" está a 1 letra de "Lose Yourself": sem a trava do catálogo, chutar uma acertaria a outra.
+    // "Love Yourself" is 1 letter from "Lose Yourself": without the catalog guard, guessing one would hit the other.
     const clashes: string[] = [];
     for (const a of SONGS) {
       for (const b of SONGS) {
@@ -67,10 +67,10 @@ describe("a tolerância a erro de digitação não confunde uma música com outr
   it("os pares que a tolerância confundiria existem de verdade (e a trava resolve)", () => {
     const love = SONGS.find((s) => s.title === "Love Yourself")!;
     const lose = SONGS.find((s) => s.title === "Lose Yourself")!;
-    expect(matchesTitle("Lose Yourself", love.title)).toBe(true); // só a tolerância, sem o catálogo, confundiria
+    expect(matchesTitle("Lose Yourself", love.title)).toBe(true); // tolerance alone, without the catalog, would confuse them
     expect(isCorrectGuess("Lose Yourself", love)).toBe(false);
     expect(isCorrectGuess("Love Yourself", lose)).toBe(false);
-    expect(isCorrectGuess("Love Yourselt", love)).toBe(true); // errinho de verdade continua valendo
+    expect(isCorrectGuess("Love Yourselt", love)).toBe(true); // a genuine typo still counts
   });
 
   it("e a resposta certa vale (com o título inteiro e só com o principal)", () => {

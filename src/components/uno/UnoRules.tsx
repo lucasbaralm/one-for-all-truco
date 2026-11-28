@@ -7,9 +7,9 @@ const RULES: { icon: string; title: string; text: string }[] = [
   { icon: "🃏", title: "O objetivo", text: "Seja o primeiro a ficar sem cartas. Cada um começa com 7." },
   { icon: "🎯", title: "O que dá pra jogar", text: "Uma carta da mesma cor, do mesmo número ou do mesmo símbolo da carta do centro. O Coringa serve em qualquer hora e você escolhe a cor." },
   { icon: "⚡", title: "Cartas especiais", text: "Pular: o próximo perde a vez. Inverter: muda o sentido (com 2 jogadores vale como Pular). +2: o próximo compra 2 e perde a vez. Coringa +4: o próximo compra 4 e perde a vez." },
-  { icon: "🚫", title: "Coringa +4", text: "Só dá pra jogar se você NÃO tiver nenhuma carta da cor atual na mão. O servidor confere — não precisa de desafio." },
+  { icon: "🚫", title: "Coringa +4", text: "Só dá pra jogar se você NÃO tiver nenhuma carta da cor atual na mão. O servidor confere, não precisa de desafio." },
   { icon: "📥", title: "Sem carta que sirva?", text: "Compre uma. Se ela der pra jogar, você pode jogá-la; senão, a vez passa. Não empilha +2 nem +4." },
-  { icon: "📢", title: "UNO!", text: "Ficou com UMA carta? Aperte UNO! (pode ser antes de jogar a penúltima, ou logo depois). Esqueceu? Qualquer outro jogador pode apertar PEGAR! antes de a próxima pessoa jogar — e você compra 2." },
+  { icon: "📢", title: "UNO!", text: "Ficou com UMA carta? Aperte UNO! (pode ser antes de jogar a penúltima, ou logo depois). Esqueceu? Qualquer outro jogador pode apertar PEGAR! antes de a próxima pessoa jogar, e você compra 2." },
   { icon: "🤖", title: "Bots", text: "Os fáceis jogam ao acaso e esquecem o UNO; os difíceis guardam o Coringa, atacam quando você está quase ganhando e nunca esquecem." },
 ];
 

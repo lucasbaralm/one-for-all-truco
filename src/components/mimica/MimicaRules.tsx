@@ -11,7 +11,7 @@ const RULES: { icon: string; title: string; text: string }[] = [
   {
     icon: "🎭",
     title: "Quem faz a mímica",
-    text: `A cada turno UMA pessoa faz a mímica, na ordem da sala. Ela recebe uma carta com ${CARD_BR + CARD_WORLD} músicas — ${CARD_BR} do Brasil e ${CARD_WORLD} internacional — e escolhe uma em ${seconds(TIMING.PICK_MS)} segundos. Sem falar, sem fazer som, sem soletrar: só o corpo.`,
+    text: `A cada turno UMA pessoa faz a mímica, na ordem da sala. Ela recebe uma carta com ${CARD_BR + CARD_WORLD} músicas (${CARD_BR} do Brasil e ${CARD_WORLD} internacional) e escolhe uma em ${seconds(TIMING.PICK_MS)} segundos. Sem falar, sem fazer som, sem soletrar: só o corpo.`,
   },
   {
     icon: "🎥",

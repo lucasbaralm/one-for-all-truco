@@ -1,4 +1,4 @@
-// Efeitos sonoros do Uno (primitivas em src/lib/audio.ts — o mesmo liga/desliga dos outros jogos).
+// Uno sound effects (primitives in src/lib/audio.ts, the same on/off as the other games).
 
 import { isSoundEnabled, noiseBurst, setSoundEnabled, tone, unlockAudio } from "@/lib/audio";
 
@@ -6,12 +6,12 @@ export const sfx = {
   isEnabled: isSoundEnabled,
   setEnabled: setSoundEnabled,
   unlock: unlockAudio,
-  /** Carta batendo na pilha. */
+  /** Card hitting the pile. */
   play() {
     noiseBurst(0, 0.05, 0.06, 2400);
     tone(240, 0, 0.07, "triangle", 0.07, 160);
   },
-  /** Carta saindo do monte. */
+  /** Card leaving the draw pile. */
   draw() {
     noiseBurst(0, 0.07, 0.04, 1800);
     tone(420, 0, 0.06, "sine", 0.04, 520);
@@ -30,7 +30,7 @@ export const sfx = {
     tone(660, 0, 0.1, "square", 0.07);
     tone(880, 0.1, 0.22, "square", 0.07);
   },
-  /** Pegou alguém sem UNO. */
+  /** Caught someone without UNO. */
   catch() {
     tone(900, 0, 0.1, "sawtooth", 0.07, 400);
     tone(900, 0.14, 0.1, "sawtooth", 0.07, 400);

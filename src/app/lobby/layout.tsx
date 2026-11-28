@@ -1,7 +1,7 @@
 import { ServiceStatusBanner, ServiceStatusProvider } from "@/components/ServiceStatus";
 
-// Aviso de servidor de jogo/Supabase fora do ar vale pro menu e pros lobbies de todos os jogos
-// (e o menu marca os cartões dos jogos com o mesmo resultado).
+// Warning for game server/Supabase down applies to the menu and to the lobbies of all games
+// (and the menu marks the game cards with the same result).
 export default function LobbyLayout({ children }: { children: React.ReactNode }) {
   return (
     <ServiceStatusProvider>

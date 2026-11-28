@@ -3,12 +3,12 @@ import { ALL_CARDS } from "@/lib/dobble/cards";
 import { GLYPH_FULL_SIZE } from "./DobbleCard";
 import { layoutCard } from "./symbolLayout";
 
-// O desenho de cada carta (posição, tamanho e giro dos 8 símbolos) é sorteado a
-// partir do id da carta. Estes testes garantem o que importa pra jogar:
-// os símbolos certos, o mesmo visual sempre, tudo dentro do círculo e sem
-// símbolo em cima de outro (senão fica impossível achar).
+// The drawing of each card (position, size and rotation of the 8 symbols) is drawn
+// from the card id. These tests guarantee what matters for playing:
+// the right symbols, always the same look, everything inside the circle and no
+// symbol on top of another (otherwise it is impossible to find).
 
-const GLYPH = 0.8; // o emoji ocupa ~80% da caixa do símbolo (ver DobbleCard)
+const GLYPH = 0.8; // the emoji takes up ~80% of the symbol's box (see DobbleCard)
 
 describe("layoutCard", () => {
   it("cada carta mostra exatamente os 8 símbolos dela", () => {
@@ -22,7 +22,7 @@ describe("layoutCard", () => {
   it("a mesma carta sempre tem o mesmo visual; cartas diferentes, visuais diferentes", () => {
     expect(layoutCard(10)).toEqual(layoutCard(10));
     expect(JSON.stringify(layoutCard(10))).not.toBe(JSON.stringify(layoutCard(11)));
-    // o símbolo em comum de duas cartas não aparece sempre no mesmo lugar nem do mesmo tamanho
+    // the symbol shared by two cards does not always show up in the same place or at the same size
     const where = (card: number, symbol: number) => layoutCard(card).find((s) => s.symbol === symbol)!;
     const shared = ALL_CARDS[0].find((s) => ALL_CARDS[1].includes(s))!;
     expect(where(0, shared)).not.toEqual(where(1, shared));

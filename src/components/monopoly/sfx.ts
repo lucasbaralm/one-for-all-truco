@@ -1,4 +1,4 @@
-// Efeitos sonoros do Monopoly / Banco Imobiliário (primitivas em src/lib/audio.ts — o mesmo liga/desliga dos outros jogos).
+// Sound effects of Monopoly / Banco Imobiliário (primitives in src/lib/audio.ts, the same on/off as the other games).
 
 import { isSoundEnabled, noiseBurst, setSoundEnabled, tone, unlockAudio } from "@/lib/audio";
 
@@ -6,21 +6,21 @@ export const sfx = {
   isEnabled: isSoundEnabled,
   setEnabled: setSoundEnabled,
   unlock: unlockAudio,
-  /** Dados chacoalhando e caindo. */
+  /** Dice shaking and landing. */
   roll() {
     for (let i = 0; i < 6; i++) noiseBurst(i * 0.09, 0.05, 0.05, 1500 + i * 120);
     tone(180, 0.5, 0.08, "triangle", 0.07, 110);
   },
-  /** Um passo da peça. */
+  /** One step of the piece. */
   step() {
     tone(520, 0, 0.04, "triangle", 0.035, 420);
   },
-  /** Dinheiro entrando. */
+  /** Money coming in. */
   cashIn() {
     tone(1046, 0, 0.07, "sine", 0.07);
     tone(1568, 0.07, 0.14, "sine", 0.07);
   },
-  /** Dinheiro saindo (aluguel, imposto). */
+  /** Money going out (rent, tax). */
   cashOut() {
     tone(392, 0, 0.1, "triangle", 0.07, 300);
     tone(262, 0.1, 0.16, "triangle", 0.07, 200);
@@ -42,7 +42,7 @@ export const sfx = {
     tone(300, 0.04, 0.08, "square", 0.05, 360);
     tone(420, 0.14, 0.1, "square", 0.05, 480);
   },
-  /** Marteladas: leilão. */
+  /** Gavel strikes: auction. */
   bid() {
     tone(700, 0, 0.07, "sine", 0.07);
   },

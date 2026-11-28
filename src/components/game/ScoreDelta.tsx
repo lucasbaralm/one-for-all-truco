@@ -3,9 +3,9 @@
 import { ReactNode, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 
-// Pontos (💀) subindo: quando o valor aumenta, um "+N" vermelho sobe do número e
-// o número dá um pulinho — o que antes só aparecia como o número mudando de repente.
-// Com `from`, o número começa nele e sobe pro valor depois de `delayMs` (placar da rodada).
+// Points (💀) going up: when the value increases, a red "+N" rises from the number and
+// the number gives a little hop, which used to show up only as the number suddenly changing.
+// With `from`, the number starts there and rises to the value after `delayMs` (round scoreboard).
 
 export function ScoreDelta({
   value,
@@ -17,20 +17,20 @@ export function ScoreDelta({
   value: number;
   from?: number;
   delayMs?: number;
-  /** "bad" (vermelho, o padrão: caveiras, cartas na mão) ou "good" (verde: pontos que se quer ganhar). */
+  /** "bad" (red, the default: skulls, cards in hand) or "good" (green: points you want to earn). */
   tone?: "bad" | "good";
-  /** O que mostrar no lugar do número (recebe o valor atual). Padrão: o próprio número. */
+  /** What to show in place of the number (receives the current value). Default: the number itself. */
   children?: (shown: number) => ReactNode;
 }) {
   const [state, setState] = useState({ shown: from ?? value, delta: 0, key: 0 });
 
-  // Valor novo vindo de fora (sem `from` pendente): pulo e "+N" na hora.
+  // New value coming from outside (no pending `from`): hop and "+N" right away.
   const pendingFrom = from !== undefined && state.shown === from && value !== from;
   if (!pendingFrom && value !== state.shown) {
     setState({ shown: value, delta: value - state.shown, key: state.key + 1 });
   }
 
-  // Placar da rodada: começa no valor de antes e sobe depois de um instante.
+  // Round scoreboard: starts at the previous value and rises after a moment.
   useEffect(() => {
     if (!pendingFrom) return;
     const t = setTimeout(() => setState((s) => ({ shown: value, delta: value - s.shown, key: s.key + 1 })), delayMs);

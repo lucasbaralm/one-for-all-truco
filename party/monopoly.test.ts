@@ -6,10 +6,10 @@ import type { MonoController } from "../src/lib/monopoly/controller";
 import { MonoState, MonoView, STATE_VERSION, createLobby } from "../src/lib/monopoly/engine";
 import { TIMING } from "../src/lib/monopoly/timing";
 
-// Os dois room servers do jogo de compra e venda de propriedades de ponta a ponta com conexões de
-// mentira: o que importa aqui é o que a base não cobre — cada jogador recebe a SUA visão (as próprias
-// ações possíveis), a ordem dos baralhos nunca sai do servidor e Monopoly e Banco Imobiliário são
-// salas diferentes (edição, dinheiro, prefixo do histórico).
+// The two room servers of the property buying and selling game, end to end with fake connections:
+// what matters here is what the base doesn't cover: each player receives THEIR own view (their own
+// possible actions), the order of the decks never leaves the server, and Monopoly and Banco Imobiliário are
+// different rooms (edition, money, history prefix).
 
 let history: { room_id: string; winner_name: string; players_summary: { name: string; score: number }[] }[] = [];
 
@@ -31,7 +31,7 @@ const ROOMS: [string, Room, string, number][] = [
 const view = (c: FakeConn) => c.last<{ type: string; state: MonoView }>("state")?.state;
 const ctlOf = (h: ReturnType<typeof makeHarness>) => (h.server as unknown as { controller: MonoController }).controller;
 
-/** Alice (host) + Bob, partida iniciada com a vez de Alice. */
+/** Alice (host) + Bob, game started with Alice's turn. */
 async function twoHumans(RoomClass: Room = MonopolyRoom) {
   const h = makeHarness(RoomClass);
   const alice = await h.connect("Alice");
@@ -41,7 +41,7 @@ async function twoHumans(RoomClass: Room = MonopolyRoom) {
   await h.say(alice, { type: "start" });
   const ctl = ctlOf(h);
   ctl.state = { ...ctl.state, turn: ctl.state.players.findIndex((p) => p.id === "Alice") };
-  ctl.setConnected("Alice", true); // só pra o servidor transmitir de novo o estado (agora com a vez dela)
+  ctl.setConnected("Alice", true); // only so the server rebroadcasts the state (now with her turn)
   return { ...h, alice, bob, ctl };
 }
 
@@ -91,7 +91,7 @@ describe("cada jogador recebe só a própria visão", () => {
     const vb = view(h.bob)!;
     expect(va.me.resign).toBe(true);
     expect(vb.me.resign).toBe(true);
-    // depois de rolar, só Alice tem o que decidir (rolar de novo, comprar, encerrar...); Bob só espera
+    // after rolling, only Alice has something to decide (roll again, buy, end...); Bob just waits
     const decides = (me: MonoView["me"]) => me.roll || me.buy || me.decline || me.endTurn || me.payDebt || me.bankrupt;
     expect(decides(va.me)).toBe(true);
     expect(decides(vb.me)).toBe(false);
@@ -114,7 +114,7 @@ describe("cada jogador recebe só a própria visão", () => {
   it("espectador (sem assento) recebe uma visão sem ações e continua recebendo as atualizações", async () => {
     const h = await twoHumans();
     const carol = await h.connect("Carol");
-    await h.say(carol, { type: "join", name: "Carol" }); // partida em andamento: vira espectadora
+    await h.say(carol, { type: "join", name: "Carol" }); // game in progress: becomes a spectator
     expect(carol.sent.pop()).toEqual({ type: "error", error: "game_in_progress" });
     expect(view(carol)!.me).toMatchObject({ roll: false, resign: false, bid: false, build: [] });
     const before = view(carol)!.eventSeq;
@@ -152,7 +152,7 @@ describe("partida", () => {
     await h.say(alice, { type: "join", name: "Alice" });
     await h.say(alice, { type: "add_bot", level: "hard" });
     await h.say(alice, { type: "start" });
-    // põe a vez no bot pra não depender do sorteio
+    // puts the turn on the bot so it doesn't depend on the shuffle
     const ctl = ctlOf(h);
     ctl.state = { ...ctl.state, turn: ctl.state.players.findIndex((p) => p.bot) };
     ctl.resume();
@@ -213,7 +213,7 @@ describe.each(ROOMS)("%s: estado salvo", (_name, RoomClass, edition) => {
     expect(s.edition).toBe(edition);
     expect(s.players.filter((p) => !p.bot).every((p) => !p.connected)).toBe(true);
     expect(s.players.filter((p) => p.bot).every((p) => p.connected)).toBe(true);
-    expect(s.decks.chance.length + s.decks.chest.length).toBeGreaterThan(0); // o baralho volta inteiro
+    expect(s.decks.chance.length + s.decks.chest.length).toBeGreaterThan(0); // the deck comes back whole
   });
 
   it("estado de outra versão ou de outra edição vira um lobby limpo", async () => {
@@ -256,7 +256,7 @@ describe("Monopoly e Banco Imobiliário são salas diferentes", () => {
       ctl.resume();
       return ctl;
     };
-    // a rolagem do bot leva BOT_ROLL_MS (900 ms); a 20× leva 45 ms
+    // the bot's roll takes BOT_ROLL_MS (900 ms); at 20× it takes 45 ms
     for (const [RoomClass, env] of [
       [MonopolyRoom, { MONOPOLY_SPEED: "20" }],
       [BancoRoom, { BANCO_SPEED: "20" }],
@@ -267,12 +267,12 @@ describe("Monopoly e Banco Imobiliário são salas diferentes", () => {
       vi.advanceTimersByTime(100);
       expect(ctl.state.eventSeq, JSON.stringify(env)).toBeGreaterThan(seq);
     }
-    // sem a variável, 100 ms não bastam
+    // without the variable, 100 ms is not enough
     const slow = await botTurn(BancoRoom, {});
     const seq = slow.state.eventSeq;
     vi.advanceTimersByTime(100);
     expect(slow.state.eventSeq).toBe(seq);
-    // BANCO_SPEED vence MONOPOLY_SPEED no Banco
+    // BANCO_SPEED wins over MONOPOLY_SPEED in Banco
     const mixed = await botTurn(BancoRoom, { BANCO_SPEED: "1", MONOPOLY_SPEED: "50" });
     const s2 = mixed.state.eventSeq;
     vi.advanceTimersByTime(100);

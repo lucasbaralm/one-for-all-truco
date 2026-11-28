@@ -3,18 +3,18 @@ import { LudoState, createLobby } from "../src/lib/ludo/engine";
 import { LUDO_EMOJIS, LudoServerMessage } from "../src/lib/ludo/protocol";
 import { ControllerHooks, GameRoom, RoomController } from "./game-room";
 
-// Room server do Ludo (binding "Ludo" em wrangler.jsonc). Mesma ideia da Fodinha:
-// o servidor é a única autoridade — aplica cada ação com as regras de
-// src/lib/ludo, rola o dado, joga pelos bots e transmite o resultado pra
-// todo mundo. Autenticação, salas, reconexão e histórico vêm de GameRoom
-// (party/game-room.ts); aqui fica só o que é do Ludo.
+// Ludo room server ("Ludo" binding in wrangler.jsonc). Same idea as Fodinha:
+// the server is the only authority: it applies each action with the rules in
+// src/lib/ludo, rolls the die, plays for the bots and broadcasts the result to
+// everyone. Authentication, rooms, reconnection and history come from GameRoom
+// (party/game-room.ts); only what is specific to Ludo lives here.
 
 export default class LudoRoom extends GameRoom<LudoState> {
   protected createController(hooks: ControllerHooks<LudoState>): RoomController<LudoState> {
     const env = this.room.env as unknown as { LUDO_SPEED?: string };
     return new LudoController(createLobby(), {
       ...hooks,
-      // Só o teste ponta a ponta define LUDO_SPEED (wrangler dev --var LUDO_SPEED:8).
+      // Only the end-to-end test defines LUDO_SPEED (wrangler dev --var LUDO_SPEED:8).
       speed: Number(env.LUDO_SPEED) || 1,
     });
   }

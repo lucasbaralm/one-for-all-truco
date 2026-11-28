@@ -1,13 +1,13 @@
-// Suíte "build": construir, vender casa, hipotecar e tirar a hipoteca PELA TELA, com um grupo de cor de verdade.
-// Fechar um grupo no acaso demora, então a Alice (tela) joga com 2 jogadores crus (WebSocket) que, na vez deles,
-// PRESENTEIAM a ela (troca sem pedir nada em troca; a tela da Alice aceita) as ruas dos grupos em que ela já tem
-// alguma — até ela ter um grupo inteiro. Depois confere cada regra na tela e no servidor.
+// "build" suite: build, sell a house, mortgage and unmortgage THROUGH THE SCREEN, with a real color group.
+// Completing a group by chance takes long, so Alice (screen) plays with 2 raw players (WebSocket) who, on their turn,
+// GIVE her (a trade asking nothing in return; Alice's screen accepts) the streets of the groups where she already has
+// some, until she has a whole group. Then it checks each rule on the screen and on the server.
 
 const { BASE, suite, check, newUser, rawPlayer, waitSel, waitFor, sleep, peek, shot } = require("../kit.cjs");
 const { GAME_OVER, uiStep, present, click, enabled, screen, withAssets } = require("../driver.cjs");
 const { compare } = require("../common.cjs");
 
-// As ruas ficam nas mesmas casas nas duas edições.
+// The streets are on the same squares in both editions.
 const GROUPS = [[1, 3], [6, 8, 9], [11, 13, 14], [16, 18, 19], [21, 23, 24], [26, 27, 29], [31, 32, 34], [37, 39]];
 const rid = () => "B" + Math.random().toString(36).slice(2, 6).toUpperCase();
 
@@ -42,7 +42,7 @@ module.exports = async function build({ browser }, edition = "monopoly") {
   await page.evaluate(() => document.querySelector("[data-mono-start]").click());
   await waitSel(page, "[data-mono-game]", 20000);
 
-  // ── joga até a Alice ter um grupo inteiro (com presentes dos outros) e já ter construído
+  // ── plays until Alice has a whole group (with gifts from the others) and has already built
   const rng = rngOf(7);
   const t0 = Date.now();
   let gifts = 0;
@@ -66,14 +66,14 @@ module.exports = async function build({ browser }, edition = "monopoly") {
       break;
     }
     let acted = false;
-    // jogadores crus
+    // raw players
     for (const p of raws) {
       const v = p.view;
       if (!v || v.phase !== "playing") continue;
       if (p.sentSeq === v.eventSeq && Date.now() - (p.sentAt || 0) < 2000) continue;
       let did = null;
       if (v.me.endTurn && v.me.propose && !v.trade) {
-        // presente: uma rua de um grupo em que a Alice já tem alguma
+        // gift: a street from a group where Alice already has some
         for (const g of GROUPS) {
           if (!g.some((i) => v.props[i]?.owner === "Alice")) continue;
           const gift = g.find((i) => v.props[i]?.owner === p.name && !gifted.has(i) && v.props[i].houses === 0);
@@ -93,7 +93,7 @@ module.exports = async function build({ browser }, edition = "monopoly") {
         acted = true;
       }
     }
-    // a tela da Alice
+    // Alice's screen
     const did = await uiStep(page, { buy: 1, bid: 0.5, acceptTrades: true, build: true, unmortgage: true });
     if (did) acted = true;
     await sleep(acted ? 25 : 90);
@@ -107,7 +107,7 @@ module.exports = async function build({ browser }, edition = "monopoly") {
     return;
   }
 
-  // ── a tela concorda com o servidor, casas incluídas
+  // ── the screen agrees with the server, houses included
   let cmp = await compare(page, edition, room, "Alice");
   check("tela e servidor concordam (donos, casas, dinheiro, peças)", cmp.ok, cmp.diffs);
   let srv = await peek(room, edition, "Alice");
@@ -119,7 +119,7 @@ module.exports = async function build({ browser }, edition = "monopoly") {
   check("as casinhas verdes e os hotéis desenhados são exatamente os do servidor", dom.houses === allHouses && dom.hotels === allHotels, { dom, allHouses, allHotels });
   check("construiu parelho: a diferença entre as ruas do grupo é no máximo 1", Math.max(...group.map((i) => srv.props[i].houses)) - Math.min(...group.map((i) => srv.props[i].houses)) <= 1, group.map((i) => srv.props[i].houses));
 
-  // ── o diálogo de propriedades
+  // ── the properties dialog
   await click(page, "[data-mono-open-assets]");
   await waitSel(page, "[data-mono-assets-dialog]", 5000);
   await sleep(300);
@@ -128,7 +128,7 @@ module.exports = async function build({ browser }, edition = "monopoly") {
   const rowHouses = await page.$$eval("[data-mono-asset]", (rows) => Object.fromEntries(rows.map((r) => [r.dataset.monoAsset, Number(r.dataset.houses)])));
   check("cada linha mostra as casas que a rua tem de verdade", group.every((i) => rowHouses[i] === srv.props[i].houses), { rowHouses, group });
 
-  // construir mais uma na rua que estiver no mínimo; a mesma rua passa a estar "adiantada" e o botão trava com o motivo
+  // build one more on the street that has the minimum; the same street is now "ahead" and the button locks with the reason
   const min = Math.min(...group.map((i) => srv.props[i].houses));
   const target = group.find((i) => srv.props[i].houses === min);
   const canBuild = await enabled(page, `[data-mono-build="${target}"]`);
@@ -146,12 +146,12 @@ module.exports = async function build({ browser }, edition = "monopoly") {
     if (others.some((i) => srv.props[i].houses < srv.props[target].houses)) check("a mesma rua não aceita outra casa até as outras alcançarem (botão desabilitado: 'construa parelho')", !stillEnabled && /parelho/i.test(t), { stillEnabled, title: t });
   } else check("(grupo já no limite: pulou a parte de construir mais uma)", true);
 
-  // hipotecar com casa no grupo: bloqueado, com o motivo
+  // mortgage with a house in the group: blocked, with the reason
   const withHouse = group.find((i) => srv.props[i].houses > 0);
   const mortgageTitle = await page.evaluate((i) => document.querySelector(`[data-mono-mortgage="${i}"]`)?.getAttribute("title") || "", withHouse);
   check("hipotecar rua de grupo com casa fica desabilitado e diz 'venda as construções'", !(await enabled(page, `[data-mono-mortgage="${withHouse}"]`)) && /Venda as construções/i.test(mortgageTitle), mortgageTitle);
 
-  // vender todas as casas, uma a uma, pela tela (sempre a mais construída — a regra manda)
+  // sell all the houses, one by one, through the screen (always the most built one, the rule demands it)
   let sold = 0;
   for (let guard = 0; guard < 30; guard++) {
     const v = await peek(room, edition, "Alice");
@@ -159,7 +159,7 @@ module.exports = async function build({ browser }, edition = "monopoly") {
     if (total === 0) break;
     const top = Math.max(...group.map((i) => v.props[i].houses));
     const sq = group.find((i) => v.props[i].houses === top);
-    // a que NÃO é a mais construída tem 'vender' desabilitado (venda parelha)
+    // the one that is NOT the most built has 'sell' disabled (even-selling rule)
     const lower = group.find((i) => v.props[i].houses > 0 && v.props[i].houses < top);
     if (lower !== undefined && sold === 0) {
       check("vender é parelho: só a rua mais construída tem 'vender' habilitado", !(await enabled(page, `[data-mono-sell="${lower}"]`)) && (await enabled(page, `[data-mono-sell="${sq}"]`)), { lower, sq });
@@ -177,7 +177,7 @@ module.exports = async function build({ browser }, edition = "monopoly") {
   cmp = await compare(page, edition, room, "Alice");
   check("tela e servidor continuam iguais depois de vender tudo", cmp.ok, cmp.diffs);
 
-  // sem casas: hipotecar uma rua do grupo; as outras não constroem mais (hipoteca no grupo) e o motivo aparece
+  // no houses: mortgage a street of the group; the others no longer build (mortgage in the group) and the reason shows
   const m = group[0];
   await sleep(300);
   check("sem casas no grupo, hipotecar fica habilitado", await enabled(page, `[data-mono-mortgage="${m}"]`));
@@ -202,7 +202,7 @@ module.exports = async function build({ browser }, edition = "monopoly") {
   })());
   await shot(page, `${edition}-build-dialogo.png`);
 
-  // ── fora da vez o diálogo abre, mas nada de construir
+  // ── out of turn the dialog opens, but no building
   await click(page, "[data-mono-close]");
   check("nenhum erro de JavaScript na tela", alice.errors.filter((e) => !/favicon|Failed to load resource|ERR_|WebSocket|net::/.test(e)).length === 0, alice.errors.slice(0, 3));
   const errs = [rafa, rita].flatMap((p) => p.errors);

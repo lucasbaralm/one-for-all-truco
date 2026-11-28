@@ -9,7 +9,7 @@ type Fx = ReturnType<typeof getEdition>["decks"]["chance"][number]["fx"];
 const chanceIdx = (pred: (fx: Fx) => boolean, edition: "monopoly" | "banco" = "monopoly") => cardIndex(edition, "chance", pred);
 const chestIdx = (pred: (fx: Fx) => boolean) => cardIndex("monopoly", "chest", pred);
 
-/** Joga a partir de `from` caindo numa casa de carta com o baralho na ordem dada. */
+/** Plays from `from` landing on a card square with the deck in the given order. */
 function drawChance(order: number[], opts: { from?: number; dist?: number; edition?: "monopoly" | "banco"; prep?: (s: MonoState) => MonoState } = {}): MonoState {
   let s = game({ edition: opts.edition });
   s = withDeck(s, "chance", order);
@@ -27,7 +27,7 @@ describe("Sorte (Monopoly): avançar", () => {
   });
 
   it("até uma casa que fica ATRÁS passa pela saída e recebe $200", () => {
-    // a 29 + 7 = 36 (Sorte) → St. Charles Place (11)
+    // from 29 + 7 = 36 (Sorte) → St. Charles Place (11)
     const s = drawChance([chanceIdx((f) => f.t === "advance" && f.to === 11)], { from: 29 });
     expect(me(s)).toMatchObject({ pos: 11, cash: 1700 });
     expect(s.events).toContainEqual({ t: "go", p: "a", amount: 200 });
@@ -78,7 +78,7 @@ describe("Sorte (Monopoly): ferrovia e serviço mais próximos", () => {
   });
 
   it("serviço: com dono joga os dados de novo e paga 10× o que tirar", () => {
-    const rng = faces(3, 4, 2, 3); // 3+4 anda; 2+3 = 5 pro aluguel
+    const rng = faces(3, 4, 2, 3); // 3+4 moves; 2+3 = 5 for the rent
     let s = withDeck(own(game(), 12, "b"), "chance", [nearestUtil]);
     s = must(rollBy(s, "a", 7, rng)).state;
     expect(me(s)).toMatchObject({ pos: 12, cash: 1500 - 50 });
@@ -102,8 +102,8 @@ describe("Sorte (Monopoly): dinheiro, voltar, prisão", () => {
 
   it("volta 3 casas e resolve a casa nova (sem salário)", () => {
     const back = chanceIdx((f) => f.t === "back");
-    expect(me(drawChance([back])).cash).toBe(1300); // 7 → 4: imposto de renda
-    const vacant = drawChance([back], { from: 15 }); // 22 → 19: New York, livre
+    expect(me(drawChance([back])).cash).toBe(1300); // 7 → 4: income tax
+    const vacant = drawChance([back], { from: 15 }); // 22 → 19: New York, free
     expect(me(vacant)).toMatchObject({ pos: 19, cash: 1500 });
     expect(vacant.step).toBe("buy");
   });
@@ -111,7 +111,7 @@ describe("Sorte (Monopoly): dinheiro, voltar, prisão", () => {
   it("volta 3 e cai numa casa de carta: tira outra carta na hora", () => {
     const back = chanceIdx((f) => f.t === "back");
     const chestGain = chestIdx((f) => f.t === "gain" && f.amount === 200);
-    const s = drawChance([back], { from: 29, prep: (x) => withDeck(x, "chest", [chestGain]) }); // 36 → 33 (Caixa)
+    const s = drawChance([back], { from: 29, prep: (x) => withDeck(x, "chest", [chestGain]) }); // 36 → 33 (Chest)
     expect(me(s)).toMatchObject({ pos: 33, cash: 1700 });
     expect(s.events.filter((e) => e.t === "card")).toHaveLength(2);
   });
@@ -224,7 +224,7 @@ describe("Sorte ou Revés (Banco Imobiliário)", () => {
   it("blitz manda pra prisão e engarrafamento volta 3 casas", () => {
     expect(me(drawChance([luck((f) => f.t === "jail")], { edition: "banco" }))).toMatchObject({ pos: 10, jail: 0 });
     const back = drawChance([luck((f) => f.t === "back")], { edition: "banco" });
-    expect(me(back)).toMatchObject({ pos: 4, cash: 2300 }); // imposto de renda
+    expect(me(back)).toMatchObject({ pos: 4, cash: 2300 }); // income tax
   });
 
   it("tirar uma carta e comprar a casa onde parou funcionam juntos", () => {

@@ -1,5 +1,5 @@
-// Mensagens trocadas com o room server do Dobble (party/dobble.ts). Nenhuma
-// carrega "quem sou eu": o servidor usa a identidade verificada da conexão.
+// Messages exchanged with the Dobble room server (party/dobble.ts). None
+// carries "who am I": the server uses the connection's verified identity.
 
 import type { BotLevel, DobbleMode, DobbleView } from "./engine";
 
@@ -12,20 +12,20 @@ export type DobbleClientMessage =
   | { type: "kick"; playerId: string }
   | { type: "leave" }
   | { type: "start" }
-  /** `round` evita que um clique atrasado (da rodada anterior) valha na rodada nova. */
+  /** `round` keeps a late click (from the previous round) from counting in the new round. */
   | { type: "claim"; symbol: number; round: number }
   | { type: "rematch" }
   | { type: "emoji"; emoji: string };
 
 export type DobbleServerMessage =
-  /** `now` é o relógio do servidor: a UI calcula o castigo restante sem depender do relógio do aparelho. */
+  /** `now` is the server clock: the UI computes the remaining lockout without depending on the device clock. */
   | { type: "state"; state: DobbleView; now: number }
   | { type: "emoji"; emoji: string; fromPlayerId: string }
   | { type: "error"; error: string };
 
 export const DOBBLE_ERROR_LABEL: Record<string, string> = {
   room_full: "A sala está cheia.",
-  game_in_progress: "A partida já começou — você está assistindo.",
+  game_in_progress: "A partida já começou. Você está assistindo.",
   not_host: "Só o host pode fazer isso.",
   not_enough_players: "Precisa de pelo menos 2 jogadores.",
   locked: "Calma! Você errou e está de castigo.",

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { manualClock, mulberry32 } from "./clock";
 
-// Todos os testes dos controladores (Ludo, Dobble) dependem deste relógio e
-// deste sorteio — então eles mesmos precisam estar certos.
+// All the controllers' tests (Ludo, Dobble) depend on this clock and
+// this draw, so they themselves need to be right.
 
 describe("manualClock", () => {
   it("dispara os timers em ordem de vencimento, não de criação", () => {
@@ -36,7 +36,7 @@ describe("manualClock", () => {
     clock.clearTimer(cancelled);
     clock.setTimer(() => {
       fired.push("pai");
-      clock.setTimer(() => fired.push("filho"), 100); // vence em 200, dentro dos 300
+      clock.setTimer(() => fired.push("filho"), 100); // due at 200, within the 300
     }, 100);
     clock.advance(300);
     expect(fired).toEqual(["pai", "filho"]);

@@ -5,12 +5,12 @@ import { THEME_BG, themeById } from "@/lib/themes";
 // ─────────────────────────────────────────────────────────────────────────────
 // PLAYING CARD
 // ─────────────────────────────────────────────────────────────────────────────
-// Cada tema pode ter mais de uma imagem de verso — a carta N da mão usa
-// images[N % images.length], ou seja, alterna: 1ª carta pega a 1ª imagem, 2ª
-// carta pega a 2ª, e assim por diante, repetindo do início quando acabam.
-// Os versos e as bordas de cada tema vivem no registro (src/lib/themes.ts).
+// Each theme can have more than one card-back image: card N of the hand uses
+// images[N % images.length], i.e. it alternates: 1st card gets the 1st image, 2nd
+// card gets the 2nd, and so on, wrapping back to the start when they run out.
+// The backs and borders of each theme live in the registry (src/lib/themes.ts).
 
-// Fundo da mesa (a "vaza"), mesma imagem de fundo do tema — só recortada em círculo.
+// Table background (the "vaza", the trick), same background image as the theme, just cropped into a circle.
 export const TABLE_BG: Record<string, string> = THEME_BG;
 
 export function PlayingCard({
@@ -22,8 +22,8 @@ export function PlayingCard({
   card: GameCard;
   hidden?: boolean;
   theme?: string;
-  // Posição da carta na mão (0 = 1ª carta) — decide qual verso mostrar, quando
-  // o tema tem mais de uma imagem de verso (ver cardBacks no registro).
+  // Position of the card in the hand (0 = 1st card), decides which back to show, when
+  // the theme has more than one back image (see cardBacks in the registry).
   backIndex?: number;
 }) {
   if (hidden) {

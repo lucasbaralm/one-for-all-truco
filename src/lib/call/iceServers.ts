@@ -1,13 +1,13 @@
-// Servidores que ajudam o WebRTC a achar o caminho entre duas pessoas:
-//  • STUN: só diz "seu endereço público é este" — de graça, e resolve a maioria das redes caseiras;
-//  • TURN: RETRANSMITE o vídeo quando a conexão direta é impossível (4G, Wi-Fi de empresa, NAT rígido). Custa
-//    banda, então exige credencial — e a credencial nunca vai pro navegador "pronta": a rota /api/turn gera uma
-//    temporária por pessoa a partir de segredos que só o servidor conhece.
+// Servers that help WebRTC find the path between two people:
+//  • STUN: only says "your public address is this", free, and it solves most home networks;
+//  • TURN: RELAYS the video when a direct connection is impossible (4G, corporate Wi-Fi, strict NAT). It costs
+//    bandwidth, so it requires credentials, and the credential never goes to the browser "ready-made": the /api/turn route generates a
+//    temporary one per person from secrets that only the server knows.
 //
-// Duas formas de configurar o TURN (variáveis de ambiente do Next, só no servidor):
-//  • Cloudflare Realtime TURN: CLOUDFLARE_TURN_KEY_ID + CLOUDFLARE_TURN_API_TOKEN (credenciais de 24 h por pessoa);
-//  • qualquer TURN (coturn próprio, Metered, Twilio...): TURN_URLS (separadas por vírgula) + TURN_USERNAME + TURN_CREDENTIAL.
-// Sem nenhuma das duas, a chamada usa só STUN: funciona pra maioria, e uma minoria de pares não conecta.
+// Two ways to configure TURN (Next environment variables, server only):
+//  • Cloudflare Realtime TURN: CLOUDFLARE_TURN_KEY_ID + CLOUDFLARE_TURN_API_TOKEN (24 h credentials per person);
+//  • any TURN (your own coturn, Metered, Twilio...): TURN_URLS (comma-separated) + TURN_USERNAME + TURN_CREDENTIAL.
+// With neither, the call uses STUN only: it works for most, and a minority of pairs do not connect.
 
 export interface IceEnv {
   CLOUDFLARE_TURN_KEY_ID?: string;
@@ -19,13 +19,13 @@ export interface IceEnv {
 
 export interface IceResult {
   iceServers: RTCIceServer[];
-  /** Tem TURN configurado (a chamada atravessa redes que o STUN sozinho não atravessa). */
+  /** TURN is configured (the call crosses networks that STUN alone cannot cross). */
   relay: boolean;
 }
 
 export const STUN_SERVERS: RTCIceServer[] = [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }];
 
-/** Validade das credenciais temporárias do Cloudflare (segundos): uma noite de jogo cabe folgada. */
+/** Validity of the temporary Cloudflare credentials (seconds): a game night fits comfortably. */
 export const CLOUDFLARE_TTL_S = 86_400;
 const CLOUDFLARE_TIMEOUT_MS = 4000;
 
@@ -46,7 +46,7 @@ async function fromCloudflare(env: IceEnv, fetchFn: typeof fetch): Promise<RTCIc
     });
     if (!res.ok) return null;
     const body = (await res.json()) as { iceServers?: RTCIceServer | RTCIceServer[] };
-    // A resposta já veio como lista; versões antigas da API devolviam um objeto só.
+    // The response already came as a list; old versions of the API returned a single object.
     const list = Array.isArray(body.iceServers) ? body.iceServers : body.iceServers ? [body.iceServers] : [];
     const servers = list.filter((s) => s && urlsOf(s).length > 0);
     return servers.some(isRelay) ? servers : null;
@@ -66,7 +66,7 @@ function fromEnv(env: IceEnv): RTCIceServer[] | null {
   return [{ urls, username: env.TURN_USERNAME, credential: env.TURN_CREDENTIAL }];
 }
 
-/** Monta a lista de servidores da chamada. Nunca falha: se o TURN não responde, a chamada cai pro STUN. */
+/** Builds the server list for the call. Never fails: if TURN does not respond, the call falls back to STUN. */
 export async function buildIceServers(env: IceEnv, fetchFn: typeof fetch = fetch): Promise<IceResult> {
   const turn = (await fromCloudflare(env, fetchFn)) ?? fromEnv(env);
   if (!turn) return { iceServers: STUN_SERVERS, relay: false };

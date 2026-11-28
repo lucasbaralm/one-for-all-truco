@@ -1,4 +1,4 @@
-// Efeitos sonoros do Ludo (primitivas em src/lib/audio.ts).
+// Ludo sound effects (primitives in src/lib/audio.ts).
 
 import { isSoundEnabled, noiseBurst, setSoundEnabled, tone, unlockAudio } from "@/lib/audio";
 
@@ -6,19 +6,19 @@ export const sfx = {
   isEnabled: isSoundEnabled,
   setEnabled: setSoundEnabled,
   unlock: unlockAudio,
-  /** Dado sacudindo e caindo. */
+  /** Die shaking and dropping. */
   roll() {
     for (let i = 0; i < 7; i++) noiseBurst(i * 0.1, 0.05, 0.05 + (i % 2) * 0.02, 1500 + i * 150);
     tone(180, 0.7, 0.09, "triangle", 0.09, 120);
   },
-  /** Resultado do dado — o 6 ganha um "ding" a mais. */
+  /** Die result, a 6 gets an extra "ding". */
   rollResult(value: number) {
     if (value === 6) {
       tone(660, 0, 0.12, "triangle", 0.1);
       tone(880, 0.09, 0.2, "triangle", 0.1);
     }
   },
-  /** Cada passo da peça sobe um pouquinho de tom. */
+  /** Each step of the piece goes up a little in pitch. */
   step(index: number) {
     tone(300 + Math.min(index, 8) * 22, 0, 0.07, "triangle", 0.09, 240 + Math.min(index, 8) * 14);
   },

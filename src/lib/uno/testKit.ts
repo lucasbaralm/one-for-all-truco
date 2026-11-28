@@ -1,5 +1,5 @@
-// Montagem de partidas de Uno nos testes: mãos, topo e vez exatamente como pedido
-// (em vez de depender de sorteio). Não é arquivo de teste — é importado pelos *.test.ts.
+// Setting up Uno games in tests: hands, top and turn exactly as requested
+// (instead of depending on a draw). Not a test file, it is imported by the *.test.ts.
 
 import { DECK, UnoColor, UnoKind, cardOf } from "./cards";
 import { UnoState, createLobby, joinLobby, startGame } from "./engine";
@@ -21,18 +21,18 @@ export function lobby(players: string[]): UnoState {
 }
 
 export interface GameSpec {
-  /** Mão de cada jogador (o que não for dito começa com 7 cartas quaisquer). */
+  /** Hand of each player (whatever is not said starts with 7 arbitrary cards). */
   hands: Record<string, number[]>;
   top: number;
-  /** Cor valendo (padrão: a do topo). */
+  /** Color in effect (default: the top's). */
   color?: UnoColor;
   turn?: number;
   direction?: 1 | -1;
-  /** Monte de compra (a próxima carta é a ÚLTIMA). Padrão: todas as cartas que sobraram. */
+  /** Draw pile (the next card is the LAST). Default: all the cards that were left. */
   draw?: number[];
 }
 
-/** Partida em andamento com as mãos/topo/vez dados; todas as cartas continuam existindo (monte = o resto). */
+/** Game in progress with the given hands/top/turn; all cards still exist (pile = the rest). */
 export function game(spec: GameSpec): UnoState {
   const players = Object.keys(spec.hands);
   const given = [...Object.values(spec.hands).flat(), spec.top];
@@ -55,5 +55,5 @@ export function game(spec: GameSpec): UnoState {
   };
 }
 
-/** Todas as cartas do jogo (mãos + monte + descarte): sempre as 108, sem repetir. */
+/** All the cards of the game (hands + pile + discard): always the 108, with no repeats. */
 export const allCards = (s: UnoState) => [...s.players.flatMap((p) => p.hand), ...s.draw, ...s.discard];

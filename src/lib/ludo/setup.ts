@@ -1,8 +1,8 @@
-// "Eu contra N bots": em vez de rodar no navegador, é uma sala comum do room
-// server (como o Modo Teste da Fodinha) — o dono da sala só manda, logo que
-// ela nasce, as mesmas mensagens que mandaria na mão: escolher a cor, trazer
-// os bots e começar. Assim o servidor joga pelos bots e, se o servidor de jogo cair,
-// a pessoa percebe na hora (a sala não conecta).
+// "Me against N bots": instead of running in the browser, it is a regular room on the room
+// server (like Fodinha's Test Mode): the room owner only sends, as soon as
+// it is created, the same messages they would send by hand: pick the color, bring in
+// the bots and start. That way the server plays for the bots and, if the game server goes down,
+// the person notices right away (the room does not connect).
 
 import { COLORS, LudoColor } from "./board";
 import type { BotLevel } from "./engine";
@@ -14,7 +14,7 @@ export interface BotsSetup {
   color: LudoColor;
 }
 
-/** Cores dos bots: a oposta à do jogador primeiro (como no tabuleiro físico), depois as vizinhas. */
+/** Bot colors: the opposite of the player's first (as on the physical board), then the neighbors. */
 export function botColors(mine: LudoColor, count: number): LudoColor[] {
   const i = COLORS.indexOf(mine);
   return [COLORS[(i + 2) % 4], COLORS[(i + 1) % 4], COLORS[(i + 3) % 4]].slice(0, count);
@@ -28,7 +28,7 @@ export function botsSetupMessages({ bots, level, color }: BotsSetup): LudoClient
   ];
 }
 
-/** Lê ?bots=&level=&color= da URL da sala; sem `bots` não é uma sala "contra bots". */
+/** Reads ?bots=&level=&color= from the room URL; without `bots` it is not an "against bots" room. */
 export function parseBotsSetup(params: { bots?: string; level?: string; color?: string }): BotsSetup | undefined {
   if (params.bots === undefined) return undefined;
   const bots = Math.min(3, Math.max(1, Number.parseInt(params.bots, 10) || 3));

@@ -3,9 +3,9 @@ import { IN_BASE } from "@/lib/ludo/board";
 import { LudoState, createLobby, joinLobby, legalMoves, movePiece, rollDice, startGame } from "@/lib/ludo/engine";
 import { pieceKey, planTransition, snapshot } from "./useLudoAnimator";
 
-// O animador toca os estados que chegam do servidor em ordem (dado girando,
-// peça pulando casa por casa). A DECISÃO de como tocar cada um é esta função
-// pura — testada com estados reais do motor, em vez de mocks.
+// The animator plays the states that arrive from the server in order (die spinning,
+// piece hopping square by square). The DECISION of how to play each one is this
+// pure function, tested with real engine states instead of mocks.
 
 function started(): LudoState {
   let s = createLobby();
@@ -14,7 +14,7 @@ function started(): LudoState {
     if (!r.ok) throw new Error(r.error);
     s = r.state;
   }
-  const r = startGame(s, () => 0); // vez do vermelho
+  const r = startGame(s, () => 0); // red's turn
   if (!r.ok) throw new Error(r.error);
   return r.state;
 }

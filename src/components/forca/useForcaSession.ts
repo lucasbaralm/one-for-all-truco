@@ -7,26 +7,26 @@ import { diffForca } from "@/lib/forca/feed";
 import type { ForcaClientMessage, ForcaServerMessage } from "@/lib/forca/protocol";
 import { FloatingEmoji, PartyUser, RoomStatus, useFloatingEmojis, usePartyRoom } from "@/lib/party/usePartyRoom";
 
-// Sessão da Forca: a MINHA visão da sala (a palavra só aparece inteira pra quem escolheu), quem
-// sou eu e como mandar ações — tudo via o room server (party/forca.ts). O histórico é montado
-// aqui, a cada mensagem que chega (e não num efeito da tela): duas jogadas seguidas, antes de a
-// tela redesenhar, não podem deixar linhas pra trás.
+// Forca session: MY view of the room (the whole word only shows for the chooser), who
+// I am and how to send actions, all through the room server (party/forca.ts). The history is built
+// here, on every message that arrives (and not in a screen effect): two plays in a row, before the
+// screen redraws, must not leave lines behind.
 
 export interface ForcaSession {
   view: ForcaView | null;
   me: string;
   status: RoomStatus;
   send: (message: ForcaClientMessage) => void;
-  /** Código do último erro devolvido pelo servidor. */
+  /** Code of the last error returned by the server. */
   error: string | null;
   clearError: () => void;
   emojis: FloatingEmoji[];
   sendEmoji: (emoji: string) => void;
-  /** Linhas do histórico da partida. */
+  /** Lines of the game history. */
   feed: ReturnType<typeof useEventFeed>["entries"];
-  /** Revanche: volta pro lobby da sala. */
+  /** Rematch: goes back to the room lobby. */
   playAgain: () => void;
-  /** Estimativa do relógio do servidor agora (o tempo da vez é medido nele). */
+  /** Estimate of the server clock now (the turn time is measured on it). */
   serverNow: () => number;
 }
 
@@ -36,7 +36,7 @@ export function useForcaSession(roomId: string, user: PartyUser): ForcaSession {
   const { emojis, push: pushEmoji } = useFloatingEmojis();
   const { entries, push: pushFeed, reset: resetFeed } = useEventFeed();
   const lastView = useRef<ForcaView | null>(null);
-  // Diferença entre o relógio do servidor e o deste aparelho, medida a cada estado recebido.
+  // Difference between the server clock and this device's, measured on every state received.
   const clockOffset = useRef(0);
 
   const { status, send } = usePartyRoom<ForcaServerMessage>({

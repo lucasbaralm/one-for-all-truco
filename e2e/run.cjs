@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// Roda as suítes E2E do Monopoly / Banco Imobiliário contra a pilha de verdade (ver e2e/kit.cjs).
+// Runs the E2E suites (Monopoly / Banco Imobiliário, Dominó, Adedonha and the menu) against the real stack (see e2e/kit.cjs).
 //
-//   node e2e/run.cjs                 # tudo
-//   node e2e/run.cjs menu solo       # só essas
+//   node e2e/run.cjs                 # everything
+//   node e2e/run.cjs menu solo       # only these
 //   SPEED=12 NO_NEXT=1 node e2e/run.cjs server
 //
-// Suítes: menu · server · errors · solo-{monopoly,banco} · multi-{monopoly,banco} · build-{monopoly,banco} · layout-{monopoly,banco}
-// (atalhos: `solo`, `multi`, `build` e `layout` = as duas edições)
-// Variáveis: SPEED (divide as esperas dos bots no servidor, padrão 8) · NO_NEXT=1 (não sobe o Next; só `server`)
-// Tudo (servidor, Next, Chrome) sobe e desce sozinho; as capturas de tela ficam em e2e/out/.
+// Suites: menu · server · errors · solo-{monopoly,banco} · multi-{monopoly,banco} · build-{monopoly,banco} · layout-{monopoly,banco} · domino · adedonha
+// (shortcuts: `solo`, `multi`, `build` and `layout` = both editions)
+// Variables: SPEED (divides the bots' waits on the server, default 8) · NO_NEXT=1 (doesn't bring up Next; `server` only)
+// Everything (server, Next, Chrome) comes up and goes down on its own; screenshots go to e2e/out/.
 
 const kit = require("./kit.cjs");
 
@@ -24,6 +24,8 @@ const SUITES = {
   "layout-monopoly": (ctx) => require("./suites/layout.cjs")(ctx, "monopoly"),
   "layout-banco": (ctx) => require("./suites/layout.cjs")(ctx, "banco"),
   errors: (ctx) => require("./suites/errors.cjs")(ctx),
+  adedonha: (ctx) => require("./suites/adedonha.cjs")(ctx),
+  domino: (ctx) => require("./suites/domino.cjs")(ctx),
 };
 
 const GROUPS = { solo: ["solo-monopoly", "solo-banco"], multi: ["multi-monopoly", "multi-banco"], layout: ["layout-monopoly", "layout-banco"], build: ["build-monopoly", "build-banco"] };
@@ -39,8 +41,8 @@ const GROUPS = { solo: ["solo-monopoly", "solo-banco"], multi: ["multi-monopoly"
   try {
     if (!onlyServer) browser = await kit.launchBrowser();
     const ctx = { stack, browser };
-    // O Next (dev) compila cada rota na PRIMEIRA visita de um navegador, e isso pode levar um minuto: aquece antes,
-    // senão a primeira suíte estoura o tempo esperando a tela (parece falha do jogo, mas é só compilação).
+    // Next (dev) compiles each route on a browser's FIRST visit, and that can take a minute: warms up first,
+    // otherwise the first suite times out waiting for the screen (looks like a game failure, but it's just compilation).
     if (browser && !process.env.NO_WARMUP) {
       const t0 = Date.now();
       const w = await kit.newUser(browser, "Aquece", { shared: true });

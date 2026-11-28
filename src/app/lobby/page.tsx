@@ -9,8 +9,8 @@ import { MatchHistory } from "@/components/lobby/MatchHistory";
 import { LUDO_COLORS } from "@/components/ludo/colors";
 import { GROUP_COLOR } from "@/lib/monopoly/editions";
 
-// Menu inicial depois do login: aqui a pessoa decide qual jogo vai jogar.
-// Cada jogo tem o próprio lobby (salas, entrar por código, contra bots).
+// Initial menu after login: here the person decides which game to play.
+// Each game has its own lobby (rooms, join by code, against bots).
 
 function FodinhaArt() {
   const cards = [
@@ -187,7 +187,103 @@ function MimicaArt() {
   );
 }
 
-/** Um mini tabuleiro: moldura de casas coloridas, a ficha da edição pulando e um dado. */
+/** A domino tile in SVG (upright): two halves with the pips on each side. */
+function DominoTile({ top, bottom }: { top: number; bottom: number }) {
+  // Pip positions in a 20×20 half (the same as a die; the 6 in two columns of 3).
+  const PIPS: Record<number, [number, number][]> = {
+    0: [],
+    1: [[10, 10]],
+    2: [[5, 5], [15, 15]],
+    3: [[5, 5], [10, 10], [15, 15]],
+    4: [[5, 5], [15, 5], [5, 15], [15, 15]],
+    5: [[5, 5], [15, 5], [10, 10], [5, 15], [15, 15]],
+    6: [[5, 4], [15, 4], [5, 10], [15, 10], [5, 16], [15, 16]],
+  };
+  return (
+    <svg viewBox="0 0 24 46" className="h-24 w-12 drop-shadow-xl">
+      <rect x="0.5" y="0.5" width="23" height="45" rx="4" fill="#fffaf0" stroke="#d6d3d1" />
+      <line x1="4" y1="23" x2="20" y2="23" stroke="#a8a29e" strokeWidth="1" />
+      <circle cx="12" cy="23" r="1.2" fill="#a8a29e" />
+      {PIPS[top].map(([x, y], i) => (
+        <circle key={`t${i}`} cx={x + 2} cy={y + 1.5} r="2" fill="#1c1917" />
+      ))}
+      {PIPS[bottom].map(([x, y], i) => (
+        <circle key={`b${i}`} cx={x + 2} cy={y + 24.5} r="2" fill="#1c1917" />
+      ))}
+    </svg>
+  );
+}
+
+function DominoArt() {
+  const tiles = [
+    { top: 6, bottom: 6, rot: -18, x: -38 },
+    { top: 6, bottom: 3, rot: 0, x: 0 },
+    { top: 3, bottom: 1, rot: 18, x: 38 },
+  ];
+  return (
+    <div className="relative flex h-32 items-center justify-center">
+      {tiles.map((t, i) => (
+        <motion.div
+          key={i}
+          className="absolute"
+          style={{ x: t.x, rotate: t.rot }}
+          animate={{ y: [0, i === 1 ? -8 : -4, 0], rotate: [t.rot, t.rot + (i - 1) * 4, t.rot] }}
+          transition={{ duration: 3 + i * 0.6, repeat: Infinity, ease: "easeInOut" }}
+        >
+          <DominoTile top={t.top} bottom={t.bottom} />
+        </motion.div>
+      ))}
+    </div>
+  );
+}
+
+function AdedonhaArt() {
+  const rows = [
+    ["Nome", "Marina"],
+    ["Animal", "Macaco"],
+    ["Fruta", "Manga"],
+  ];
+  return (
+    <div className="relative flex h-32 items-center justify-center">
+      <motion.div
+        className="w-40 rounded-lg bg-[#fefce8] px-3 py-2 shadow-xl"
+        style={{ rotate: -3, backgroundImage: "repeating-linear-gradient(transparent 0 19px, #bae6fd 19px 20px)" }}
+        animate={{ rotate: [-3, -1, -3] }}
+        transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+      >
+        {rows.map(([label, value], i) => (
+          <div key={label} className="flex h-5 items-end gap-1.5 text-[0.7rem] leading-none">
+            <span className="font-bold text-zinc-500">{label}:</span>
+            <motion.span
+              className="font-black text-blue-800"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: [0, 1, 1, 0] }}
+              transition={{ duration: 4, times: [0, 0.15, 0.85, 1], repeat: Infinity, delay: i * 0.5 }}
+            >
+              {value}
+            </motion.span>
+          </div>
+        ))}
+      </motion.div>
+      <motion.div
+        className="absolute -left-1 top-0 grid h-11 w-11 place-items-center rounded-full border-4 border-white bg-cyan-500 text-2xl font-black text-white shadow-xl"
+        animate={{ rotate: [0, 360] }}
+        transition={{ duration: 6, repeat: Infinity, ease: "linear" }}
+      >
+        M
+      </motion.div>
+      <motion.div
+        className="absolute -right-1 bottom-1 rotate-12 rounded-md border-2 border-red-500 bg-red-500/10 px-1.5 text-lg font-black italic text-red-500"
+        animate={{ scale: [1, 1.2, 1] }}
+        transition={{ duration: 1.6, repeat: Infinity }}
+      >
+        STOP!
+      </motion.div>
+    </div>
+  );
+}
+
+/** A mini board: frame of colored squares, the edition's token hopping and a die. */
 function BoardArt({ edition }: { edition: "monopoly" | "banco" }) {
   const monopoly = edition === "monopoly";
   const paper = monopoly ? "#dcebd8" : "#f1f2cf";
@@ -262,9 +358,9 @@ function GameCard({
   accent: string;
   art: React.ReactNode;
   delay: number;
-  /** Motivo de o jogo não conectar agora (null = tudo certo). O cartão continua clicável: o aviso pode ser um falso alarme. */
+  /** Reason the game doesn't connect right now (null = all good). The card stays clickable: the warning may be a false alarm. */
   offline?: string | null;
-  /** Classes do contêiner (posição na grade). */
+  /** Container classes (position in the grid). */
   className?: string;
 }) {
   return (
@@ -310,7 +406,7 @@ function GameCard({
 }
 
 export default function GameMenu() {
-  // Os jogos dependem do servidor de jogo e do Supabase (quem é você): se um cair, nenhum conecta.
+  // The games depend on the game server and Supabase (who you are): if one goes down, none connects.
   const { party, supabase } = useServiceStatus();
   const offline = party === "down" ? "Servidor offline" : supabase === "down" ? "Supabase offline" : null;
   return (
@@ -326,7 +422,7 @@ export default function GameMenu() {
           <ProfileHeader />
         </div>
 
-        {/* 6 colunas: três cartões por linha */}
+        {/* 6 columns: three cards per line */}
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-6">
           <GameCard
             href="/lobby/fodinha"
@@ -343,7 +439,7 @@ export default function GameMenu() {
             href="/lobby/ludo"
             title="Ludo"
             tagline="Role o dado, capture os adversários e leve os 4 peões até em casa primeiro."
-            chips={["2–4 jogadores", "Online", "Contra bots"]}
+            chips={["2 a 4 jogadores", "Online", "Contra bots"]}
             accent="#3b82f6"
             art={<LudoArt />}
             delay={0.15}
@@ -353,8 +449,8 @@ export default function GameMenu() {
           <GameCard
             href="/lobby/dobble"
             title="Dobble"
-            tagline="Duas cartas, um símbolo igual. Seja o primeiro a achar — e não erre o clique!"
-            chips={["2–8 jogadores", "Online", "Contra bots"]}
+            tagline="Duas cartas, um símbolo igual. Seja o primeiro a achar, e não erre o clique!"
+            chips={["2 a 8 jogadores", "Online", "Contra bots"]}
             accent="#6366f1"
             art={<DobbleArt />}
             delay={0.25}
@@ -364,8 +460,8 @@ export default function GameMenu() {
           <GameCard
             href="/lobby/uno"
             title="Uno"
-            tagline="Combine cor ou número, solte um +4 e não esqueça de gritar UNO — ou alguém te pega."
-            chips={["2–8 jogadores", "Online", "Contra bots"]}
+            tagline="Combine cor ou número, solte um +4 e não esqueça de gritar UNO, ou alguém te pega."
+            chips={["2 a 8 jogadores", "Online", "Contra bots"]}
             accent="#ef4444"
             art={<UnoArt />}
             delay={0.35}
@@ -375,8 +471,8 @@ export default function GameMenu() {
           <GameCard
             href="/lobby/forca"
             title="Forca"
-            tagline="Um amigo escolhe a palavra, vocês chutam letras — e o boneco ganha rosto e chapéu a cada erro."
-            chips={["2–4 jogadores", "Online", "Pra jogar em call"]}
+            tagline="Um amigo escolhe a palavra, vocês chutam letras, e o boneco ganha rosto e chapéu a cada erro."
+            chips={["2 a 4 jogadores", "Online", "Pra jogar em call"]}
             accent="#10b981"
             art={<ForcaArt />}
             delay={0.45}
@@ -386,8 +482,8 @@ export default function GameMenu() {
           <GameCard
             href="/lobby/mimica"
             title="Mímica Love Songs"
-            tagline="Faça a mímica de uma música da carta e a galera adivinha o título — com videochamada dentro do jogo."
-            chips={["2–8 jogadores", "Online", "Videochamada"]}
+            tagline="Faça a mímica de uma música da carta e a galera adivinha o título, com videochamada dentro do jogo."
+            chips={["2 a 8 jogadores", "Online", "Videochamada"]}
             accent="#ec4899"
             art={<MimicaArt />}
             delay={0.55}
@@ -398,7 +494,7 @@ export default function GameMenu() {
             href="/lobby/monopoly"
             title="Monopoly"
             tagline="Compre ruas, construa casas e hotéis, dê lances nos leilões e leve os amigos à falência."
-            chips={["2–6 jogadores", "Online", "Contra bots"]}
+            chips={["2 a 6 jogadores", "Online", "Contra bots"]}
             accent="#d1242b"
             art={<BoardArt edition="monopoly" />}
             delay={0.65}
@@ -408,11 +504,33 @@ export default function GameMenu() {
           <GameCard
             href="/lobby/banco"
             title="Banco Imobiliário"
-            tagline="O clássico brasileiro: Leblon, Av. Paulista, companhias, Sorte ou Revés — e cadeia."
-            chips={["2–6 jogadores", "Online", "Contra bots"]}
+            tagline="O clássico brasileiro: Leblon, Av. Paulista, companhias, Sorte ou Revés e cadeia."
+            chips={["2 a 6 jogadores", "Online", "Contra bots"]}
             accent="#16a34a"
             art={<BoardArt edition="banco" />}
             delay={0.75}
+            offline={offline}
+            className="lg:col-span-2"
+          />
+          <GameCard
+            href="/lobby/domino"
+            title="Dominó"
+            tagline="Encaixe as pedras nas pontas e bata primeiro: de carroça, lá-e-lô ou cruzada vale mais."
+            chips={["2 a 4 jogadores", "Duplas", "Contra bots"]}
+            accent="#d97706"
+            art={<DominoArt />}
+            delay={0.85}
+            offline={offline}
+            className="lg:col-span-2 lg:col-start-2"
+          />
+          <GameCard
+            href="/lobby/adedonha"
+            title="Adedonha"
+            tagline="Sorteia a letra, preencha nome, animal, fruta… e grite STOP antes de todo mundo. Resposta repetida vale metade."
+            chips={["2 a 10 jogadores", "Online", "Stop"]}
+            accent="#06b6d4"
+            art={<AdedonhaArt />}
+            delay={0.95}
             offline={offline}
             className="lg:col-span-2"
           />

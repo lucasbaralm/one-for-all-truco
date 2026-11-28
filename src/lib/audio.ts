@@ -1,8 +1,8 @@
-// Primitivas de áudio (WebAudio) compartilhadas pelos efeitos sonoros dos
-// jogos — sem arquivos de som pra baixar nem licenciar. O AudioContext só
-// nasce depois de um gesto do usuário (política de autoplay dos navegadores):
-// o primeiro clique de verdade chama `unlockAudio()`. Liga/desliga é um só pro
-// site inteiro (guardado no localStorage).
+// Audio primitives (WebAudio) shared by the sound effects of the
+// games, with no sound files to download or license. The AudioContext is only
+// created after a user gesture (browser autoplay policy):
+// the first real click calls `unlockAudio()`. On/off is a single switch for the
+// whole site (stored in localStorage).
 
 const STORAGE_KEY = "fodinha_sound";
 
@@ -16,7 +16,7 @@ function load() {
   try {
     enabled = window.localStorage.getItem(STORAGE_KEY) !== "off";
   } catch {
-    // sem localStorage (modo privado): segue com o som ligado
+    // no localStorage (private mode): carries on with sound on
   }
 }
 
@@ -31,7 +31,7 @@ export function setSoundEnabled(on: boolean) {
   try {
     window.localStorage.setItem(STORAGE_KEY, on ? "on" : "off");
   } catch {
-    // ignora
+    // ignore
   }
 }
 
@@ -51,12 +51,12 @@ function audio(): AudioContext | null {
   }
 }
 
-/** Chamar dentro de um clique/toque pra liberar o áudio do navegador. */
+/** Call inside a click/tap to unlock the browser's audio. */
 export function unlockAudio() {
   audio();
 }
 
-/** Um tom (com deslize opcional de frequência), começando `start` segundos a partir de agora. */
+/** A tone (with optional frequency slide), starting `start` seconds from now. */
 export function tone(freq: number, start: number, dur: number, type: OscillatorType = "sine", gain = 0.12, slideTo?: number) {
   const c = audio();
   if (!c) return;
@@ -74,7 +74,7 @@ export function tone(freq: number, start: number, dur: number, type: OscillatorT
   osc.stop(t0 + dur + 0.02);
 }
 
-/** Estalo de ruído (chocalho de dado, explosão, "puff"). */
+/** Noise burst (dice rattle, explosion, "puff"). */
 export function noiseBurst(start: number, dur: number, gain = 0.05, highpass = 1800) {
   const c = audio();
   if (!c) return;

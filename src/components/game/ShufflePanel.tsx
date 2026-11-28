@@ -20,11 +20,11 @@ export function ShufflePanel({
   const [preview, setPreview] = useState<ShuffleType | null>(null);
   const [confirmed, setConfirmed] = useState<ShuffleType | null>(null);
 
-  // No mobile não existe "hover" de verdade, então o preview (que só rodava
-  // com onHoverStart) nunca aparecia lá — e mesmo no desktop, ao clicar a
-  // fase mudava tão rápido que ninguém chegava a ver a animação escolhida.
-  // Ao tocar/clicar: mostra a animação escolhida por um instante e só DEPOIS
-  // manda embaralhar de verdade, pra dar tempo de ver o que foi selecionado.
+  // On mobile there is no real "hover", so the preview (which only ran
+  // on onHoverStart) never showed up there, and even on desktop, when clicking
+  // the phase changed so fast that nobody got to see the chosen animation.
+  // On tap/click: show the chosen animation for a moment and only THEN
+  // actually shuffle, to give time to see what was selected.
   const handlePick = (type: ShuffleType) => {
     if (confirmed) return;
     setConfirmed(type);
@@ -38,9 +38,9 @@ export function ShufflePanel({
       {isDealer ? (
         <>
           <span className="text-white font-black text-sm sm:text-lg text-center px-2">Sua vez de embaralhar!</span>
-          {/* Em telas baixas (notebook com barra do navegador + barra de tarefas)
-              o painel precisa caber na célula da mesa: some o subtítulo, a
-              descrição dos botões e a prévia animada. */}
+          {/* On short screens (laptop with browser bar + taskbar)
+              the panel must fit in the table cell: the subtitle, the button
+              descriptions and the animated preview disappear. */}
           <span className="text-zinc-400 text-xs sm:text-sm text-center px-2 [@media(max-height:720px)]:hidden">Escolha como quer embaralhar:</span>
           <div className="flex gap-1.5 sm:gap-3 flex-wrap justify-center px-2">
             {[

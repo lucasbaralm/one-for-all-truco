@@ -4,10 +4,10 @@ import type { ReactNode } from "react";
 import { motion } from "framer-motion";
 import { MAX_LIVES } from "@/lib/forca/engine";
 
-// A forca desenhada em SVG: a estrutura fica sempre; cada erro desenha mais uma parte do bonequinho
-// que a mesa DIVIDE — cabeça, tronco, braço esquerdo, braço direito, perna esquerda, perna direita,
-// olhos, nariz, boca e, por último, o chapéu (10 partes pra 10 erros: com o chapéu a forca fecha).
-// Rodada perdida: o boneco balança na corda, com olhos de "X" e a boca triste.
+// The gallows drawn in SVG: the structure is always there; each miss draws one more part of the little figure
+// that the table SHARES: head, torso, left arm, right arm, left leg, right leg,
+// eyes, nose, mouth and, last, the hat (10 parts for 10 misses: with the hat the gallows closes).
+// Round lost: the figure swings on the rope, with "X" eyes and a sad mouth.
 
 interface Part {
   key: string;
@@ -62,16 +62,16 @@ export const PARTS: Part[] = [
 const BEAM = "#a1a1aa";
 
 interface GallowsProps {
-  /** Partes que ainda faltam desenhar (de MAX_LIVES a 0). */
+  /** Parts still left to draw (from MAX_LIVES down to 0). */
   lives: number;
-  /** A rodada foi perdida: o boneco balança. */
+  /** The round was lost: the figure swings. */
   lost?: boolean;
   className?: string;
 }
 
 export function Gallows({ lives, lost = false, className = "" }: GallowsProps) {
   const drawn = Math.max(0, Math.min(PARTS.length, MAX_LIVES - lives));
-  // Quanto mais perto do fim, mais vermelho.
+  // The closer to the end, the redder.
   const stroke = drawn >= 8 ? "#f87171" : drawn >= 5 ? "#fb923c" : "#fbbf24";
   return (
     <svg
@@ -86,7 +86,7 @@ export function Gallows({ lives, lost = false, className = "" }: GallowsProps) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {/* estrutura */}
+      {/* structure */}
       <g stroke={BEAM} strokeWidth={7}>
         <path d="M18 226 L132 226" />
         <path d="M52 226 L52 20" />
@@ -94,7 +94,7 @@ export function Gallows({ lives, lost = false, className = "" }: GallowsProps) {
         <path d="M52 62 L94 20" strokeWidth={5} />
       </g>
       <path d="M140 20 L140 53" stroke="#d4d4d8" strokeWidth={4} />
-      {/* o bonequinho */}
+      {/* the little figure */}
       <g className={lost ? "forca-swing" : undefined} stroke={stroke} strokeWidth={6} style={{ color: stroke }}>
         {PARTS.slice(0, drawn).map((p) => (
           <g key={p.key}>{p.render({ lost })}</g>

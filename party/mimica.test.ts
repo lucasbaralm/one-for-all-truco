@@ -7,9 +7,9 @@ import { MIMICA_VERSION, createLobby } from "../src/lib/mimica/engine";
 import type { MimicaState, MimicaView } from "../src/lib/mimica/engine";
 import { TIMING } from "../src/lib/mimica/timing";
 
-// Room server da Mímica de ponta a ponta com conexões de mentira: o que importa aqui é o que a base não cobre —
-// a carta e a música só chegam a quem pode ver (cada pessoa recebe a SUA visão), `now` (relógio do servidor) vai
-// junto com o estado, e a sinalização da videochamada é repassada só entre quem está na mesa.
+// End-to-end Mímica room server with fake connections: what matters here is what the base doesn't cover:
+// the card and the song only reach whoever may see them (each person receives THEIR own view), `now` (server clock) goes
+// along with the state, and the video call signaling is relayed only between those at the table.
 
 let history: { room_id: string; winner_name: string; players_summary: { name: string; score: number }[] }[] = [];
 
@@ -29,7 +29,7 @@ const ctlOf = (h: ReturnType<typeof makeHarness>) => (h.server as unknown as { c
 const allJson = (c: FakeConn) => c.sent.map((m) => JSON.stringify(m)).join("\n");
 const rtcOf = (c: FakeConn) => c.sent.filter((m) => m.type === "rtc");
 
-/** Alice (host, faz a 1ª mímica) e Bob na mesa, partida iniciada. */
+/** Alice (host, does the 1st mime) and Bob at the table, game started. */
 async function twoHumans(rounds = 1) {
   const h = makeHarness(MimicaRoom);
   const alice = await h.connect("Alice");
@@ -125,7 +125,7 @@ describe("a carta e a música ficam no servidor", () => {
   });
 
   it("chute errado aparece pra todos; o certo encerra o turno e revela o título pra todo mundo", async () => {
-    vi.useFakeTimers(); // antes de montar a sala: o relógio do controlador é o Date.now de quando ele nasce
+    vi.useFakeTimers(); // before building the room: the controller's clock is the Date.now from when it is created
     const h = await twoHumans();
     const pick = view(h.alice)!.card![0];
     await h.say(h.alice, { type: "pick", songId: pick.id });
@@ -167,7 +167,7 @@ describe("videochamada: sinalização", () => {
     const [alice, bob, carol] = [await h.connect("Alice"), await h.connect("Bob"), await h.connect("Carol")];
     for (const [c, n] of [[alice, "Alice"], [bob, "Bob"], [carol, "Carol"]] as const) await h.say(c, { type: "join", name: n });
 
-    await h.say(alice, { type: "rtc", to: "Bob", from: "Carol", signal }); // `from` do cliente não conta
+    await h.say(alice, { type: "rtc", to: "Bob", from: "Carol", signal }); // the client's `from` doesn't count
     expect(rtcOf(bob)).toEqual([{ type: "rtc", from: "Alice", signal }]);
     expect(rtcOf(carol)).toEqual([]);
     expect(rtcOf(alice)).toEqual([]);
@@ -184,7 +184,7 @@ describe("videochamada: sinalização", () => {
   it("espectador não entra na chamada, nem como remetente nem como destino", async () => {
     const h = await twoHumans();
     const eve = await h.connect("Eve");
-    await h.say(eve, { type: "join", name: "Eve" }); // partida em andamento: vira espectadora
+    await h.say(eve, { type: "join", name: "Eve" }); // game in progress: becomes a spectator
     await h.say(eve, { type: "rtc", to: "Alice", signal: { kind: "hello" } });
     await h.say(h.alice, { type: "rtc", to: "Eve", signal: { kind: "hello" } });
     expect(rtcOf(h.alice)).toEqual([]);
@@ -202,7 +202,7 @@ describe("videochamada: sinalização", () => {
     await h.say(h.alice, { type: "rtc", to: 7, signal });
     await h.say(h.alice, { type: "rtc", to: "Bob", signal: { kind: "offer", sdp: "x".repeat(40_000) } });
     expect(rtcOf(h.bob)).toHaveLength(before);
-    expect(h.alice.sent.some((m) => m.type === "error")).toBe(false); // sinalização ruim não vira erro de jogo
+    expect(h.alice.sent.some((m) => m.type === "error")).toBe(false); // bad signaling doesn't become a game error
   });
 
   it("outros jogos não repassam (só quem declara videochamada)", async () => {
@@ -228,7 +228,7 @@ describe("histórico e restauração", () => {
   it("grava o resultado com o prefixo MIMICA: quando a partida acaba", async () => {
     vi.useFakeTimers();
     const h = await twoHumans(1);
-    // turno 1: Alice faz, Bob acerta
+    // turn 1: Alice mimes, Bob guesses right
     const pick = view(h.alice)!.card![0];
     await h.say(h.alice, { type: "pick", songId: pick.id });
     vi.advanceTimersByTime(1000);
@@ -236,7 +236,7 @@ describe("histórico e restauração", () => {
     await vi.advanceTimersByTimeAsync(TIMING.TURN_END_MS);
     expect(view(h.bob)!.turnNo).toBe(2);
     expect(view(h.bob)!.mimerId).toBe("Bob");
-    // turno 2: Bob faz, ninguém acerta (o tempo esgota)
+    // turn 2: Bob mimes, nobody guesses (time runs out)
     await h.say(h.bob, { type: "pick", songId: view(h.bob)!.card![0].id });
     await vi.advanceTimersByTimeAsync(TIMING.MIME_MS + TIMING.TURN_END_MS + 50);
     expect(view(h.alice)!.phase).toBe("game_over");

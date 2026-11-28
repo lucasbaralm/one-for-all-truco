@@ -26,8 +26,8 @@ import {
 import { ids, lobby, miming, must, picking, seq, songNamed } from "./testKit";
 import { TIMING } from "./timing";
 
-const BR = "Lapada Dela"; // do Brasil: vale 10
-const WORLD = "Blinding Lights"; // do mundo: vale 15
+const BR = "Lapada Dela"; // from Brazil: worth 10
+const WORLD = "Blinding Lights"; // from the world: worth 15
 
 describe("sala", () => {
   it("o primeiro vira host; quem já está volta ao reconectar; a sala enche em 8", () => {
@@ -105,9 +105,9 @@ describe("a carta", () => {
         seen.add(id);
       }
     }
-    // 100 cartas gastam as 300 do Brasil e 100 das 300 do mundo
+    // 100 cards use up the 300 from Brazil and 100 of the 300 from the world
     expect(seen.size).toBe(400);
-    const again = drawCard(used, rng); // o Brasil acabou: volta ao baralho; o mundo segue sem repetir
+    const again = drawCard(used, rng); // Brazil ran out: it goes back into the deck; the world keeps going without repeats
     expect(again.card.filter((id) => SONGS[id].kind === "br")).toHaveLength(3);
     expect(again.card.filter((id) => SONGS[id].kind === "world").every((id) => !seen.has(id))).toBe(true);
   });
@@ -118,7 +118,7 @@ describe("começar a partida", () => {
     const s = must(startGame({ ...lobby(ids(3)), rounds: 2 }, () => 0.3, 5000)).state;
     expect(s.phase).toBe("picking");
     expect(s.turnNo).toBe(1);
-    expect(s.totalTurns).toBe(6); // 3 pessoas × 2 voltas
+    expect(s.totalTurns).toBe(6); // 3 people × 2 rounds
     expect(s.turn!.mimerId).toBe("a");
     expect(s.turn!.card).toHaveLength(4);
     expect(s.turn!.status).toBe("picking");
@@ -203,7 +203,7 @@ describe("chutar", () => {
     let s = miming({ title: BR });
     s = must(submitGuess(s, "b", "um", 1000)).state;
     expect(submitGuess(s, "b", "dois", 1500)).toEqual({ ok: false, error: "too_fast" });
-    expect(submitGuess(s, "c", "dois", 1500).ok).toBe(true); // o limite é por pessoa
+    expect(submitGuess(s, "c", "dois", 1500).ok).toBe(true); // the limit is per person
     expect(submitGuess(s, "b", "dois", 1000 + TIMING.GUESS_COOLDOWN_MS).ok).toBe(true);
     s = must(submitGuess(s, "b", "dois", 2000)).state;
     expect(submitGuess(s, "b", "  DOIS! ", 4000)).toEqual({ ok: false, error: "already_guessed" });
@@ -222,7 +222,7 @@ describe("chutar", () => {
     expect(r.players.find((p) => p.id === "b")!.score).toBe(0);
     expect(r.stats!.c.guessed).toBe(1);
     expect(r.stats!.a.solvedMimes).toBe(1);
-    expect(r.turn!.guesses).toEqual([{ n: 1, by: "c", text: "Lapada Dela", ok: true }]); // o texto certo, não o digitado
+    expect(r.turn!.guesses).toEqual([{ n: 1, by: "c", text: "Lapada Dela", ok: true }]); // the right text, not the typed one
     expect(r.events).toEqual([{ t: "solved", p: "c", mimer: "a", points: 15, bonus: 5, mimerPoints: 10, title: "Lapada Dela", artist: "Grupo Menos É Mais" }]);
   });
 
@@ -243,7 +243,7 @@ describe("chutar", () => {
     expect(at(TIMING.MIME_MS / 2)).toBe(3);
     expect(at(TIMING.MIME_MS * 0.9)).toBe(1);
     expect(at(TIMING.MIME_MS - 1)).toBe(1);
-    expect(at(TIMING.MIME_MS + 5000)).toBe(1); // atrasado por um fio: nunca negativo
+    expect(at(TIMING.MIME_MS + 5000)).toBe(1); // late by a hair: never negative
   });
 
   it("depois que alguém acertou ninguém mais chuta", () => {
@@ -263,7 +263,7 @@ describe("chutar", () => {
 describe("aceitar na mão", () => {
   it("o mimer aceita um chute errado: ele vira acerto de quem chutou", () => {
     let s = miming({ title: WORLD });
-    s = must(submitGuess(s, "b", "blinding", 1000)).state; // incompleto: o servidor recusa
+    s = must(submitGuess(s, "b", "blinding", 1000)).state; // incomplete: the server rejects it
     s = must(submitGuess(s, "c", "luzes cegantes", 2000)).state;
     const r = must(acceptGuess(s, "a", 2, 3000)).state;
     expect(r.phase).toBe("turn_end");
@@ -349,10 +349,10 @@ describe("passar de turno e terminar", () => {
 
   it("depois do último turno termina: vence quem tem mais pontos (empate: quem acertou mais)", () => {
     let s = miming({ players: ids(2), rounds: 1 });
-    s = must(submitGuess(s, "b", s.turn!.songId !== null ? SONGS[s.turn!.songId].title : "", 0)).state; // turno 1: b acerta
+    s = must(submitGuess(s, "b", s.turn!.songId !== null ? SONGS[s.turn!.songId].title : "", 0)).state; // turn 1: b guesses it
     s = must(advanceTurn(s, () => 0, 0)).state;
     s = must(autoPick(s, () => 0, 0)).state;
-    s = must(timeoutMime(s)).state; // turno 2: ninguém acerta
+    s = must(timeoutMime(s)).state; // turn 2: nobody guesses
     const end = must(advanceTurn(s, () => 0, 0)).state;
     expect(end.phase).toBe("game_over");
     expect(end.winnerId).toBe("b");
@@ -374,7 +374,7 @@ describe("passar de turno e terminar", () => {
     expect(back.players[0].score).toBe(0);
     expect(back.turn).toBeNull();
     expect(back.standings).toBeNull();
-    expect(back.used.length).toBeGreaterThan(0); // o baralho segue de onde parou
+    expect(back.used.length).toBeGreaterThan(0); // the deck continues from where it left off
   });
 });
 
@@ -430,7 +430,7 @@ describe("o que cada pessoa enxerga (sigilo)", () => {
   it("um evento com título nunca sai com o turno ainda aberto", () => {
     const open = { ...miming({ title: WORLD }), events: [{ t: "solved", p: "b", mimer: "a", points: 20, bonus: 5, mimerPoints: 15, title: WORLD, artist: "The Weeknd" } as const] };
     expect(raw(toView(open, "b"))).not.toContain("Blinding");
-    // o mimer vê a própria música, mas o evento chega sem o título
+    // the mimer sees their own song, but the event arrives without the title
     expect(toView(open, "a").events).toEqual([{ t: "solved", p: "b", mimer: "a", points: 20, bonus: 5, mimerPoints: 15, title: "", artist: "" }]);
   });
 

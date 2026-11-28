@@ -28,7 +28,7 @@ describe("statusAfterOpen", () => {
     expect(statusAfterOpen("connecting")).toBe("open");
     expect(statusAfterOpen("reconnecting")).toBe("open");
     expect(statusAfterOpen("open")).toBe("open");
-    expect(statusAfterOpen("auth_unavailable")).toBe("auth_unavailable"); // abre e fecha de novo: o aviso fica
+    expect(statusAfterOpen("auth_unavailable")).toBe("auth_unavailable"); // opens and closes again: the warning stays
   });
 });
 

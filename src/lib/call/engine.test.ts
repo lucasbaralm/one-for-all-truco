@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CallEngine, CallPeer } from "./engine";
 import type { CallSignal } from "./signaling";
 
-// O aperto de mão da videochamada entre motores de verdade, ligados por uma "sala" de mentira (as mensagens
-// chegam na ordem, como no WebSocket) e conexões WebRTC de mentira que só anotam o que receberam.
+// The videocall handshake between real engines, connected by a fake "room" (messages
+// arrive in order, like on the WebSocket) and fake WebRTC connections that just note what they received.
 
 class FakeStream {
   constructor(private tracks: FakeTrack[] = []) {}
@@ -119,7 +119,7 @@ function makeRoom(ids: string[]) {
   return { engines, sent, peers, flush, kinds, pcsOf };
 }
 
-/** Os PCs de cada motor, na ordem em que foram criados (o motor `id` é o dono de `pcs[id]`). */
+/** The PCs of each engine, in the order they were created (engine `id` owns `pcs[id]`). */
 function owned(engine: CallEngine) {
   return (engine as unknown as { pcs: Map<string, FakePC> }).pcs;
 }
@@ -135,7 +135,7 @@ beforeEach(() => {
 describe("quem entra primeiro, quem entra depois", () => {
   it("o de menor id oferece (A entra primeiro): uma oferta, uma resposta, tudo estável", async () => {
     const r = makeRoom(["A", "B"]);
-    r.engines.A.join(["B"]); // B ainda não está na chamada: o hello se perde
+    r.engines.A.join(["B"]); // B is not in the call yet: the hello is lost
     await r.flush();
     expect(r.engines.A.joined).toBe(true);
     r.engines.B.join(["A"]);
@@ -211,13 +211,13 @@ describe("candidatos ICE", () => {
     const r = makeRoom(["A", "B"]);
     r.engines.B.join([]);
     const cand = { candidate: "candidate:1 1 udp 1 1.2.3.4 5 typ host", sdpMid: "0", sdpMLineIndex: 0 };
-    await r.engines.B.handle("A", { kind: "ice", candidate: cand }); // antes da oferta
+    await r.engines.B.handle("A", { kind: "ice", candidate: cand }); // before the offer
     expect(FakePC.all).toHaveLength(0);
-    await r.engines.B.handle("A", { kind: "hello", reply: true }); // cria a conexão
+    await r.engines.B.handle("A", { kind: "hello", reply: true }); // creates the connection
     expect(owned(r.engines.B).get("A")!.addedIce).toEqual([]);
     await r.engines.B.handle("A", { kind: "offer", sdp: "v=0" });
     expect(owned(r.engines.B).get("A")!.addedIce).toEqual([cand]);
-    await r.engines.B.handle("A", { kind: "ice", candidate: { candidate: "candidate:2" } }); // depois: entra direto
+    await r.engines.B.handle("A", { kind: "ice", candidate: { candidate: "candidate:2" } }); // afterwards: goes straight in
     expect(owned(r.engines.B).get("A")!.addedIce).toHaveLength(2);
   });
 
@@ -228,7 +228,7 @@ describe("candidatos ICE", () => {
     await r.flush();
     const pc = owned(r.engines.A).get("B")!;
     pc.onicecandidate?.({ candidate: { toJSON: () => ({ candidate: "candidate:9" }) } });
-    pc.onicecandidate?.({ candidate: null }); // fim dos candidatos: não vai pra rede
+    pc.onicecandidate?.({ candidate: null }); // end of candidates: does not go to the network
     expect(r.sent.filter((m) => m.signal.kind === "ice")).toEqual([{ from: "A", to: "B", signal: { kind: "ice", candidate: { candidate: "candidate:9" } } }]);
   });
 });
@@ -240,7 +240,7 @@ describe("reentrar, sair e sumir", () => {
     r.engines.B.join(["A"]);
     await r.flush();
     const oldPc = owned(r.engines.A).get("B")!;
-    // B recarregou: motor novo, mesma identidade
+    // B reloaded: new engine, same identity
     const sentBefore = r.sent.length;
     const fresh = new CallEngine({ me: () => "B", send: (to, signal) => (r.sent.push({ from: "B", to, signal }), void 0), onPeers: () => undefined, connect: (c) => new FakePC(c) as unknown as RTCPeerConnection });
     fresh.join(["A"]);
@@ -250,7 +250,7 @@ describe("reentrar, sair e sumir", () => {
     const newPc = owned(r.engines.A).get("B")!;
     expect(newPc).not.toBe(oldPc);
     expect(newPc.closed).toBe(false);
-    // A (menor id) oferece de novo, e o motor novo de B aceita
+    // A (lower id) offers again, and B's new engine accepts
     const again = r.sent.slice(sentBefore).filter((m) => m.from === "A" && m.signal.kind === "offer");
     expect(again).toHaveLength(1);
     await fresh.handle("A", { kind: "hello", reply: true });
@@ -295,7 +295,7 @@ describe("reentrar, sair e sumir", () => {
     expect(toC.closed).toBe(true);
     expect([...owned(r.engines.A).keys()]).toEqual(["B"]);
     expect(Object.keys(r.peers.A)).toEqual(["B"]);
-    r.engines.A.syncPeers(["B"]); // repetir não muda nada
+    r.engines.A.syncPeers(["B"]); // repeating changes nothing
     expect(Object.keys(r.peers.A)).toEqual(["B"]);
   });
 });
@@ -331,12 +331,12 @@ describe("o que cada um manda e recebe", () => {
     pc.ontrack?.({ streams: [remote], track: video });
     expect(r.peers.A.B.stream).toBe(remote);
     expect(remote.getTracks()).toContain(video);
-    // sem stream no evento: o motor junta as trilhas num stream só
+    // no stream in the event: the engine gathers the tracks into a single stream
     const bare = new FakeTrack("audio", "a1");
     pc.ontrack?.({ streams: [], track: bare });
     pc.ontrack?.({ streams: [], track: new FakeTrack("video", "v2") });
     expect(r.peers.A.B.stream!.getTracks().length).toBeGreaterThanOrEqual(2);
-    // depois de fechada, a conexão não mexe mais no estado
+    // after being closed, the connection no longer touches the state
     r.engines.A.syncPeers([]);
     const peersAfter = r.peers.A;
     pc.ontrack?.({ streams: [new FakeStream()], track: new FakeTrack("video", "v3") });
@@ -355,7 +355,7 @@ describe("o que cada um manda e recebe", () => {
     await r.flush();
     expect(r.peers.B.A.cam).toBe(false);
     const n = r.sent.length;
-    r.engines.A.setMedia(false, false); // sem mudança: não repete
+    r.engines.A.setMedia(false, false); // no change: does not repeat
     expect(r.sent.length).toBe(n);
   });
 });
@@ -387,14 +387,14 @@ describe("qualidade e queda", () => {
     await r.flush();
     const maxOf = (peer: string) => owned(r.engines.A).get(peer)!.senders.find((s) => s.track.kind === "video")!.params.encodings?.[0].maxBitrate;
     const peers = ids.slice(1);
-    // as conexões ficam prontas uma a uma: a cada nova, TODAS passam a usar o teto da divisão atual
-    // (900 kbps ÷ nº de conexões prontas é o que vale quando só as prontas contam; com 5 conexões de pé a divisão é por 5)
+    // the connections become ready one by one: on each new one, ALL of them move to the current split's ceiling
+    // (900 kbps ÷ number of ready connections is what applies when only the ready ones count; with 5 connections up the split is by 5)
     for (const p of peers) owned(r.engines.A).get(p)!.setState("connected");
     expect(peers.map(maxOf)).toEqual(peers.map(() => 180_000));
-    // alguém sai: as 4 que sobraram sobem pra 225 kbps
+    // someone leaves: the 4 that remain go up to 225 kbps
     r.engines.A.syncPeers(["B", "C", "D", "E"]);
     expect(["B", "C", "D", "E"].map(maxOf)).toEqual([225_000, 225_000, 225_000, 225_000]);
-    // e quem faz a mímica (qualidade alta) divide 4 Mbps
+    // and whoever does the mime (high quality) splits 4 Mbps
     r.engines.A.setQuality(true);
     expect(["B", "C", "D", "E"].map(maxOf)).toEqual([1_000_000, 1_000_000, 1_000_000, 1_000_000]);
   });
@@ -408,9 +408,9 @@ describe("qualidade e queda", () => {
     owned(r.engines.B).get("A")!.setState("failed");
     await r.flush();
     expect(r.peers.B.A.link).toBe("failed");
-    expect(r.sent.filter((m) => m.signal.kind === "offer")).toHaveLength(before); // B não oferece
+    expect(r.sent.filter((m) => m.signal.kind === "offer")).toHaveLength(before); // B does not offer
     owned(r.engines.A).get("B")!.setState("failed");
-    await new Promise((resolve) => setTimeout(resolve, 0)); // a oferta de reinício é assíncrona
+    await new Promise((resolve) => setTimeout(resolve, 0)); // the restart offer is asynchronous
     await r.flush();
     const offers = r.sent.filter((m) => m.signal.kind === "offer");
     expect(offers).toHaveLength(before + 1);
@@ -439,7 +439,7 @@ describe("qualidade e queda", () => {
     r.engines.B.join(["A"]);
     await r.flush();
     const pcA = owned(r.engines.A).get("B")!;
-    pcA.signalingState = "have-local-offer"; // A acabou de oferecer de novo
+    pcA.signalingState = "have-local-offer"; // A just offered again
     const answersBefore = r.sent.filter((m) => m.from === "A" && m.signal.kind === "answer").length;
     await r.engines.A.handle("B", { kind: "offer", sdp: "oferta-do-B" });
     expect(r.sent.filter((m) => m.from === "A" && m.signal.kind === "answer")).toHaveLength(answersBefore);

@@ -1,14 +1,14 @@
-// Tempos (ms) da Forca. O controlador (room server) e a UI usam os mesmos números.
+// Forca times (ms). The controller (room server) and the UI use the same numbers.
 
 export const TIMING = {
-  /** Tempo pra cada chute; estourou, o servidor chuta uma letra comum por quem não jogou. */
+  /** Time for each guess; when it runs out, the server guesses a common letter for whoever did not play. */
   TURN_MS: 40_000,
-  /** Tempo pro escolhedor digitar a palavra; estourou, a rodada é pulada. */
+  /** Time for the chooser to type the word; when it runs out, the round is skipped. */
   CHOOSE_MS: 90_000,
-  /** Quem caiu da conexão: o servidor pula a vez dessa pessoa (ou a escolha da rodada) depois desse tempo. */
+  /** Whoever dropped from the connection: the server skips this person's turn (or the round's choice) after this time. */
   DISCONNECTED_MS: 2500,
-  /** A palavra da rodada fica na tela (com quem acertou/errou) antes da próxima. */
+  /** The round's word stays on screen (with who hit/missed) before the next. */
   ROUND_END_MS: 4500,
-  /** Animação de uma letra entrando (o jogo só segue sozinho depois). */
+  /** Animation of a letter coming in (the game only continues on its own afterwards). */
   LETTER_SETTLE_MS: 500,
 } as const;

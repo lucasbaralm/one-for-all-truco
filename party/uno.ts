@@ -4,10 +4,10 @@ import { UnoState, createLobby, toView } from "../src/lib/uno/engine";
 import type { UnoServerMessage } from "../src/lib/uno/protocol";
 import { ControllerHooks, GameRoom, RoomController } from "./game-room";
 
-// Room server do Uno (binding "Uno" em wrangler.jsonc). O servidor sorteia o
-// baralho, confere cada jogada, joga pelos bots e SEGURA as mãos: cada jogador
-// recebe uma mensagem só sua (perViewer) com a própria mão; a dos outros — e o
-// monte — nunca saem daqui. Autenticação, salas, reconexão e histórico vêm de
+// Uno room server ("Uno" binding in wrangler.jsonc). The server shuffles the
+// deck, checks each play, plays for the bots and HOLDS the hands: each player
+// receives a message of their own (perViewer) with their own hand; the others' hands, and the
+// draw pile, never leave here. Authentication, rooms, reconnection and history come from
 // GameRoom (party/game-room.ts).
 
 export default class UnoRoom extends GameRoom<UnoState> {
@@ -15,7 +15,7 @@ export default class UnoRoom extends GameRoom<UnoState> {
     const env = this.room.env as unknown as { UNO_SPEED?: string };
     return new UnoController(createLobby(), {
       ...hooks,
-      // Só o teste ponta a ponta define UNO_SPEED (wrangler dev --var UNO_SPEED:8).
+      // Only the end-to-end test defines UNO_SPEED (wrangler dev --var UNO_SPEED:8).
       speed: Number(env.UNO_SPEED) || 1,
     });
   }
@@ -57,7 +57,7 @@ export default class UnoRoom extends GameRoom<UnoState> {
     const winner = state.players.find((p) => p.id === state.winnerId);
     return {
       winner_name: winner?.name ?? state.standings[0].name,
-      // score = cartas que sobraram na mão (0 = quem ganhou)
+      // score = cards left in hand (0 = the winner)
       players_summary: state.standings.map((s) => ({ name: s.name, score: s.cards })),
     };
   }

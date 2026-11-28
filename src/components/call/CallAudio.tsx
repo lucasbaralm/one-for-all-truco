@@ -3,8 +3,8 @@
 import { useEffect, useRef } from "react";
 import type { CallPeer } from "@/lib/call/engine";
 
-// O som da chamada: UM <audio> por pessoa que está mandando áudio. Os quadrinhos de vídeo são mudos, então
-// ninguém é ouvido duas vezes. (O navegador só toca depois de um clique na página — entrar na chamada já é um.)
+// The call sound: ONE <audio> per person who is sending audio. The video tiles are muted, so
+// nobody is heard twice. (The browser only plays after a click on the page, and joining the call already is one.)
 
 function PeerAudio({ stream, id }: { stream: MediaStream; id: string }) {
   const ref = useRef<HTMLAudioElement>(null);

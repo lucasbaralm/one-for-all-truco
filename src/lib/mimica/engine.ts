@@ -1,21 +1,21 @@
-// Regras da Mímica Love Songs (multiplayer, de 2 a 8 pessoas) como funções puras sobre um MimicaState —
-// mesmo molde dos outros jogos: o room server (party/mimica.ts) é a autoridade e roda este código.
+// Rules of Mímica Love Songs (multiplayer, 2 to 8 people) as pure functions over a MimicaState,
+// same mold as the other games: the room server (party/mimica.ts) is the authority and runs this code.
 //
-// Como se joga:
-//  • A cada turno UMA pessoa faz a mímica. Ela recebe uma carta com 4 músicas — 3 do Brasil e 1 do
-//    mundo, sorteadas de 300 de cada lado (os últimos ~40 anos, com muita MPB e rock nacional) — e escolhe uma. As outras veem só o tamanho do
-//    título (uma casinha por letra) e se a música é do Brasil ou do mundo, e tentam acertar digitando.
-//  • Quem faz a mímica não fala, não faz som, não soletra: a câmera da call é o palco (o jogo não
-//    transmite vídeo — a galera abre uma call, como na Forca).
-//  • Acertou o título: o primeiro a acertar ganha o valor da música (10 do Brasil, 15 do mundo) mais 1 a 5
-//    pontos pela rapidez; quem fez a mímica ganha o valor da música. Ninguém acertou em 90 s: ninguém ganha.
-//  • Na metade do tempo aparece a primeira letra de cada palavra.
-//  • Chute que o servidor recusou por um detalhe (apelido, grafia): quem faz a mímica pode aceitar na mão.
-//  • Cada pessoa faz a mímica `rounds` vezes (na ordem da sala). No fim, vence quem tem mais pontos.
+// How to play:
+//  • Each turn ONE person does the mime. They get a card with 4 songs (3 from Brazil and 1 from the
+//    world, drawn from 300 on each side, covering the last ~40 years with lots of MPB and Brazilian rock) and pick one. The others see only the length of the
+//    title (one box per letter) and whether the song is from Brazil or the world, and try to guess by typing.
+//  • The mime performer does not speak, make sounds or spell: the call camera is the stage (the game does not
+//    stream video, the group opens a call, as in Forca).
+//  • Guess the title: the first to guess earns the song's value (10 for Brazil, 15 for world) plus 1 to 5
+//    points for speed; the mime performer earns the song's value. Nobody guesses in 90 s: nobody scores.
+//  • At the halfway point the first letter of each word appears.
+//  • A guess the server rejected over a detail (nickname, spelling): the mime performer can accept it by hand.
+//  • Each person does the mime `rounds` times (in room order). At the end, whoever has the most points wins.
 //
-// A música escolhida e a carta NUNCA saem do servidor enquanto o turno está aberto (toView só manda
-// a carta pra quem faz a mímica, a música escolhida só pra ela e, pra todo mundo, depois que o turno acaba).
-// A "faixa extra" da caixa física não existe aqui.
+// The chosen song and the card NEVER leave the server while the turn is open (toView only sends
+// the card to the mime performer, the chosen song only to them and, to everyone, after the turn ends).
+// The board game's "extra track" does not exist here.
 
 import { IDS_BY_KIND, SONGS, Song, SongKind, isCorrectGuess, songOf } from "./catalog";
 import { TIMING } from "./timing";
@@ -25,34 +25,34 @@ export type MimicaPhase = "lobby" | "picking" | "miming" | "turn_end" | "game_ov
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 8;
-/** Quantas vezes cada pessoa faz a mímica. */
+/** How many times each person does the mime. */
 export const ROUND_CHOICES = [1, 2, 3, 4, 5] as const;
 export const DEFAULT_ROUNDS = 2;
-/** Muda quando o formato do estado salvo muda (uma sala antiga volta pro lobby em vez de quebrar). */
+/** Changes when the saved state format changes (an old room goes back to the lobby instead of breaking). */
 export const MIMICA_VERSION = 1;
 
-/** A carta: 3 músicas do Brasil e 1 do mundo. */
+/** The card: 3 songs from Brazil and 1 from the world. */
 export const CARD_BR = 3;
 export const CARD_WORLD = 1;
 export const SONG_POINTS: Record<SongKind, number> = { br: 10, world: 15 };
-/** Bônus de rapidez de quem acerta (1 a 5, proporcional ao tempo que sobrou). */
+/** Speed bonus for whoever guesses (1 to 5, proportional to the time left). */
 export const MAX_SPEED_BONUS = 5;
 export const MAX_GUESS_CHARS = 60;
-/** Quantos chutes do turno a sala guarda (os mais antigos saem). */
+/** How many guesses of the turn the room keeps (the oldest drop out). */
 export const MAX_GUESSES_KEPT = 30;
 
 type Rng = () => number;
 
 export interface MimicaStats {
-  /** Músicas que EU acertei como chutador. */
+  /** Songs that I guessed as a guesser. */
   guessed: number;
-  /** Chutes meus que erraram. */
+  /** My guesses that were wrong. */
   wrong: number;
-  /** Mímicas que EU fiz. */
+  /** Mimes that I performed. */
   mimed: number;
-  /** Das minhas mímicas, as que a mesa acertou. */
+  /** Of my mimes, the ones the table guessed. */
   solvedMimes: number;
-  /** Das minhas mímicas, as que ninguém acertou. */
+  /** Of my mimes, the ones nobody guessed. */
   failedMimes: number;
 }
 export const emptyStats = (): MimicaStats => ({ guessed: 0, wrong: 0, mimed: 0, solvedMimes: 0, failedMimes: 0 });
@@ -66,7 +66,7 @@ export interface MimicaPlayer {
 }
 
 export interface Guess {
-  /** Número do chute no turno (o que "aceitar" aponta). */
+  /** Guess number within the turn (what "accept" points to). */
   n: number;
   by: string;
   text: string;
@@ -78,17 +78,17 @@ export type TurnStatus = "picking" | "miming" | "solved" | "timeout" | "skipped"
 export interface Turn {
   n: number;
   mimerId: string;
-  /** As 4 músicas da carta (ids) — SEGREDO de quem faz a mímica. */
+  /** The 4 songs on the card (ids), SECRET of the mime performer. */
   card: number[];
-  /** A escolhida — SEGREDO de quem faz a mímica até o turno acabar. */
+  /** The chosen one, SECRET of the mime performer until the turn ends. */
   songId: number | null;
   guesses: Guess[];
   nextGuess: number;
-  /** 1 = a primeira letra de cada palavra já apareceu. */
+  /** 1 = the first letter of each word has already appeared. */
   hint: 0 | 1;
   status: TurnStatus;
   solvedBy: string | null;
-  /** Quando cada pessoa chutou pela última vez (relógio do servidor). */
+  /** When each person last guessed (server clock). */
   lastGuessAt: Record<string, number>;
 }
 
@@ -112,17 +112,17 @@ export interface MimicaState {
   phase: MimicaPhase;
   players: MimicaPlayer[];
   hostId: string | null;
-  /** Quantas vezes cada pessoa faz a mímica. */
+  /** How many times each person does the mime. */
   rounds: number;
-  /** Turno atual (1…totalTurns); 0 no lobby. */
+  /** Current turn (1…totalTurns); 0 in the lobby. */
   turnNo: number;
   totalTurns: number;
   turn: Turn | null;
-  /** Até quando (relógio do servidor, ms) vale a escolha / a mímica; 0 = sem contagem. */
+  /** Until when (server clock, ms) the pick / the mime is valid; 0 = no countdown. */
   deadline: number;
-  /** Quando a dica aparece (relógio do servidor); 0 = não há dica pendente. */
+  /** When the hint appears (server clock); 0 = no hint pending. */
   hintAt: number;
-  /** Músicas que já saíram numa carta: não repetem enquanto houver outras do mesmo lado. */
+  /** Songs that have already appeared on a card: they do not repeat while others on the same side remain. */
   used: number[];
   events: MimicaEvent[];
   eventSeq: number;
@@ -193,7 +193,7 @@ export function setPlayerConnected(state: MimicaState, id: string, connected: bo
   return { ...state, players: state.players.map((p) => (p.id === id ? { ...p, connected } : p)) };
 }
 
-/** Tira do lobby; numa partida rolando só marca como desconectado (a vez dele é pulada). */
+/** Removes from the lobby; in a match in progress it only marks as disconnected (their turn is skipped). */
 export function removePlayer(state: MimicaState, id: string): MimicaState {
   if (state.phase !== "lobby") return setPlayerConnected(state, id, false);
   const players = state.players.filter((p) => p.id !== id);
@@ -210,7 +210,7 @@ export function canStart(state: MimicaState): boolean {
   return state.phase === "lobby" && state.players.length >= MIN_PLAYERS;
 }
 
-// ── Peças do jogo ───────────────────────────────────────────────────────────
+// ── Game pieces ─────────────────────────────────────────────────────────────
 
 const shuffled = <T>(items: T[], rng: Rng): T[] => {
   const out = [...items];
@@ -221,7 +221,7 @@ const shuffled = <T>(items: T[], rng: Rng): T[] => {
   return out;
 };
 
-/** Sorteia `count` músicas de um lado que ainda não saíram (se faltar, o lado todo volta pro baralho). */
+/** Draws `count` songs from one side that have not appeared yet (if there are not enough, the whole side goes back into the deck). */
 function takeFrom(kind: SongKind, count: number, used: Set<number>, rng: Rng): number[] {
   const pool = IDS_BY_KIND[kind];
   let free = pool.filter((id) => !used.has(id));
@@ -238,7 +238,7 @@ function takeFrom(kind: SongKind, count: number, used: Set<number>, rng: Rng): n
   return picked;
 }
 
-/** Monta a carta: 3 músicas do Brasil e 1 do mundo, em ordem embaralhada. */
+/** Builds the card: 3 songs from Brazil and 1 from the world, in shuffled order. */
 export function drawCard(usedIds: number[], rng: Rng): { card: number[]; used: number[] } {
   const used = new Set(usedIds);
   const card = shuffled([...takeFrom("br", CARD_BR, used, rng), ...takeFrom("world", CARD_WORLD, used, rng)], rng);
@@ -247,7 +247,7 @@ export function drawCard(usedIds: number[], rng: Rng): { card: number[]; used: n
 
 export const mimerOf = (state: MimicaState): MimicaPlayer | undefined => state.players.find((p) => p.id === state.turn?.mimerId);
 
-/** A música escolhida do turno (undefined enquanto ninguém escolheu). */
+/** The turn's chosen song (undefined while nobody has chosen). */
 export const chosenSong = (state: MimicaState): Song | undefined => songOf(state.turn?.songId);
 
 const bump = (stats: Record<string, MimicaStats> | undefined, id: string, field: keyof MimicaStats, by = 1) => ({
@@ -257,7 +257,7 @@ const bump = (stats: Record<string, MimicaStats> | undefined, id: string, field:
 
 const addScore = (players: MimicaPlayer[], id: string | null, points: number) => players.map((p) => (p.id === id ? { ...p, score: p.score + points } : p));
 
-/** Abre o turno `n`: quem faz a mímica (rodízio na ordem da sala) tem PICK_MS pra escolher da carta. */
+/** Opens turn `n`: the mime performer (rotating in room order) has PICK_MS to pick from the card. */
 function beginTurn(state: MimicaState, n: number, rng: Rng, now: number): MimicaState {
   const mimer = state.players[(n - 1) % state.players.length];
   const { card, used } = drawCard(state.used, rng);
@@ -295,7 +295,7 @@ export function startGame(state: MimicaState, rng: Rng = Math.random, now = 0): 
   );
 }
 
-/** Volta pro lobby depois da partida (revanche), mantendo quem segue conectado. */
+/** Goes back to the lobby after the match (rematch), keeping whoever is still connected. */
 export function returnToLobby(state: MimicaState): MimicaState {
   const players = state.players.filter((p) => p.connected).map((p) => ({ ...p, score: 0 }));
   return {
@@ -314,9 +314,9 @@ export function returnToLobby(state: MimicaState): MimicaState {
   };
 }
 
-// ── Escolher a música ──────────────────────────────────────────────────────
+// ── Picking the song ───────────────────────────────────────────────────────
 
-/** Quem faz a mímica escolhe uma das músicas da carta: a mímica começa e o relógio corre. `auto` = o servidor escolheu por falta de tempo. */
+/** The mime performer picks one of the card's songs: the mime starts and the clock runs. `auto` = the server picked because time ran out. */
 export function pickSong(state: MimicaState, playerId: string, songId: number, now: number, auto = false): Result {
   const turn = state.turn;
   if (state.phase !== "picking" || !turn) return fail("not_picking");
@@ -336,20 +336,20 @@ export function pickSong(state: MimicaState, playerId: string, songId: number, n
   });
 }
 
-/** Estourou o tempo da escolha: o servidor escolhe uma da carta por quem não escolheu. */
+/** The pick time ran out: the server picks one from the card on behalf of whoever did not. */
 export function autoPick(state: MimicaState, rng: Rng, now: number): Result {
   const turn = state.turn;
   if (state.phase !== "picking" || !turn) return fail("not_picking");
   return pickSong(state, turn.mimerId, turn.card[Math.floor(rng() * turn.card.length)], now, true);
 }
 
-// ── Chutar ─────────────────────────────────────────────────────────────────
+// ── Guessing ───────────────────────────────────────────────────────────────
 
 function closeTurn(state: MimicaState, turn: Turn, patch: Partial<MimicaState>): MimicaState {
   return { ...state, ...patch, turn, phase: "turn_end", deadline: 0, hintAt: 0 };
 }
 
-/** Alguém acertou (chute que bateu, ou chute que quem faz a mímica aceitou): o turno acaba e os pontos saem. */
+/** Someone guessed (a guess that matched, or one the mime performer accepted): the turn ends and the points go out. */
 function solve(state: MimicaState, turn: Turn, guess: Guess, now: number, accepted: boolean): MimicaState {
   const song = songOf(turn.songId)!;
   const base = SONG_POINTS[song.kind];
@@ -373,7 +373,7 @@ function solve(state: MimicaState, turn: Turn, guess: Guess, now: number, accept
   return closeTurn(state, { ...turn, guesses: guesses.slice(-MAX_GUESSES_KEPT), status: "solved", solvedBy: guess.by }, { players, stats, events: [event], eventSeq: state.eventSeq + 1 });
 }
 
-/** Chute de título de quem está na mesa (menos quem faz a mímica). Acertou, o turno acaba; errou, o chute fica à mostra. */
+/** Title guess from someone at the table (except the mime performer). If right, the turn ends; if wrong, the guess is shown. */
 export function submitGuess(state: MimicaState, playerId: string, rawText: string, now: number): Result {
   const turn = state.turn;
   if (state.phase !== "miming" || !turn || turn.songId === null) return fail("not_miming");
@@ -405,7 +405,7 @@ export function submitGuess(state: MimicaState, playerId: string, rawText: strin
   });
 }
 
-/** Quem faz a mímica aceita um chute que o servidor recusou (grafia diferente, apelido): vale como acerto. */
+/** The mime performer accepts a guess the server rejected (different spelling, nickname): it counts as a hit. */
 export function acceptGuess(state: MimicaState, playerId: string, n: number, now: number): Result {
   const turn = state.turn;
   if (state.phase !== "miming" || !turn || turn.songId === null) return fail("not_miming");
@@ -415,9 +415,9 @@ export function acceptGuess(state: MimicaState, playerId: string, n: number, now
   return ok(solve(state, turn, guess, now, true));
 }
 
-// ── Dica, fim do tempo, desistir, pular ─────────────────────────────────────
+// ── Hint, time up, give up, skip ────────────────────────────────────────
 
-/** Metade do tempo: a primeira letra de cada palavra aparece nas casinhas. */
+/** Halfway through the time: the first letter of each word appears in the boxes. */
 export function showHint(state: MimicaState): Result {
   const turn = state.turn;
   if (state.phase !== "miming" || !turn || turn.hint === 1) return fail("no_hint");
@@ -438,20 +438,20 @@ function failTurn(state: MimicaState, gaveUp: boolean): MimicaState {
   );
 }
 
-/** Acabou o tempo da mímica e ninguém acertou. */
+/** The mime time ran out and nobody guessed. */
 export function timeoutMime(state: MimicaState): Result {
   if (state.phase !== "miming" || !state.turn || state.turn.songId === null) return fail("not_miming");
   return ok(failTurn(state, false));
 }
 
-/** Quem faz a mímica desiste: o turno acaba sem pontos, e a música é revelada. */
+/** The mime performer gives up: the turn ends with no points, and the song is revealed. */
 export function giveUp(state: MimicaState, playerId: string): Result {
   if (state.phase !== "miming" || !state.turn || state.turn.songId === null) return fail("not_miming");
   if (playerId !== state.turn.mimerId) return fail("not_mimer");
   return ok(failTurn(state, true));
 }
 
-/** Quem devia fazer a mímica caiu da conexão: o turno é pulado, sem castigo. */
+/** Whoever should do the mime dropped the connection: the turn is skipped, with no penalty. */
 export function skipTurn(state: MimicaState): Result {
   const turn = state.turn;
   if ((state.phase !== "picking" && state.phase !== "miming") || !turn) return fail("not_playing");
@@ -465,7 +465,7 @@ export function skipTurn(state: MimicaState): Result {
   );
 }
 
-// ── Próximo turno e fim ────────────────────────────────────────────────────
+// ── Next turn and end ──────────────────────────────────────────────────────
 
 function finishGame(state: MimicaState): MimicaState {
   const standings: Standing[] = state.players
@@ -474,13 +474,13 @@ function finishGame(state: MimicaState): MimicaState {
   return { ...state, phase: "game_over", deadline: 0, hintAt: 0, winnerId: standings[0].playerId, standings, events: [], eventSeq: state.eventSeq + 1 };
 }
 
-/** Da mímica parada na mesa pro próximo turno — ou pro fim do jogo. */
+/** From the mime standing at the table to the next turn, or to the end of the game. */
 export function advanceTurn(state: MimicaState, rng: Rng, now: number): Result {
   if (state.phase !== "turn_end" || !state.turn) return fail("not_turn_end");
   return ok(state.turnNo < state.totalTurns ? beginTurn(state, state.turnNo + 1, rng, now) : finishGame(state));
 }
 
-// ── O que os clientes enxergam ─────────────────────────────────────────────
+// ── What the clients see ───────────────────────────────────────────────────
 
 export interface MimicaPlayerView {
   id: string;
@@ -514,15 +514,15 @@ export interface MimicaView {
   totalTurns: number;
   mimerId: string | null;
   status: TurnStatus | null;
-  /** A carta (4 músicas) — só pra quem faz a mímica, enquanto escolhe. */
+  /** The card (4 songs), only for the mime performer, while they pick. */
   card: SongView[] | null;
-  /** A música — só pra quem faz a mímica durante a mímica e, pra todo mundo, quando o turno acaba. */
+  /** The song, only for the mime performer during the mime and, for everyone, when the turn ends. */
   song: SongView | null;
-  /** Brasil ou mundo: todo mundo sabe depois da escolha. */
+  /** Brazil or world: everyone knows after the pick. */
   kind: SongKind | null;
-  /** Quanto vale a música escolhida. */
+  /** How much the chosen song is worth. */
   worth: number | null;
-  /** Letra onde já foi revelada, " "/pontuação como estão, null onde está escondida. Vazio enquanto ninguém escolheu. */
+  /** Letter where already revealed, " "/punctuation as they are, null where hidden. Empty while nobody has picked. */
   pattern: (string | null)[];
   hint: 0 | 1;
   guesses: GuessView[];
@@ -538,14 +538,14 @@ export interface MimicaView {
 
 const songView = (s: Song): SongView => ({ id: s.id, title: s.title, artist: s.artist, kind: s.kind, points: SONG_POINTS[s.kind] });
 
-/** A visão de `viewerId` (null = quem só assiste): a carta e a música são segredo de quem faz a mímica até o turno acabar. */
+/** The view of `viewerId` (null = someone just watching): the card and the song are the mime performer's secret until the turn ends. */
 export function toView(state: MimicaState, viewerId: string | null): MimicaView {
   const turn = state.turn;
   const song = songOf(turn?.songId);
   const finished = !!turn && (turn.status === "solved" || turn.status === "timeout" || turn.status === "skipped");
   const isMimer = !!turn && viewerId !== null && viewerId === turn.mimerId;
   const seesSong = !!song && (finished || (isMimer && turn.status === "miming"));
-  // Os eventos que carregam o título só existem com o turno encerrado — quem não pode ver a música (um evento antigo, uma sala restaurada) recebe o evento sem ela.
+  // The events that carry the title only exist once the turn is over: whoever cannot see the song (an old event, a restored room) receives the event without it.
   const events = state.events.map((e): MimicaEvent => {
     if (finished) return e;
     if (e.t === "solved" || e.t === "timeout") return { ...e, title: "", artist: "" };

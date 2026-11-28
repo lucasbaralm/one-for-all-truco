@@ -22,7 +22,7 @@ function setup(seed = 1, speed?: number) {
   return { ctl, clock, changes, kicked };
 }
 
-/** Sala com `names` (o 1º é o host e faz a 1ª mímica), na fase de escolha. */
+/** Room with `names` (the 1st is the host and does the 1st mime), in the picking phase. */
 function started(names = ["ana", "bia", "caio"], rounds = 2, speed?: number) {
   const kit = setup(1, speed);
   for (const n of names) kit.ctl.dispatch(n, { type: "join", name: n.toUpperCase() });
@@ -31,7 +31,7 @@ function started(names = ["ana", "bia", "caio"], rounds = 2, speed?: number) {
   return kit;
 }
 
-/** Igual a `started`, mas a ana já escolheu uma música (a de título dado) e a mímica está rolando. */
+/** Same as `started`, but ana has already picked a song (the one with the given title) and the mime is underway. */
 function miming_(title = "Lapada Dela", names = ["ana", "bia", "caio"], rounds = 2) {
   const kit = started(names, rounds);
   const song = songNamed(title);

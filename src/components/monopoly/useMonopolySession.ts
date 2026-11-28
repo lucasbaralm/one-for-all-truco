@@ -11,11 +11,11 @@ import { FloatingEmoji, PartyUser, RoomStatus, useFloatingEmojis, usePartyRoom }
 import { EDITION_UI } from "./edition-ui";
 import type { EditionId } from "@/lib/monopoly/editions";
 
-// Sessão do Monopoly / Banco Imobiliário: a MINHA visão da sala (o que eu posso fazer agora vem
-// pronto do servidor, em `view.me`), quem sou eu e como mandar ações — tudo via o room server
-// (party/monopoly.ts), inclusive nas partidas contra bots. O histórico é montado aqui, a cada
-// mensagem que chega (e não num efeito da tela): duas jogadas seguidas, antes de a tela redesenhar,
-// não podem deixar linhas pra trás.
+// Monopoly / Banco Imobiliário session: MY view of the room (what I can do now comes
+// ready from the server, in `view.me`), who I am and how to send actions, all via the room server
+// (party/monopoly.ts), including in matches against bots. The history is built here, on each
+// message that arrives (and not in a screen effect): two moves in a row, before the screen redraws,
+// cannot leave lines behind.
 
 export interface MonopolySession {
   edition: EditionId;
@@ -23,18 +23,18 @@ export interface MonopolySession {
   me: string;
   status: RoomStatus;
   send: (message: MonoClientMessage) => void;
-  /** Código do último erro devolvido pelo servidor. */
+  /** Code of the last error returned by the server. */
   error: string | null;
   clearError: () => void;
   emojis: FloatingEmoji[];
   sendEmoji: (emoji: string) => void;
-  /** Linhas do histórico da partida. */
+  /** Lines of the match history. */
   feed: ReturnType<typeof useEventFeed>["entries"];
-  /** Revanche: volta pro lobby da sala (e, contra bots, já começa outra partida). */
+  /** Rematch: goes back to the room lobby (and, against bots, already starts another match). */
   playAgain: () => void;
 }
 
-/** Só eu de gente de verdade na sala (o resto são bots). */
+/** Only me as a real person in the room (the rest are bots). */
 export function isSoloVsBots(view: MonoView | null, me: string): boolean {
   if (!view) return false;
   const humans = view.players.filter((p) => !p.bot);
@@ -47,7 +47,7 @@ export function useMonopolySession(edition: EditionId, roomId: string, user: Par
   const { emojis, push: pushEmoji } = useFloatingEmojis();
   const { entries, push: pushFeed, reset: resetFeed } = useEventFeed();
   const lastView = useRef<MonoView | null>(null);
-  // Ref (não state): duas mensagens "state" seguidas não podem montar a partida duas vezes.
+  // Ref (not state): two "state" messages in a row must not set up the match twice.
   const setupDone = useRef(false);
 
   const { status, send } = usePartyRoom<MonoServerMessage>({
@@ -62,7 +62,7 @@ export function useMonopolySession(edition: EditionId, roomId: string, user: Par
         if (d.reset) resetFeed(d.items);
         else pushFeed(d.items);
         setView(v);
-        // Sala "contra bots" recém-criada: o dono monta a partida uma única vez.
+        // Newly created "against bots" room: the owner sets up the match a single time.
         if (setup && !setupDone.current && isFreshRoomOf(v, user.name)) {
           setupDone.current = true;
           for (const m of botsSetupMessages(setup)) reply(m);

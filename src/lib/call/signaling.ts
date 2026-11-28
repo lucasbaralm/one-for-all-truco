@@ -1,12 +1,12 @@
-// Sinalização da videochamada (WebRTC): as mensagens que as pessoas trocam, POR DENTRO do WebSocket da sala, pra
-// combinar a conexão direta de vídeo e áudio. O servidor da sala (party/game-room.ts) só entrega cada mensagem
-// pra pessoa certa; o vídeo e o áudio em si NÃO passam por ele — vão direto de um navegador pro outro.
+// Videocall signaling (WebRTC): the messages people exchange, INSIDE the room's WebSocket, to
+// agree on the direct video and audio connection. The room server (party/game-room.ts) just delivers each message
+// to the right person; the video and audio themselves do NOT go through it, they go straight from one browser to the other.
 //
-// Cada par de pessoas tem UMA conexão, e quem manda a oferta é sempre o mesmo lado do par (o de menor id): assim
-// os dois nunca oferecem ao mesmo tempo. Quem entra na chamada avisa todo mundo com "hello"; quem já estava nela
-// responde com "hello" de resposta e a conexão do par se monta.
+// Each pair of people has ONE connection, and whoever sends the offer is always the same side of the pair (the lower id): this way
+// the two never offer at the same time. Whoever joins the call tells everyone with "hello"; whoever was already in it
+// replies with a reply "hello" and the pair's connection is set up.
 
-/** Um candidato ICE como ele viaja pela rede (o mesmo formato do RTCIceCandidateInit, sem depender das tipagens de DOM — o servidor da sala também importa este arquivo). */
+/** An ICE candidate as it travels over the network (the same format as RTCIceCandidateInit, without depending on DOM typings, the room server also imports this file). */
 export interface IceCandidate {
   candidate?: string;
   sdpMid?: string | null;
@@ -15,36 +15,36 @@ export interface IceCandidate {
 }
 
 export type CallSignal =
-  /** Entrei na chamada. `reply` = é a resposta a um "hello" que recebi (não se responde de volta). */
+  /** I joined the call. `reply` = it is the reply to a "hello" I received (it is not replied to back). */
   | { kind: "hello"; reply?: boolean }
   | { kind: "offer"; sdp: string }
   | { kind: "answer"; sdp: string }
-  /** Um caminho possível pra conexão (candidato ICE). */
+  /** A possible path for the connection (ICE candidate). */
   | { kind: "ice"; candidate: IceCandidate }
-  /** Saí da chamada. */
+  /** I left the call. */
   | { kind: "bye" }
-  /** Meu microfone / minha câmera estão ligados? (o vídeo desligado vira o avatar, em vez de uma tela preta). */
+  /** Is my microphone / camera on? (video off becomes the avatar, instead of a black screen). */
   | { kind: "media"; mic: boolean; cam: boolean };
 
-/** O que chega do servidor: o remetente (identidade verificada) e o sinal. */
+/** What arrives from the server: the sender (verified identity) and the signal. */
 export interface RtcMessage {
   type: "rtc";
   from: string;
   signal: CallSignal;
 }
 
-/** Um SDP com vídeo e áudio tem uns 5 KB; passou muito disso, não é SDP. */
+/** An SDP with video and audio is about 5 KB; well past that, it is not an SDP. */
 const MAX_SDP = 20_000;
 const MAX_CANDIDATE = 2_000;
 
-/** Quem manda a oferta num par: o de menor id (a comparação é a mesma nos dois lados). */
+/** Who sends the offer in a pair: the lower id (the comparison is the same on both sides). */
 export function isOfferer(me: string, peer: string): boolean {
   return me < peer;
 }
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 
-/** Lê um sinal que veio da rede: devolve um objeto limpo (só os campos conhecidos) ou null se não presta. */
+/** Reads a signal that came from the network: returns a clean object (only the known fields) or null if it is no good. */
 export function parseSignal(raw: unknown): CallSignal | null {
   if (!isRecord(raw) || typeof raw.kind !== "string") return null;
   switch (raw.kind) {
@@ -71,7 +71,7 @@ export function parseSignal(raw: unknown): CallSignal | null {
   }
 }
 
-/** Lê a mensagem "rtc" inteira que o servidor mandou. */
+/** Reads the whole "rtc" message the server sent. */
 export function parseRtcMessage(raw: unknown): RtcMessage | null {
   if (!isRecord(raw) || raw.type !== "rtc" || typeof raw.from !== "string" || !raw.from) return null;
   const signal = parseSignal(raw.signal);

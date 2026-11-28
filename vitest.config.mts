@@ -1,8 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-// Só o necessário: o alias "@/" do tsconfig (os componentes importam por ele) e
-// onde procurar testes. Todo o resto é o padrão do vitest (ambiente node).
+// Only what is necessary: the "@/" alias from tsconfig (components import through it) and
+// where to look for tests. Everything else is the vitest default (node environment).
 export default defineConfig({
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },

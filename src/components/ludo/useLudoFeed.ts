@@ -8,7 +8,7 @@ import { LUDO_COLORS } from "./colors";
 
 const hex = (color: keyof typeof LUDO_COLORS) => LUDO_COLORS[color].main;
 
-/** Histórico do Ludo: a cada estado que a animação acabou de mostrar, registra o que mudou. */
+/** Ludo history: for each state the animation just showed, records what changed. */
 export function useLudoFeed(shown: LudoState | null, me: string) {
   const feed = useEventFeed();
   const prev = useRef<LudoState | null>(null);

@@ -1,9 +1,9 @@
-// O baralho do Uno (108 cartas) e o que diz se uma carta pode ser jogada em cima
-// de outra. Cada carta física tem um id fixo (0–107): o servidor e as telas só
-// trocam ids — e a mão de cada jogador é segredo do servidor (engine.toView).
+// The Uno deck (108 cards) and what says whether a card can be played on top
+// of another. Each physical card has a fixed id (0 to 107): the server and the screens only
+// exchange ids, and each player's hand is a server secret (engine.toView).
 //
-// Por cor: um 0, dois de cada 1–9, dois Pular, dois Inverter, dois +2 (25 cartas × 4)
-// + 4 Coringas + 4 Coringas +4.
+// Per color: one 0, two of each 1 to 9, two Skip, two Reverse, two +2 (25 cards × 4)
+// + 4 Wilds + 4 Wild +4s.
 
 export type UnoColor = "red" | "yellow" | "green" | "blue";
 export const UNO_COLORS: readonly UnoColor[] = ["red", "yellow", "green", "blue"];
@@ -13,9 +13,9 @@ export type UnoKind = "number" | "skip" | "reverse" | "draw2" | "wild" | "wild4"
 export interface UnoCard {
   id: number;
   kind: UnoKind;
-  /** null nos coringas (a cor vale a que o jogador escolher ao jogar). */
+  /** null on wilds (the color is whatever the player chooses when playing). */
   color: UnoColor | null;
-  /** Só nas cartas de número. */
+  /** Only on number cards. */
   value: number | null;
 }
 
@@ -46,9 +46,9 @@ export const cardOf = (id: number): UnoCard => DECK[id];
 export const isWild = (card: UnoCard) => card.kind === "wild" || card.kind === "wild4";
 
 /**
- * A carta combina com o topo? Coringa sempre combina (o +4 tem uma regra a mais,
- * que depende da mão: ver engine.legalCards); as outras combinam pela cor atual,
- * pelo mesmo número ou pelo mesmo símbolo (Pular em Pular...).
+ * Does the card match the top? A Wild always matches (the +4 has one more rule,
+ * which depends on the hand: see engine.legalCards); the others match by current color,
+ * same number or same symbol (Skip on Skip...).
  */
 export function matches(card: UnoCard, top: UnoCard, currentColor: UnoColor): boolean {
   if (isWild(card)) return true;
@@ -57,7 +57,7 @@ export function matches(card: UnoCard, top: UnoCard, currentColor: UnoColor): bo
   return card.kind === top.kind;
 }
 
-/** Pontos da carta que sobra na mão (placar do fim de jogo). */
+/** Points of the card left in hand (end-of-game scoreboard). */
 export function cardPoints(card: UnoCard): number {
   if (card.kind === "number") return card.value ?? 0;
   return isWild(card) ? 50 : 20;
@@ -65,7 +65,7 @@ export function cardPoints(card: UnoCard): number {
 
 const KIND_RANK: Record<UnoKind, number> = { number: 0, skip: 1, reverse: 2, draw2: 3, wild: 4, wild4: 5 };
 
-/** Ordem da mão na tela: por cor (coringas no fim), números antes dos símbolos, e pelo número. */
+/** Hand order on screen: by color (wilds last), numbers before symbols, and by number. */
 export function compareCards(a: number, b: number): number {
   const ca = cardOf(a);
   const cb = cardOf(b);

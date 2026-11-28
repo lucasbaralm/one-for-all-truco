@@ -5,12 +5,12 @@ import { motion } from "framer-motion";
 import { TIMING } from "@/lib/ludo/timing";
 import type { ColorTokens } from "./colors";
 
-// Dado 3D de verdade (um cubo CSS com 6 faces): ao rolar ele gira e cai já na
-// face certa — o servidor decide o valor, aqui só se desenha o giro até ele.
-// Faces opostas somam 7. O cubo usa o tamanho de `--dice` (definido por quem
-// o coloca), então o mesmo componente serve pro painel pequeno e pro grande.
+// A real 3D die (a CSS cube with 6 faces): when rolling it spins and lands on the
+// right face; the server decides the value, here only the spin up to it is drawn.
+// Opposite faces add up to 7. The cube uses the size of `--dice` (set by whoever
+// places it), so the same component serves the small panel and the big one.
 
-// Rotação do cubo que deixa cada valor virado pra frente.
+// Rotation of the cube that leaves each value facing front.
 const ORIENTATION: Record<number, { x: number; y: number }> = {
   1: { x: 0, y: 0 },
   2: { x: 0, y: -90 },
@@ -20,7 +20,7 @@ const ORIENTATION: Record<number, { x: number; y: number }> = {
   6: { x: 0, y: 180 },
 };
 
-// Transformação de cada face em relação à frente do cubo.
+// Transform of each face relative to the front of the cube.
 const FACE: Record<number, string> = {
   1: "",
   6: "rotateY(180deg)",
@@ -30,7 +30,7 @@ const FACE: Record<number, string> = {
   4: "rotateX(-90deg)",
 };
 
-// Posições dos pontinhos numa grade 3x3 (coluna, linha).
+// Positions of the dots on a 3x3 grid (column, row).
 const PIPS: Record<number, [number, number][]> = {
   1: [[1, 1]],
   2: [[0, 0], [2, 2]],
@@ -67,10 +67,10 @@ function Face({ value }: { value: number }) {
 }
 
 interface LudoDiceProps {
-  /** Valor rolado (null = ainda não rolou nesta jogada). */
+  /** Rolled value (null = has not rolled yet this turn). */
   value: number | null;
   rolling: boolean;
-  /** Muda a cada rolada: faz o cubo dar voltas novas até a próxima face. */
+  /** Changes on every roll: makes the cube take new turns until the next face. */
   rollKey: number;
   canRoll: boolean;
   onRoll?: () => void;
@@ -78,13 +78,13 @@ interface LudoDiceProps {
 }
 
 export function LudoDice({ value, rolling, rollKey, canRoll, onRoll, color }: LudoDiceProps) {
-  // Mantém a última face enquanto não há valor novo (o cubo não "zera").
+  // Keeps the last face while there is no new value (the cube does not "reset").
   const [lastValue, setLastValue] = useState(1);
   if (value && value !== lastValue) setLastValue(value);
   const face = value ?? lastValue;
   const o = ORIENTATION[face];
 
-  // 720°/1080° a mais por rolada: o cubo sempre gira pra frente e cai na face certa.
+  // 720°/1080° extra per roll: the cube always spins forward and lands on the right face.
   const rx = o.x + 720 * rollKey;
   const ry = o.y + 1080 * rollKey;
 

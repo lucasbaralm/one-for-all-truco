@@ -1,14 +1,14 @@
 {
-  // Worker dos room servers (PartyServer em cima de Durable Objects). Dev: `npm run party:dev`
-  // (porta 1999, a mesma de antes); deploy: `npm run party:deploy`.
+  // Worker for the room servers (PartyServer on top of Durable Objects). Dev: `npm run party:dev`
+  // (port 1999, the same as before); deploy: `npm run party:deploy`.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "fodinha-party",
   "main": "worker/index.ts",
   "compatibility_date": "2025-09-01",
   "compatibility_flags": ["nodejs_compat"],
 
-  // Um binding por jogo. O NOME do binding vira o segmento da URL (/parties/ludo/<sala>),
-  // então não renomeie sem trocar o `party:` no cliente.
+  // One binding per game. The binding NAME becomes the URL segment (/parties/ludo/<sala>),
+  // so don't rename it without changing `party:` on the client.
   "durable_objects": {
     "bindings": [
       { "name": "Main", "class_name": "Main" },
@@ -18,23 +18,26 @@
       { "name": "Forca", "class_name": "Forca" },
       { "name": "Mimica", "class_name": "Mimica" },
       { "name": "Monopoly", "class_name": "Monopoly" },
-      { "name": "Banco", "class_name": "Banco" }
+      { "name": "Banco", "class_name": "Banco" },
+      { "name": "Domino", "class_name": "Domino" },
+      { "name": "Adedonha", "class_name": "Adedonha" }
     ]
   },
-  // Cada classe nova entra numa migração nova (v2, v3...) — nunca edite a v1 depois do deploy.
+  // Each new class goes into a new migration (v2, v3...); never edit v1 after the deploy.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Main", "Ludo", "Dobble", "Uno", "Forca"] },
     { "tag": "v2", "new_sqlite_classes": ["Mimica"] },
-    { "tag": "v3", "new_sqlite_classes": ["Monopoly", "Banco"] }
+    { "tag": "v3", "new_sqlite_classes": ["Monopoly", "Banco"] },
+    { "tag": "v4", "new_sqlite_classes": ["Domino", "Adedonha"] }
   ],
 
-  // SUPABASE_URL e SUPABASE_ANON_KEY NÃO ficam aqui:
-  //   • local: arquivo .dev.vars (modelo em .dev.vars.example);
-  //   • produção: `npx wrangler secret put SUPABASE_URL` e `... SUPABASE_ANON_KEY`.
+  // SUPABASE_URL and SUPABASE_ANON_KEY are NOT kept here:
+  //   • local: .dev.vars file (template in .dev.vars.example);
+  //   • production: `npx wrangler secret put SUPABASE_URL` and `... SUPABASE_ANON_KEY`.
   "observability": { "enabled": true },
 
-  // Todo dia às 12:00 UTC o Worker lê uma linha do Supabase (party/keepalive.ts): o plano gratuito pausa o projeto
-  // depois de uma semana sem atividade. Se a leitura falhar, a execução aparece como falha nos logs do Worker.
-  // Testar sem esperar: `wrangler dev --test-scheduled` e `curl "http://localhost:8787/__scheduled?cron=0+12+*+*+*"`.
+  // Every day at 12:00 UTC the Worker reads one row from Supabase (party/keepalive.ts): the free plan pauses the project
+  // after a week without activity. If the read fails, the run shows up as a failure in the Worker logs.
+  // Test without waiting: `wrangler dev --test-scheduled` and `curl "http://localhost:8787/__scheduled?cron=0+12+*+*+*"`.
   "triggers": { "crons": ["0 12 * * *"] }
 }

@@ -1,38 +1,38 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// REGISTRO DE TEMAS
+// THEME REGISTRY
 // ─────────────────────────────────────────────────────────────────────────────
-// Fonte única de tudo que um tema define: ícone/rótulo/cor do botão (seletor),
-// fundo da página e da mesa, camada escura por cima, versos das cartas e as
-// bordas das cartas abertas. ThemeProvider, ThemeSelector e PlayingCard só leem
-// daqui — para criar um tema novo basta soltar os arquivos em public/themes/ e
-// acrescentar UMA entrada em DEFS.
+// Single source of everything a theme defines: icon/label/color of the button (selector),
+// page and table background, dark overlay on top, card backs and the
+// borders of face-up cards. ThemeProvider, ThemeSelector and PlayingCard only read
+// from here: to create a new theme, just drop the files in public/themes/ and
+// add ONE entry to DEFS.
 //
-// Os ids dos temas antigos e a chave do localStorage ("fodinha_theme") não podem
-// mudar: quem já tem um tema salvo precisa reabri-lo igual.
+// The ids of the old themes and the localStorage key ("fodinha_theme") must not
+// change: whoever already has a theme saved must reopen it unchanged.
 
 export type ThemeGroup = "classico" | "hora-de-aventura" | "mais";
 
 interface ThemeShape {
   readonly id: string;
-  /** Nome em pt-BR (tooltip e leitores de tela). */
+  /** Name in pt-BR (tooltip and screen readers). */
   readonly label: string;
-  /** Emoji do botão no seletor. */
+  /** Emoji of the button in the selector. */
   readonly icon: string;
-  /** Classes Tailwind do botão quando o tema está ativo (literais, para o Tailwind enxergá-las). */
+  /** Tailwind classes of the button when the theme is active (literals, so Tailwind can see them). */
   readonly activeClass: string;
-  /** Imagem de fundo da página — e da mesa, recortada em círculo. */
+  /** Page background image, and the table's too, cropped to a circle. */
   readonly bg: string;
-  /** Camada escura por cima do fundo, para o jogo continuar legível. */
+  /** Dark layer over the background, so the game stays readable. */
   readonly overlay: `bg-black/${number}`;
-  /** Versos de carta; a carta N da mão usa cardBacks[N % cardBacks.length]. */
+  /** Card backs; card N of the hand uses cardBacks[N % cardBacks.length]. */
   readonly cardBacks: readonly string[];
-  /** Bordas da carta aberta: [naipe vermelho, naipe preto]. */
+  /** Face-up card borders: [red suit, black suit]. */
   readonly cardBorders: readonly [string, string];
   readonly group: ThemeGroup;
 }
 
 const DEFS = [
-  // ── Clássicos ──────────────────────────────────────────────────────────────
+  // ── Classics ──────────────────────────────────────────────────────────────
   {
     id: "aquarium",
     label: "Aquário",
@@ -156,7 +156,7 @@ const DEFS = [
   },
 
   // ── Hora de Aventura ───────────────────────────────────────────────────────
-  // (o "Doces" = Reino Doce e o "Aventura" = Huntress Wizard continuam nos clássicos)
+  // (the "Doces" = Reino Doce and "Aventura" = Huntress Wizard stay in the classics)
   {
     id: "bubbline",
     label: "Bubbline",
@@ -224,7 +224,7 @@ const DEFS = [
     group: "hora-de-aventura",
   },
 
-  // ── Mais temas ─────────────────────────────────────────────────────────────
+  // ── More themes ─────────────────────────────────────────────────────────────
   {
     id: "espaco",
     label: "Espaço",
@@ -299,47 +299,47 @@ export interface ThemeDef extends ThemeShape {
   readonly id: Theme;
 }
 
-/** Todos os temas, na ordem em que aparecem no seletor (grupo a grupo). */
+/** All the themes, in the order they appear in the selector (group by group). */
 export const THEMES: readonly ThemeDef[] = DEFS;
 
 export const ALL_THEMES: readonly Theme[] = THEMES.map((t) => t.id);
 
 export const DEFAULT_THEME: Theme = "aquarium";
 
-/** Os grupos do seletor, na ordem de exibição. */
+/** The selector groups, in display order. */
 export const THEME_GROUPS: readonly { id: ThemeGroup; label: string }[] = [
   { id: "classico", label: "Clássicos" },
   { id: "hora-de-aventura", label: "Hora de Aventura" },
   { id: "mais", label: "Mais temas" },
 ];
 
-/** O valor é o id de um tema que existe? */
+/** Is the value the id of a theme that exists? */
 export function isTheme(value: unknown): value is Theme {
   return typeof value === "string" && ALL_THEMES.some((id) => id === value);
 }
 
 /**
- * Tema salvo (localStorage) → tema a usar. Ausente, de um tema que não existe
- * mais ou de qualquer outro lixo: volta para o tema padrão.
+ * Saved theme (localStorage) → theme to use. Missing, from a theme that no
+ * longer exists or any other garbage: falls back to the default theme.
  */
 export function resolveTheme(saved: unknown): Theme {
   return isTheme(saved) ? saved : DEFAULT_THEME;
 }
 
-/** Definição de um tema pelo id; id desconhecido cai no tema padrão. */
+/** Definition of a theme by id; an unknown id falls back to the default theme. */
 export function themeById(id: string | null | undefined): ThemeDef {
   return THEMES.find((t) => t.id === id) ?? THEMES.find((t) => t.id === DEFAULT_THEME)!;
 }
 
-/** Os temas de um grupo, na ordem do registro. */
+/** The themes of a group, in registry order. */
 export function themesInGroup(group: ThemeGroup): ThemeDef[] {
   return THEMES.filter((t) => t.group === group);
 }
 
-/** Grupos já com seus temas, na ordem de exibição (só os que têm algum tema). */
+/** Groups with their themes, in display order (only those that have some theme). */
 export function groupedThemes(): { id: ThemeGroup; label: string; themes: ThemeDef[] }[] {
   return THEME_GROUPS.map((g) => ({ ...g, themes: themesInGroup(g.id) })).filter((g) => g.themes.length > 0);
 }
 
-/** Fundo de cada tema (a mesa de jogo usa a mesma imagem, recortada em círculo). */
+/** Background of each theme (the game table uses the same image, cropped to a circle). */
 export const THEME_BG: Record<string, string> = Object.fromEntries(THEMES.map((t) => [t.id, t.bg]));

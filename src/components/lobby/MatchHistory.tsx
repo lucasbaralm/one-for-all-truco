@@ -15,6 +15,8 @@ const BADGE: Record<Game, { label: string; className: string }> = {
   mimica: { label: "Mímica", className: "bg-pink-500/20 text-pink-300" },
   monopoly: { label: "Monopoly", className: "bg-emerald-500/20 text-emerald-300" },
   banco: { label: "Banco Imobiliário", className: "bg-lime-500/20 text-lime-300" },
+  domino: { label: "Dominó", className: "bg-amber-500/20 text-amber-200" },
+  adedonha: { label: "Adedonha", className: "bg-cyan-500/20 text-cyan-300" },
 };
 
 interface MatchRow {
@@ -33,7 +35,7 @@ export function MatchHistory({ game, limit = 5 }: { game?: Game; limit?: number 
     const load = async () => {
       let query = supabase.from("match_history").select("*").order("created_at", { ascending: false }).limit(limit);
       if (game && game !== "fodinha") query = query.like("room_id", `${PREFIX[game]}%`);
-      // Fodinha = tudo o que NÃO tem prefixo de outro jogo.
+      // Fodinha = everything that does NOT have another game's prefix.
       if (game === "fodinha") for (const g of PREFIXED_GAMES) query = query.not("room_id", "like", `${PREFIX[g]}%`);
       const { data } = await query;
       if (!cancelled && data) setHistory(data as MatchRow[]);

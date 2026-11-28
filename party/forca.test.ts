@@ -5,9 +5,9 @@ import { FORCA_VERSION, createLobby } from "../src/lib/forca/engine";
 import type { ForcaState, ForcaView } from "../src/lib/forca/engine";
 import { TIMING } from "../src/lib/forca/timing";
 
-// Room server da Forca de ponta a ponta com conexões de mentira: o que importa aqui é o que a
-// base não cobre — a palavra que o escolhedor digitou só chega nele (e em todo mundo quando a
-// rodada acaba), cada pessoa recebe a SUA visão, e `now` (relógio do servidor) vai junto.
+// End-to-end Forca room server with fake connections: what matters here is what the
+// base doesn't cover: the word the chooser typed only reaches them (and everyone when the
+// round ends), each person receives THEIR own view, and `now` (server clock) goes along.
 
 let history: { room_id: string; winner_name: string; players_summary: { name: string; score: number }[] }[] = [];
 
@@ -26,7 +26,7 @@ const view = (c: FakeConn) => msg(c)?.state;
 const ctlOf = (h: ReturnType<typeof makeHarness>) => (h.server as unknown as { controller: { state: ForcaState; resume(): void } }).controller;
 const allJson = (c: FakeConn) => c.sent.map((m) => JSON.stringify(m)).join("\n");
 
-/** Alice (host, escolhe a 1ª palavra), Bob e Carol na mesa, partida iniciada. */
+/** Alice (host, picks the 1st word), Bob and Carol at the table, game started. */
 async function threeHumans(rounds = 3) {
   const h = makeHarness(ForcaRoom);
   const alice = await h.connect("Alice");
@@ -99,7 +99,7 @@ describe("a palavra escolhida fica no servidor", () => {
 
   it("só o escolhedor recebe a palavra; os outros e o espectador recebem só o que foi revelado — em NENHUMA mensagem", async () => {
     const h = await threeHumans();
-    const dani = await h.connect("Dani"); // quarta pessoa: ainda dá pra entrar? a partida já começou → vira espectador
+    const dani = await h.connect("Dani"); // fourth person: can they still join? the game already started → becomes a spectator
     await h.say(dani, { type: "join", name: "Dani" });
     expect(dani.sent.pop()).toEqual({ type: "error", error: "game_in_progress" });
     await h.say(h.alice, { type: "choose_word", word: "casa de papel" });
@@ -109,10 +109,10 @@ describe("a palavra escolhida fica no servidor", () => {
       expect(view(c)!.word).toBeNull();
       expect(view(c)!.phase).toBe("playing");
       expect(view(c)!.pattern).toHaveLength(word.length);
-      expect(view(c)!.pattern.filter((ch) => ch === null)).toHaveLength(11); // as letras; os 2 espaços já aparecem
+      expect(view(c)!.pattern.filter((ch) => ch === null)).toHaveLength(11); // the letters; the 2 spaces already show
       expect(view(c)!.pattern.filter((ch) => ch === " ")).toHaveLength(2);
     }
-    // algumas jogadas: Bob acerta o A, Carol erra o Z
+    // a few plays: Bob hits the A, Carol misses the Z
     await h.say(h.bob, { type: "guess", letter: "a" });
     await h.say(h.carol, { type: "guess", letter: "z" });
     for (const c of [h.bob, h.carol, dani]) {
@@ -120,10 +120,10 @@ describe("a palavra escolhida fica no servidor", () => {
       expect(raw).not.toContain("PAPEL");
       expect(raw).not.toContain("CASA DE");
       expect(raw).not.toContain('"norm"');
-      expect(view(c)!.pattern[1]).toBe("A"); // o A foi chutado: aparece
-      expect(view(c)!.pattern[0]).toBeNull(); // o C não
+      expect(view(c)!.pattern[1]).toBe("A"); // the A was guessed: it shows
+      expect(view(c)!.pattern[0]).toBeNull(); // the C doesn't
     }
-    // o servidor guarda tudo (o storage nunca é lido por cliente)
+    // the server keeps everything (storage is never read by a client)
     await vi.waitFor(() => expect((h.store.get("state") as ForcaState).round?.word).toBe(word));
   });
 
@@ -157,7 +157,7 @@ describe("partida", () => {
     await h.say(h.alice, { type: "choose_word", word: "xícara" });
     await h.say(h.alice, { type: "guess", letter: "A" });
     expect(h.alice.sent.pop()).toEqual({ type: "error", error: "not_your_turn" });
-    await h.say(h.carol, { type: "guess", letter: "A" }); // a vez é do Bob
+    await h.say(h.carol, { type: "guess", letter: "A" }); // it's Bob's turn
     expect(h.carol.sent.pop()).toEqual({ type: "error", error: "not_your_turn" });
     const before = view(h.bob)!.eventSeq;
     await h.say(h.bob, { type: "guess", letter: "A" });
@@ -188,7 +188,7 @@ describe("partida", () => {
     h.drop(h.carol);
     const seq = ctl.state.eventSeq;
     vi.advanceTimersByTime(10 * TIMING.CHOOSE_MS);
-    expect(ctl.state.eventSeq).toBe(seq); // pausado: ninguém foi pulado
+    expect(ctl.state.eventSeq).toBe(seq); // paused: nobody was skipped
     const back = await h.connect("Alice");
     await h.say(back, { type: "join", name: "Alice" });
     expect(ctl.state.phase).toBe("choosing");
@@ -227,7 +227,7 @@ describe("salas salvas por uma versão antiga", () => {
     await h.server.onStart!();
     const alice = await h.connect("Alice");
     expect(view(alice)!.phase).toBe("playing");
-    expect(view(alice)!.word).toBe("GATO"); // é a escolhedora
+    expect(view(alice)!.word).toBe("GATO"); // she is the chooser
     expect(view(alice)!.players.every((p) => !p.connected)).toBe(true);
   });
 });
@@ -238,7 +238,7 @@ describe("fim de partida", () => {
     await h.say(h.alice, { type: "choose_word", word: "gato" });
     await h.say(h.bob, { type: "guess_word", word: "gato" });
     expect(view(h.bob)!.phase).toBe("round_end");
-    // a rodada fica na mesa e o jogo acaba sozinho
+    // the round stays on the table and the game ends by itself
     vi.useFakeTimers();
     ctlOf(h).resume();
     vi.advanceTimersByTime(TIMING.ROUND_END_MS + TIMING.LETTER_SETTLE_MS + 50);

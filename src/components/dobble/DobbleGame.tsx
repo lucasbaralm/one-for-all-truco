@@ -1,8 +1,6 @@
 "use client";
 
-/* Esta tela é, em grande parte, reação a eventos do servidor (contagem, rodada
-   ganha, erro, fim de jogo) que disparam som, aviso e animação — por isso os
-   efeitos abaixo atualizam estado. */
+/* This screen is largely a reaction to server events (countdown, won round,\n   mistake, game over) that trigger sound, notices and animation, which is why\n   the effects below update state. */
 /* eslint-disable react-hooks/set-state-in-effect */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -35,7 +33,7 @@ interface Box {
   h: number;
 }
 
-/** A carta que "voa" pro vencedor (Torre) ou do vencedor pro centro (Poço). */
+/** The card that "flies" to the winner (Torre) or from the winner to the center (Poço). */
 interface Flier {
   key: number;
   card: number;
@@ -49,7 +47,7 @@ const rectOf = (el: Element | null | undefined): Box | null => {
   return { left: r.left, top: r.top, w: r.width, h: r.height };
 };
 
-// Quanto tempo o destaque do símbolo achado fica antes de a carta voar.
+// How long the highlight on the found symbol stays before the card flies.
 const FLY_DELAY_MS = 650;
 
 interface DobbleGameProps {
@@ -69,7 +67,7 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
   const [showEmojis, setShowEmojis] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
-  /** 3, 2, 1 e 0 = "Já!" (null = sem contagem). */
+  /** 3, 2, 1 and 0 = "Já!" (null = no countdown). */
   const [count, setCount] = useState<number | null>(null);
   const [locked, setLocked] = useState(false);
   const [wrongMark, setWrongMark] = useState<{ key: number; symbol: number } | null>(null);
@@ -90,7 +88,7 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
   const mode = view?.mode;
   const myLock = view?.lockedUntil[me] ?? 0;
 
-  // ── contagem regressiva: 3, 2, 1, Já!
+  // ── countdown: 3, 2, 1, Já!
   useEffect(() => {
     if (phase === "countdown") {
       const show = (n: number) => {
@@ -110,12 +108,12 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
     setCount(null);
   }, [phase, round, gameNumber]);
 
-  // ── carta nova na mesa
+  // ── new card on the table
   useEffect(() => {
     if (phase === "playing" && (round ?? 0) > 1) sfx.deal();
   }, [phase, round]);
 
-  // ── alguém achou o símbolo: som, aviso e a carta voando
+  // ── someone found the symbol: sound, notice and the flying card
   const claimSeq = claim?.seq;
   useEffect(() => {
     if (phase !== "round_end" || !claim || !view) return;
@@ -127,11 +125,11 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
       const winnerBox = rectOf(mine ? mineRef.current : tileRefs.current.get(claim.playerId));
       if (!center || !winnerBox) return;
       if (view.mode === "tower") {
-        // O vencedor leva a carta do centro.
+        // The winner takes the center card.
         setFlier({ key: claim.seq, card: claim.centerCard, from: center, to: winnerBox });
         setHide("center");
       } else {
-        // O vencedor joga a carta dele no centro.
+        // The winner plays their card into the center.
         setFlier({ key: claim.seq, card: claim.handCard, from: winnerBox, to: center });
         if (mine) setHide("mine");
       }
@@ -153,22 +151,22 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
     return () => clearTimeout(t);
   }, [toast]);
 
-  // ── erro de símbolo: o meu faz a carta tremer e trava; o dos outros balança o cartão deles
+  // ── symbol mistake: mine makes the card shake and locks; other players' mistakes sway their card
   const seenWrong = useRef<number | null>(null);
   const wrongSeq = wrong?.seq;
   const viewReady = !!view;
   useEffect(() => {
     if (!viewReady) return;
-    // Erro que já estava lá quando a tela abriu (reconexão) não reage; o primeiro erro de verdade da partida reage.
+    // A mistake that was already there when the screen opened (reconnection) does not react; the first real mistake of the match does.
     const r = nextWrongReaction(seenWrong.current, wrongSeq);
     seenWrong.current = r.seen;
     if (!r.react || !wrong) return;
     if (wrong.playerId === me) {
       sfx.wrong();
       try {
-        navigator.vibrate?.(120); // celular: um tranco no erro
+        navigator.vibrate?.(120); // phone: a jolt on a mistake
       } catch {
-        // sem vibração neste aparelho
+        // no vibration on this device
       }
       setShakeKey(wrong.seq);
       setWrongMark({ key: wrong.seq, symbol: wrong.symbol });
@@ -179,9 +177,9 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wrongSeq, viewReady]);
 
-  // ── castigo (medido no relógio do servidor): aqui só liga e desliga UMA vez, com um timer.
-  // A contagem que anda de 0,1 em 0,1s fica dentro do LockOverlay — se ela mexesse no estado
-  // desta tela, as duas cartas (8 emojis grandes cada) seriam redesenhadas 10 vezes por segundo.
+  // ── lockout (measured on the server clock): here it only switches on and off ONCE, with a timer.
+  // The countdown that ticks every 0.1s lives inside LockOverlay: if it touched the state
+  // of this screen, the two cards (8 big emojis each) would be redrawn 10 times per second.
   const serverNow = session.serverNow;
   useEffect(() => {
     const remaining = myLock ? myLock - serverNow() : 0;
@@ -194,10 +192,10 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
     return () => clearTimeout(t);
   }, [myLock, serverNow]);
 
-  // Partida começando com a aba em segundo plano: o título da aba pisca.
+  // Match starting with the tab in the background: the tab title blinks.
   useTurnAlert(phase === "countdown" && !!view?.players.some((p) => p.id === me), "A partida vai começar!");
 
-  // ── fim de jogo
+  // ── game over
   const endSoundFor = useRef(0);
   useEffect(() => {
     if (phase !== "game_over" || !view || endSoundFor.current === gameNumber) return;
@@ -206,7 +204,7 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
     else if (view.players.some((p) => p.id === me)) sfx.lose();
   }, [phase, gameNumber, view, me]);
 
-  // ── erros do servidor viram aviso (cliques atrasados são ignorados em silêncio)
+  // ── server errors become notices (late clicks are silently ignored)
   useEffect(() => {
     if (!session.error) return;
     if (session.error !== "late" && session.error !== "not_playing") {
@@ -215,8 +213,8 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
     session.clearError();
   }, [session]);
 
-  // O clique num símbolo é uma função ESTÁVEL (a identidade nunca muda): sem isso o React
-  // redesenharia as cartas inteiras a cada atualização da tela, porque a prop mudou.
+  // The symbol click is a STABLE function (its identity never changes): without that React
+  // would redraw whole cards on every screen update, because the prop changed.
   const send = session.send;
   const canClickNow = phase === "playing" && !locked && !!view?.players.some((p) => p.id === me);
   const claimRef = useRef({ canClick: false, round: 0 });
@@ -248,7 +246,7 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
   const found = phase === "round_end" ? claim : null;
   const winnerName = players.find((p) => p.id === view.winnerId)?.name;
 
-  // ── texto de status
+  // ── status text
   let statusText = "";
   let statusTone = "text-white";
   if (gameOver) statusText = `${winnerName ?? "Alguém"} venceu!`;
@@ -268,7 +266,7 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
       statusTone = "text-yellow-300";
     }
   }
-  // Aviso do servidor (ex.: de castigo) ocupa a linha de status por uns segundos.
+  // Server notice (e.g. locked out) takes over the status line for a few seconds.
   if (toast) {
     statusText = toast.text;
     statusTone = "text-red-300";
@@ -285,7 +283,7 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
   return (
     <>
       <div className="relative flex min-h-0 flex-1 flex-col gap-1.5" onPointerDownCapture={() => sfx.unlock()}>
-        {/* topo */}
+        {/* top */}
         <header className="flex shrink-0 items-center gap-2 pr-11 sm:pr-14">
           <Button variant="secondary" size="sm" onClick={() => setConfirmLeave(true)} className="gap-1 bg-black/50 text-white hover:bg-black/70">
             <LogOut className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sair</span>
@@ -351,10 +349,10 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
           <span className="rounded-full bg-white/10 px-2 py-0.5 text-[0.65rem] font-bold uppercase text-zinc-200 sm:text-xs">{progress}</span>
         </div>
 
-        {/* palco */}
+        {/* stage */}
         <div className="dobble-stage">
           <div className="dobble-layout" data-rows={opponents.length > 4 ? "2" : "1"}>
-            {/* oponentes + histórico (o histórico só aparece em tela larga) */}
+            {/* opponents + history (the history only shows on wide screens) */}
             <div className="dobble-side">
               <div className="dobble-opp">
                 {opponents.map((p) => (
@@ -379,7 +377,7 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
               </div>
             </div>
 
-            {/* carta do centro */}
+            {/* center card */}
             <div className="dobble-center" ref={centerRef} style={{ opacity: hide === "center" ? 0 : 1 }}>
               <AnimatePresence initial={false}>
                 <motion.div
@@ -388,7 +386,7 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
                   style={{ willChange: "transform, opacity" }}
                   initial={{ scale: 0.4, rotate: -30, opacity: 0, y: -40 }}
                   animate={{ scale: 1, rotate: 0, opacity: 1, y: 0 }}
-                  // A carta velha some NA HORA: fazer as duas se esmaecerem juntas deixava uma sobreposição borrada de 16 emojis.
+                  // The old card disappears RIGHT AWAY: fading both together left a blurry overlap of 16 emojis.
                   exit={{ opacity: 0, transition: { duration: 0 } }}
                   transition={{ type: "spring", stiffness: 260, damping: 22 }}
                 >
@@ -403,7 +401,7 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
                 </motion.div>
               </AnimatePresence>
 
-              {/* quem ganhou a rodada, bem na frente: nome na cor dele + tempo */}
+              {/* who won the round, right in front: name in their color + time */}
               <AnimatePresence>
                 {phase === "round_end" && claim && !gameOver && (
                   <RoundBanner
@@ -417,7 +415,7 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
               </AnimatePresence>
             </div>
 
-            {/* a minha carta */}
+            {/* my card */}
             <div className="dobble-mine" ref={mineRef} style={{ opacity: hide === "mine" ? 0 : 1 }}>
               {mine ? (
                 <div key={`shake-${shakeKey}`} className={shakeKey ? "dobble-shake absolute inset-0" : "absolute inset-0"}>
@@ -443,10 +441,10 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
                     </motion.div>
                   </AnimatePresence>
 
-                  {/* castigo */}
+                  {/* lockout */}
                   <AnimatePresence>{locked && <LockOverlay until={myLock} serverNow={serverNow} />}</AnimatePresence>
 
-                  {/* etiqueta */}
+                  {/* label */}
                   <div className="absolute -bottom-1 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-black/80 px-2.5 py-1 text-xs font-bold text-white">
                     <span className="rounded-full" style={{ boxShadow: `0 0 0 2px ${playerColor(players, me)}` }}>
                       <PlayerAvatar avatarUrl={mine.avatarUrl} name={mine.name} className="h-5 w-5 text-[0.6rem]" />
@@ -478,7 +476,7 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
             </div>
           </div>
 
-          {/* contagem regressiva */}
+          {/* countdown */}
           <AnimatePresence>
             {count !== null && (
               <motion.div
@@ -498,7 +496,7 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
           </AnimatePresence>
         </div>
 
-        {/* reações */}
+        {/* reactions */}
         <AnimatePresence>
           {showEmojis && (
             <motion.div
@@ -525,10 +523,10 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
         </AnimatePresence>
       </div>
 
-      {/* a carta voando */}
+      {/* the flying card */}
       {flier && <FlyingCard flier={flier} />}
 
-      {/* fim de partida */}
+      {/* end of match */}
       <AnimatePresence>
         {gameOver && view.standings && (
           <GameOverPanel
@@ -574,7 +572,7 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
             >
               <p className="mb-1 text-lg font-black text-white">Sair da partida?</p>
               <p className="mb-4 text-sm text-zinc-400">
-                {spectator ? "Você deixa de assistir a esta sala." : "A partida continua na sala — você pode voltar enquanto ela estiver rolando."}
+                {spectator ? "Você deixa de assistir a esta sala." : "A partida continua na sala. Você pode voltar enquanto ela estiver rolando."}
               </p>
               <div className="flex gap-2">
                 <Button variant="secondary" className="flex-1" onClick={() => setConfirmLeave(false)}>
@@ -592,7 +590,7 @@ export default function DobbleGame({ session, onExit, title }: DobbleGameProps) 
   );
 }
 
-// ── Castigo: a contagem regressiva anda sozinha, só este pedaço redesenha ─────────────
+// ── Lockout: the countdown ticks on its own, only this piece redraws ─────────────
 
 function LockOverlay({ until, serverNow }: { until: number; serverNow: () => number }) {
   const [ms, setMs] = useState(() => Math.max(0, until - serverNow()));
@@ -615,7 +613,7 @@ function LockOverlay({ until, serverNow }: { until: number; serverNow: () => num
   );
 }
 
-// ── Cartão de um oponente ───────────────────────────────────────────────────
+// ── An opponent's card ───────────────────────────────────────────────────
 
 function OpponentTile({
   player,
@@ -628,7 +626,7 @@ function OpponentTile({
   register,
 }: {
   player: DobblePlayerView;
-  /** Cor do jogador (faixa na lateral do cartão). */
+  /** Player color (strip on the side of the card). */
   color: string;
   mode: "tower" | "well";
   faceDown: boolean;
@@ -644,7 +642,7 @@ function OpponentTile({
       key={shakeKey}
       className={`dobble-tile relative rounded-xl border bg-black/70 ${shakeKey ? "dobble-shake" : ""}`}
       style={{
-        // longhands (não `borderColor`): misturar atalho e lado na mesma propriedade dá bug de estilo no React
+        // longhands (not `borderColor`): mixing the shorthand and a side on the same property is a style bug in React
         borderTopColor: winning ? "#facc15" : "rgba(255,255,255,0.12)",
         borderRightColor: winning ? "#facc15" : "rgba(255,255,255,0.12)",
         borderBottomColor: winning ? "#facc15" : "rgba(255,255,255,0.12)",
@@ -689,7 +687,7 @@ function OpponentTile({
   );
 }
 
-// ── Quem ganhou a rodada ────────────────────────────────────────────────────
+// ── Who won the round ────────────────────────────────────────────────────
 
 function RoundBanner({ name, avatarUrl, color, reactionMs }: { name: string; avatarUrl: string | null; color: string; reactionMs: number | null }) {
   return (
@@ -698,7 +696,7 @@ function RoundBanner({ name, avatarUrl, color, reactionMs }: { name: string; ava
       style={{ x: "-50%", background: color, boxShadow: `0 0 0 3px rgba(0,0,0,0.4), 0 8px 24px ${color}99`, willChange: "transform, opacity" }}
       initial={{ opacity: 0, y: 16, scale: 0.7 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      // Sai rápido (sem a mola da entrada): senão a faixa da rodada que acabou fica ~meio segundo na tela da rodada nova.
+      // Leaves quickly (without the entrance spring): otherwise the banner of the round that just ended stays ~half a second on the new round's screen.
       exit={{ opacity: 0, y: 8, transition: { duration: 0.12 } }}
       transition={{ type: "spring", stiffness: 340, damping: 22 }}
     >
@@ -711,7 +709,7 @@ function RoundBanner({ name, avatarUrl, color, reactionMs }: { name: string; ava
   );
 }
 
-/** "+1" (Torre: ganhou uma carta) / "−1" (Poço: falta uma a menos) subindo do cartão de quem ganhou. */
+/** "+1" (Torre: won a card) / "−1" (Poço: one fewer left) rising from the winner's card. */
 function ScorePop({ mode }: { mode: "tower" | "well" }) {
   return (
     <motion.span
@@ -725,7 +723,7 @@ function ScorePop({ mode }: { mode: "tower" | "well" }) {
   );
 }
 
-// ── A carta que voa (Torre: do centro pro vencedor; Poço: do vencedor pro centro) ──
+// ── The flying card (Torre: from the center to the winner; Poço: from the winner to the center) ──
 
 function FlyingCard({ flier }: { flier: Flier }) {
   const { from, to } = flier;

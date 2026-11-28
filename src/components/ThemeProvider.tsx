@@ -3,11 +3,11 @@
 import React, { createContext, useContext, useSyncExternalStore } from "react";
 import { resolveTheme, themeById, type Theme } from "@/lib/themes";
 
-// Os temas (ids, fundos, camadas escuras…) vivem em src/lib/themes.ts. O tipo
-// continua sendo exportado daqui para quem já importava `Theme` deste arquivo.
+// The themes (ids, backgrounds, dark overlays...) live in src/lib/themes.ts. The type
+// is still exported from here for whoever already imported `Theme` from this file.
 export type { Theme } from "@/lib/themes";
 
-// Chave do localStorage — NÃO mudar: quem já escolheu um tema reabre com ele.
+// localStorage key. Do NOT change it: whoever already chose a theme reopens with it.
 const STORAGE_KEY = "fodinha_theme";
 
 interface ThemeContextType {
@@ -17,13 +17,13 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-// O tema escolhido mora no localStorage (um sistema externo ao React), então é
-// lido com useSyncExternalStore: no servidor / na hidratação o snapshot é `null`
-// ("ainda não sei") e o provider mostra só o fundo escuro, igual ao HTML do
-// servidor; logo depois o React relê o valor salvo — sem setState em effect.
+// The chosen theme lives in localStorage (a system external to React), so it is
+// read with useSyncExternalStore: on the server / during hydration the snapshot is `null`
+// ("don't know yet") and the provider shows only the dark background, same as the HTML from the
+// server; right after, React rereads the saved value, with no setState in an effect.
 const listeners = new Set<() => void>();
-// Última escolha feita nesta sessão; vale mesmo se o localStorage estiver bloqueado
-// (modo privado etc.) — nesse caso o tema só dura até recarregar.
+// Last choice made in this session; it holds even if localStorage is blocked
+// (private mode etc.), in which case the theme only lasts until reload.
 let sessionTheme: Theme | null = null;
 
 function subscribe(onChange: () => void) {
@@ -42,7 +42,7 @@ function readSaved(): string | null {
   }
 }
 
-// Tema salvo que não existe mais (ou lixo) cai no tema padrão.
+// A saved theme that no longer exists (or garbage) falls back to the default theme.
 const getSnapshot = (): Theme | null => resolveTheme(readSaved());
 const getServerSnapshot = (): Theme | null => null;
 
@@ -51,7 +51,7 @@ function saveTheme(theme: Theme) {
   try {
     localStorage.setItem(STORAGE_KEY, theme);
   } catch {
-    // sem persistência: o tema vale só até recarregar.
+    // no persistence: the theme only holds until reload.
   }
   listeners.forEach((l) => l());
 }

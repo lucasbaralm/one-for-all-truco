@@ -2,13 +2,13 @@
 
 import { motion } from "framer-motion";
 
-// Quanto já foi apostado em relação às vazas que existem na rodada. A soma das
-// apostas nunca pode "fechar" exata pra quem aposta por último — ver isso
-// acontecendo explica por que um número fica bloqueado e quem vai ter que errar.
+// How much has been bet relative to the tricks (vazas) that exist in the round. The sum of
+// bets can never "close" exactly for whoever bets last; seeing that
+// happen explains why a number is blocked and who will have to miss.
 
 const vazas = (n: number) => `${n} ${n === 1 ? "vaza" : "vazas"}`;
 
-/** Texto de apoio da soma das apostas (puro, pra testar). */
+/** Helper text for the sum of bets (pure, to be testable). */
 export function betBalance(sum: number, cards: number): { label: string; tone: "free" | "over" | "exact" } {
   const diff = cards - sum;
   if (diff > 0) return { label: `${vazas(diff)} sem dono ainda`, tone: "free" };

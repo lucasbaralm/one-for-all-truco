@@ -57,7 +57,7 @@ describe.each(["monopoly", "banco"] as const)("lobby (%s)", (edition) => {
     s = must(setBotLevel(s, `${BOT_PREFIX}1`, "hard")).state;
     expect(s.players[1].bot).toBe("hard");
     expect(setBotLevel(s, "a", "hard")).toEqual({ ok: false, error: "not_a_bot" });
-    // se o host sai, o próximo HUMANO assume — nunca um bot
+    // if the host leaves, the next HUMAN takes over, never a bot
     let t = lobbyWithBots(edition, ["a", "b"], 1);
     t = removePlayer(t, "a");
     expect(t.hostId).toBe("b");

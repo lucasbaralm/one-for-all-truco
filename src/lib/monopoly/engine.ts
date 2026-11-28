@@ -1,27 +1,27 @@
-// Regras do Monopoly / Banco Imobiliário como funções puras sobre um MonoState — o mesmo molde do
-// Uno e do Ludo: o room server (party/monopoly.ts) é a autoridade e roda este código; o cliente só
-// desenha o que recebe. UM motor serve as duas edições (ver editions/): o que muda — tabuleiro,
-// cartas, dinheiro, leilão — vem dos dados da edição.
+// Monopoly / Banco Imobiliário rules as pure functions over a MonoState, the same mold as
+// Uno and Ludo: the room server (party/monopoly.ts) is the authority and runs this code; the client only
+// draws what it receives. ONE engine serves both editions (see editions/): what changes (board,
+// cards, money, auction) comes from the edition data.
 //
-// Regras (as do jogo de tabuleiro):
-//  • Cada um começa com o dinheiro da edição na casa de partida. Joga-se 2 dados e anda a soma.
-//    Passar (ou cair) na partida paga o salário.
-//  • Casa livre (rua, ferrovia/companhia): compre pelo preço. Recusou? No Monopoly vai a leilão
-//    entre todos; no Banco Imobiliário a propriedade só fica livre.
-//  • Casa com dono: pague o aluguel. Rua com o grupo de cor inteiro e sem casas paga o dobro;
-//    com 1–4 casas ou hotel paga a tabela. Hipotecada não cobra. Ferrovias/companhias cobram
-//    por quantas o dono tem; companhias de serviço, pelo dado.
-//  • Construir: só com o grupo de cor inteiro (nenhuma hipotecada), UMA casa por vez e sempre
-//    parelho dentro do grupo; 4 casas viram hotel. O banco tem 32 casas e 12 hotéis.
-//  • Hipoteca: metade do preço, sem casas no grupo; tirar custa o valor + 10%.
-//  • Cartas (Sorte / Caixa Comunitária; no Banco Imobiliário, "Sorte ou Revés"), impostos, prisão.
-//  • Prisão: vá pra lá pela casa "Vá para a Prisão", por carta ou por 3 duplas seguidas. Saia
-//    pagando a fiança, com a carta, ou tirando dupla (3 tentativas; na 3ª paga e anda).
-//  • Dobrou os dados? Joga de novo (a 3ª dupla seguida vai pra prisão).
-//  • Trocas: na sua vez, propõe a outro jogador dinheiro/propriedades/cartas; ele aceita ou não.
-//  • Faltou dinheiro pra pagar? Vende casas / hipoteca pra levantar; sem jeito, declara falência
-//    (tudo vai pro credor, ou pro banco). Ganha quem sobrar — ou, com limite de rodadas, quem
-//    tiver mais patrimônio quando elas acabarem.
+// Rules (those of the board game):
+//  • Everyone starts with the edition's money on the start square. Roll 2 dice and move the sum.
+//    Passing (or landing on) start pays the salary.
+//  • Free square (street, railroad/utility): buy it for the price. Declined? In Monopoly it goes to auction
+//    among everyone; in Banco Imobiliário the property just stays free.
+//  • Owned square: pay the rent. A street with the whole color group and no houses pays double;
+//    with 1 to 4 houses or a hotel it pays the table. Mortgaged pays nothing. Railroads/utilities charge
+//    by how many the owner has; utilities, by the dice.
+//  • Building: only with the whole color group (none mortgaged), ONE house at a time and always
+//    evenly within the group; 4 houses become a hotel. The bank has 32 houses and 12 hotels.
+//  • Mortgage: half the price, no houses in the group; lifting it costs the value + 10%.
+//  • Cards (Chance / Community Chest; in Banco Imobiliário, "Sorte ou Revés"), taxes, jail.
+//  • Jail: go there via the "Vá para a Prisão" square, by card or by 3 doubles in a row. Leave by
+//    paying bail, with the card, or by rolling doubles (3 tries; on the 3rd you pay and move).
+//  • Rolled doubles? Roll again (the 3rd double in a row goes to jail).
+//  • Trades: on your turn, offer another player money/properties/cards; they accept or not.
+//  • Not enough money to pay? Sell houses / mortgage to raise it; if there is no way, declare bankruptcy
+//    (everything goes to the creditor, or to the bank). The last one standing wins, or, with a round limit, whoever
+//    has the most net worth when they run out.
 
 import {
   Card,
@@ -44,13 +44,13 @@ import {
 
 export type BotLevel = "easy" | "medium" | "hard";
 export type MonoPhase = "lobby" | "playing" | "game_over";
-/** O que o jogo espera agora: rolar, decidir a compra, leilão, dívida, ou fase livre (construir/trocar/encerrar). */
+/** What the game expects now: roll, decide the purchase, auction, debt, or free phase (build/trade/end). */
 export type Step = "roll" | "buy" | "auction" | "debt" | "manage";
 
 export const BOT_PREFIX = "bot:";
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
-/** Opções de duração da partida: 0 = até a falência; senão, número de rodadas (todos jogaram = 1 rodada). */
+/** Match length options: 0 = until bankruptcy; otherwise a number of rounds (everyone played = 1 round). */
 export const LIMIT_OPTIONS = [0, 20, 40] as const;
 export const STATE_VERSION = 1;
 
@@ -80,7 +80,7 @@ export interface MonoPlayer {
   connected: boolean;
   cash: number;
   pos: number;
-  /** null = livre; senão, quantas vezes já tentou sair tirando dupla (0, 1 ou 2). */
+  /** null = free; otherwise how many times they have already tried to leave by rolling doubles (0, 1 or 2). */
   jail: number | null;
   jailCards: JailCard[];
   bankrupt: boolean;
@@ -88,7 +88,7 @@ export interface MonoPlayer {
 
 export interface PropState {
   owner: string | null;
-  /** 0–4 casas; 5 = hotel. */
+  /** 0 to 4 houses; 5 = hotel. */
   houses: number;
   mortgaged: boolean;
 }
@@ -97,12 +97,12 @@ export type DebtReason = "rent" | "tax" | "card" | "bail" | "repairs";
 
 export interface Debt {
   amount: number;
-  /** Quem recebe: um jogador, "bank" ou "each" (cada um dos outros jogadores, `per` pra cada). */
+  /** Who receives: a player, "bank" or "each" (each of the other players, `per` for each). */
   to: string;
   reason: DebtReason;
   sq?: number;
   per?: number;
-  /** Depois de pagar: encerra a jogada ("finish") ou anda o que os dados mandaram ("move", fiança forçada). */
+  /** After paying: ends the move ("finish") or moves what the dice said ("move", forced bail). */
   next: "finish" | "move";
 }
 
@@ -110,10 +110,10 @@ export interface Auction {
   sq: number;
   bid: number;
   leader: string | null;
-  /** Ordem dos lances (a partir de quem vem depois de quem recusou). */
+  /** Bid order (starting from whoever comes after the one who declined). */
   order: string[];
   passed: string[];
-  /** De quem é a vez de dar lance. */
+  /** Whose turn it is to bid. */
   bidder: string;
 }
 
@@ -122,7 +122,7 @@ export interface Bundle {
   props: number[];
   jailCards: number;
 }
-/** `from` entrega `give` e recebe `take` de `to`. */
+/** `from` hands over `give` and receives `take` from `to`. */
 export interface Trade {
   from: string;
   to: string;
@@ -130,7 +130,7 @@ export interface Trade {
   take: Bundle;
 }
 
-/** O que aconteceu na última ação — vira linha do histórico e animação na tela. */
+/** What happened in the last action: becomes a history line and an on-screen animation. */
 export type MonoEvent =
   | { t: "roll"; p: string; d: [number, number] }
   | { t: "move"; p: string; from: number; to: number }
@@ -160,7 +160,7 @@ export type MonoEvent =
   | { t: "debt"; p: string; amount: number; to: string }
   | { t: "bankrupt"; p: string; to: string }
   | { t: "turn"; p: string }
-  /** last = sobrou um; limit = acabaram as rodadas; humans = só sobraram bots (ninguém olhando a partida jogar). */
+  /** last = one left; limit = rounds ran out; humans = only bots remain (nobody is watching the match play). */
   | { t: "end"; mode: "last" | "limit" | "humans" };
 
 export interface Standing extends MonoStats {
@@ -180,34 +180,34 @@ export interface MonoState {
   settings: { limit: number };
   players: MonoPlayer[];
   hostId: string | null;
-  /** Uma entrada por casa do tabuleiro; null nas casas que não dão dono. */
+  /** One entry per board square; null on squares that cannot be owned. */
   props: (PropState | null)[];
-  /** Ordem das cartas de cada baralho (a próxima é a primeira). Segredo do servidor. */
+  /** Card order of each deck (the next one is the first). Server secret. */
   decks: Record<DeckId, number[]>;
-  /** Índice (em players) de quem joga. */
+  /** Index (in players) of whoever is playing. */
   turn: number;
   step: Step;
-  /** Rodada atual (1 = todo mundo ainda joga a primeira vez). */
+  /** Current round (1 = everyone is still playing their first time). */
   round: number;
   dice: [number, number] | null;
-  /** Duplas seguidas nesta vez. */
+  /** Doubles in a row this turn. */
   doubles: number;
   auction: Auction | null;
   trade: Trade | null;
   debt: Debt | null;
   events: MonoEvent[];
-  /** Sobe a cada ação que mudou o jogo — a tela usa pra saber o que é novo. */
+  /** Goes up with every action that changed the game: the screen uses it to know what is new. */
   eventSeq: number;
   winnerId: string | null;
   standings: Standing[] | null;
-  /** Falidos, na ordem em que saíram. */
+  /** Bankrupt players, in the order they left. */
   eliminated: string[];
-  /** Sobe a cada partida iniciada. */
+  /** Goes up with every match started. */
   gameNumber: number;
   stats: Record<string, MonoStats>;
 }
 
-/** O que as consultas puras leem (edição, jogadores, casas): tanto o estado do servidor quanto a visão do cliente servem. */
+/** What the pure queries read (edition, players, squares): both the server state and the client view work. */
 export type BoardState = Pick<MonoState, "edition" | "players" | "props">;
 
 export type Result = { ok: true; state: MonoState } | { ok: false; error: string };
@@ -243,7 +243,7 @@ export function createLobby(edition: EditionId): MonoState {
   };
 }
 
-// ── Utilidades ─────────────────────────────────────────────────────────────
+// ── Utilities ──────────────────────────────────────────────────────────────
 
 const clone = <T>(x: T): T => structuredClone(x);
 export const edition = (s: Pick<MonoState, "edition">): Edition => getEdition(s.edition);
@@ -252,13 +252,13 @@ export const playerById = (s: Pick<MonoState, "players">, id: string | null | un
 export const alivePlayers = (s: MonoState) => s.players.filter((p) => !p.bankrupt);
 const squareAt = (s: Pick<MonoState, "edition">, i: number): Square => edition(s).squares[i];
 
-/** Nome de uma casa do tabuleiro (cartas usam o nome do baralho). */
+/** Name of a board square (cards use the deck name). */
 export function squareName(s: Pick<MonoState, "edition">, i: number): string {
   const sq = getEdition(s.edition).squares[i];
   return sq.kind === "card" ? getEdition(s.edition).deckNames[sq.deck] : sq.name;
 }
 
-/** Posições de tudo o que a pessoa possui. */
+/** Positions of everything the person owns. */
 export function ownedBy(s: BoardState, id: string): number[] {
   const out: number[] = [];
   s.props.forEach((p, i) => {
@@ -267,7 +267,7 @@ export function ownedBy(s: BoardState, id: string): number[] {
   return out;
 }
 
-/** Dono de todas as ruas do grupo? */
+/** Owner of all streets in the group? */
 export function ownsGroup(s: BoardState, id: string, group: string): boolean {
   return groupSquares(edition(s), group).every((i) => s.props[i]?.owner === id);
 }
@@ -280,7 +280,7 @@ export function countOwnedKind(s: BoardState, id: string, kind: RentSet): number
   return n;
 }
 
-/** Casas e hotéis que ainda sobram no banco. */
+/** Houses and hotels still left in the bank. */
 export function supply(s: BoardState): { houses: number; hotels: number } {
   let houses = 0;
   let hotels = 0;
@@ -292,8 +292,8 @@ export function supply(s: BoardState): { houses: number; hotels: number } {
   return { houses: HOUSES_TOTAL - houses, hotels: HOTELS_TOTAL - hotels };
 }
 
-/** Quanto vale a pessoa (dinheiro + propriedades + construções). */
-/** Aceita o estado ou a visão (o que a tela recebe): só lê edição, jogadores e casas. */
+/** How much the person is worth (money + properties + buildings). */
+/** Accepts the state or the view (what the screen receives): only reads edition, players and squares. */
 export function netWorth(s: BoardState, id: string): number {
   const p = playerById(s, id);
   if (!p || p.bankrupt) return 0;
@@ -309,7 +309,7 @@ export function netWorth(s: BoardState, id: string): number {
   return total;
 }
 
-/** Posição de casa que o cliente mandou: inteiro dentro do tabuleiro (nunca confie no que vem da rede). */
+/** Square position the client sent: an integer inside the board (never trust what comes from the network). */
 const validSquare = (i: unknown): i is number => Number.isInteger(i) && (i as number) >= 0 && (i as number) < SQUARE_COUNT;
 
 export const diceTotal = (s: MonoState) => (s.dice ? s.dice[0] + s.dice[1] : 0);
@@ -326,13 +326,13 @@ function shuffled<T>(items: readonly T[], rng: Rng): T[] {
 }
 
 export interface RentOpts {
-  /** Multiplicador (carta "avance até a mais próxima": o dobro). */
+  /** Multiplier ("advance to the nearest" card: double). */
   mult?: number;
-  /** Companhia de serviço pela carta: 10 vezes o dado. */
+  /** Utility via card: 10 times the dice. */
   utilityTen?: boolean;
 }
 
-/** Quanto o dono recebe de quem cair na casa agora (0 = livre, do próprio ou hipotecada). */
+/** How much the owner receives from whoever lands on the square now (0 = free, own or mortgaged). */
 export function rentOf(s: BoardState, idx: number, dice: number, opts: RentOpts = {}): number {
   const pr = s.props[idx];
   const sq = squareAt(s, idx);
@@ -383,7 +383,7 @@ const newPlayer = (id: string, name: string, avatarUrl: string | null | undefine
 export function joinLobby(state: MonoState, who: { id: string; name: string; avatarUrl?: string | null }): Result {
   const existing = state.players.find((p) => p.id === who.id);
   if (existing) {
-    // Reconexão (ou refresh): só atualiza nome/foto e marca como conectado.
+    // Reconnection (or refresh): only updates name/photo and marks as connected.
     return {
       ok: true,
       state: {
@@ -404,7 +404,7 @@ export function setPlayerConnected(state: MonoState, id: string, connected: bool
   return { ...state, players: state.players.map((p) => (p.id === id && !p.bot ? { ...p, connected } : p)) };
 }
 
-/** Tira do lobby; numa partida rolando só marca como desconectado (um bot joga por ele). */
+/** Removes from the lobby; in a running match it only marks as disconnected (a bot plays for them). */
 export function removePlayer(state: MonoState, id: string): MonoState {
   if (state.phase !== "lobby") return setPlayerConnected(state, id, false);
   const players = state.players.filter((p) => p.id !== id);
@@ -474,7 +474,7 @@ export function startGame(state: MonoState, rng: Rng = Math.random): Result {
   };
 }
 
-/** Volta pro lobby depois da partida (revanche), mantendo bots e quem segue conectado. */
+/** Back to the lobby after the match (rematch), keeping bots and whoever is still connected. */
 export function returnToLobby(state: MonoState): MonoState {
   const players = state.players.filter((p) => p.bot || p.connected).map((p) => ({ ...p, cash: 0, pos: 0, jail: null, jailCards: [], bankrupt: false }));
   return {
@@ -499,9 +499,9 @@ export function returnToLobby(state: MonoState): MonoState {
   };
 }
 
-// ── Mecânica interna (trabalha numa cópia mutável do estado) ───────────────
+// ── Internal mechanics (works on a mutable copy of the state) ──────────────
 
-/** Abre uma cópia pra mexer; as funções públicas devolvem `commit(s)`. */
+/** Opens a copy to mutate; the public functions return `commit(s)`. */
 function begin(state: MonoState): MonoState {
   const s = clone(state);
   s.events = [];
@@ -515,7 +515,7 @@ function commit(s: MonoState): Result {
 const cur = (s: MonoState) => s.players[s.turn];
 const stat = (s: MonoState, id: string) => (s.stats[id] ??= emptyStats());
 
-/** A jogada da pessoa acabou: dobrou (e está livre) joga de novo; senão fase livre. */
+/** The person's move ended: rolled doubles (and is free) rolls again; otherwise free phase. */
 function finish(s: MonoState) {
   const p = cur(s);
   s.debt = null;
@@ -528,7 +528,7 @@ function giveSalary(s: MonoState, p: MonoPlayer) {
   s.events.push({ t: "go", p: p.id, amount });
 }
 
-/** Anda `steps` casas pra frente (passar pela partida paga o salário). */
+/** Moves `steps` squares forward (passing start pays the salary). */
 function advanceBy(s: MonoState, p: MonoPlayer, steps: number) {
   const from = p.pos;
   const raw = from + steps;
@@ -537,7 +537,7 @@ function advanceBy(s: MonoState, p: MonoPlayer, steps: number) {
   if (raw >= SQUARE_COUNT) giveSalary(s, p);
 }
 
-/** Vai direto pra casa `target` (recebe o salário se `collect` e cruzar a partida). */
+/** Goes straight to square `target` (collects the salary if `collect` and crossing start). */
 function jumpTo(s: MonoState, p: MonoPlayer, target: number, collect: boolean) {
   const from = p.pos;
   p.pos = target;
@@ -556,15 +556,15 @@ function sendToJail(s: MonoState, p: MonoPlayer, why: "square" | "card" | "doubl
 }
 
 interface LandCtx {
-  /** Soma dos dados (aluguel das companhias de serviço). */
+  /** Sum of the dice (rent of the utilities). */
   total: number;
   mult?: number;
   utilityTen?: boolean;
-  /** Companhia de serviço pela carta: o dado é jogado de novo. */
+  /** Utility via card: the dice are rolled again. */
   reroll?: boolean;
 }
 
-/** Aplica o que a casa onde `cur` está mandar. */
+/** Applies whatever the square where `cur` stands dictates. */
 function landOn(s: MonoState, rng: Rng, ctx: LandCtx): void {
   const p = cur(s);
   const sq = squareAt(s, p.pos);
@@ -611,7 +611,7 @@ interface ChargeOpts {
   next?: "finish" | "move";
 }
 
-/** Cobra `amount` de `payer`: paga na hora se tem; senão abre uma dívida (vende/hipoteca ou quebra). */
+/** Charges `amount` from `payer`: pays right away if they have it; otherwise opens a debt (sell/mortgage or go bankrupt). */
 function charge(s: MonoState, rng: Rng, payer: MonoPlayer, amount: number, to: string, reason: DebtReason, opts: ChargeOpts = {}) {
   const next = opts.next ?? "finish";
   if (amount <= 0) return proceed(s, rng, next);
@@ -624,13 +624,13 @@ function charge(s: MonoState, rng: Rng, payer: MonoPlayer, amount: number, to: s
   s.events.push({ t: "debt", p: payer.id, amount, to });
 }
 
-/** Transfere o dinheiro de uma dívida (já conferido que há saldo). */
+/** Transfers the money of a debt (already checked that there is enough balance). */
 function settle(s: MonoState, payer: MonoPlayer, d: Debt, dice?: number) {
   payer.cash -= d.amount;
   if (d.to === "each") {
     const others = alivePlayers(s).filter((q) => q.id !== payer.id);
     for (const q of others) q.cash += d.per ?? 0;
-    // Se alguém saiu do jogo enquanto a dívida esperava, o que não foi repartido volta pra quem pagava.
+    // If someone left the game while the debt was waiting, what was not distributed goes back to the payer.
     const given = (d.per ?? 0) * others.length;
     payer.cash += d.amount - given;
     s.events.push({ t: "each", p: payer.id, per: -(d.per ?? 0), total: given });
@@ -655,7 +655,7 @@ function settle(s: MonoState, payer: MonoPlayer, d: Debt, dice?: number) {
   }
 }
 
-/** O que vem depois de uma cobrança resolvida. */
+/** What comes after a resolved charge. */
 function proceed(s: MonoState, rng: Rng, next: "finish" | "move") {
   s.debt = null;
   if (next === "move") {
@@ -665,7 +665,7 @@ function proceed(s: MonoState, rng: Rng, next: "finish" | "move") {
   } else finish(s);
 }
 
-/** Tira uma carta do baralho e aplica. */
+/** Draws a card from the deck and applies it. */
 function drawCard(s: MonoState, rng: Rng, deck: DeckId, ctx: LandCtx): void {
   const p = cur(s);
   const ed = edition(s);
@@ -736,14 +736,14 @@ function drawCard(s: MonoState, rng: Rng, deck: DeckId, ctx: LandCtx): void {
   }
 }
 
-// ── Leilão ─────────────────────────────────────────────────────────────────
+// ── Auction ────────────────────────────────────────────────────────────────
 
 const canBidMore = (s: MonoState, a: Auction, id: string) => {
   const p = playerById(s, id);
   return !!p && !p.bankrupt && !a.passed.includes(id) && p.cash > a.bid;
 };
 
-/** Passa a vez de dar lance pro próximo que ainda pode; ninguém mais pode = fecha o leilão. */
+/** Passes the bidding turn to the next who still can; nobody else can = closes the auction. */
 function advanceBidder(s: MonoState, afterId: string | null) {
   const a = s.auction!;
   const n = a.order.length;
@@ -774,7 +774,7 @@ function endAuction(s: MonoState) {
 function startAuction(s: MonoState) {
   const p = cur(s);
   const sq = p.pos;
-  // Todos os vivos, começando por quem vem depois de quem recusou (que dá lance por último).
+  // All the living, starting from whoever comes after the one who declined (who bids last).
   const order: string[] = [];
   for (let k = 1; k <= s.players.length; k++) {
     const q = s.players[(s.turn + k) % s.players.length];
@@ -786,7 +786,7 @@ function startAuction(s: MonoState) {
   advanceBidder(s, null);
 }
 
-// ── Vez, falência, fim ─────────────────────────────────────────────────────
+// ── Turn, bankruptcy, end ──────────────────────────────────────────────────
 
 function advanceTurn(s: MonoState) {
   const n = s.players.length;
@@ -831,13 +831,13 @@ function finishGame(s: MonoState, mode: "last" | "limit" | "humans") {
   s.events.push({ t: "end", mode });
 }
 
-/** Tira a pessoa do jogo: tudo dela vai pro credor (ou pro banco). */
+/** Removes the person from the game: everything they have goes to the creditor (or to the bank). */
 function eliminate(s: MonoState, id: string, creditorId: string) {
   const p = playerById(s, id)!;
   const ed = edition(s);
   const creditor = creditorId !== "bank" ? playerById(s, creditorId) : undefined;
 
-  // Construções são vendidas de volta ao banco por metade do preço (o dinheiro entra no que vai pro credor).
+  // Buildings are sold back to the bank for half the price (the money goes into what goes to the creditor).
   s.props.forEach((pr, i) => {
     if (pr?.owner !== id || pr.houses === 0) return;
     const sq = ed.squares[i];
@@ -869,13 +869,13 @@ function eliminate(s: MonoState, id: string, creditorId: string) {
     finishGame(s, "last");
     return;
   }
-  // Era a vez dela: passa pra próxima pessoa (isso também encerra leilão, troca e dívida que estavam abertos).
+  // It was their turn: passes to the next person (this also ends any auction, trade and debt that were open).
   if (cur(s).id === id) {
     advanceTurn(s);
     return;
   }
 
-  // Não era a vez dela: só tira do que estava rolando e que a envolvia.
+  // It was not their turn: only removes them from what was going on and involved them.
   if (s.trade && (s.trade.from === id || s.trade.to === id)) s.trade = null;
   if (s.auction) {
     const a = s.auction;
@@ -895,7 +895,7 @@ function eliminate(s: MonoState, id: string, creditorId: string) {
   }
 }
 
-// ── Guardas ────────────────────────────────────────────────────────────────
+// ── Guards ─────────────────────────────────────────────────────────────────
 
 function turnGuard(s: MonoState, actor: string, steps: Step[]): string | null {
   if (s.phase !== "playing") return "not_playing";
@@ -905,7 +905,7 @@ function turnGuard(s: MonoState, actor: string, steps: Step[]): string | null {
   return null;
 }
 
-// ── Ações do jogador da vez ────────────────────────────────────────────────
+// ── Actions of the current player ──────────────────────────────────────────
 
 export function roll(state: MonoState, actor: string, rng: Rng = Math.random): Result {
   const err = turnGuard(state, actor, ["roll"]);
@@ -929,7 +929,7 @@ export function roll(state: MonoState, actor: string, rng: Rng = Math.random): R
     } else {
       p.jail += 1;
       if (p.jail >= 3) {
-        // Terceira tentativa sem dupla: paga a fiança e anda o que tirou.
+        // Third try without doubles: pays bail and moves what they rolled.
         charge(s, rng, p, edition(s).bail, "bank", "bail", { next: "move" });
       } else {
         s.events.push({ t: "jail_fail", p: p.id, tries: p.jail });
@@ -997,7 +997,7 @@ export function buyProperty(state: MonoState, actor: string): Result {
   return commit(s);
 }
 
-/** Recusou a compra: leilão (Monopoly) ou a propriedade só continua livre (Banco Imobiliário). */
+/** Declined the purchase: auction (Monopoly) or the property just stays free (Banco Imobiliário). */
 export function declineProperty(state: MonoState, actor: string): Result {
   const err = turnGuard(state, actor, ["buy"]);
   if (err) return fail(err);
@@ -1015,7 +1015,7 @@ export function endTurn(state: MonoState, actor: string): Result {
   return commit(s);
 }
 
-// ── Leilão: lances ─────────────────────────────────────────────────────────
+// ── Auction: bids ──────────────────────────────────────────────────────────
 
 function auctionGuard(s: MonoState, actor: string): string | null {
   if (s.phase !== "playing" || s.step !== "auction" || !s.auction) return "no_auction";
@@ -1048,11 +1048,11 @@ export function passBid(state: MonoState, actor: string): Result {
   return commit(s);
 }
 
-// ── Construir, hipotecar ───────────────────────────────────────────────────
+// ── Build, mortgage ────────────────────────────────────────────────────────
 
 const groupHouses = (s: BoardState, group: string) => groupSquares(edition(s), group).map((i) => s.props[i]!.houses);
 
-/** Por que `id` NÃO pode construir em `idx` agora (null = pode). */
+/** Why `id` can NOT build on `idx` now (null = can). */
 export function buildError(s: BoardState, id: string, idx: number): string | null {
   const sq = squareAt(s, idx);
   const pr = s.props[idx];
@@ -1074,7 +1074,7 @@ export function sellError(s: BoardState, id: string, idx: number): string | null
   if (sq.kind !== "street" || !pr || pr.owner !== id) return "not_yours";
   if (pr.houses === 0) return "nothing_to_sell";
   if (pr.houses < Math.max(...groupHouses(s, sq.group))) return "sell_evenly";
-  // Hotel volta a virar 4 casas: o banco precisa ter as casas.
+  // Hotel goes back to 4 houses: the bank needs to have the houses.
   if (pr.houses === 5 && supply(s).houses < 4) return "no_supply";
   return null;
 }
@@ -1148,7 +1148,7 @@ export function unmortgage(state: MonoState, actor: string, idx: number): Result
   return commit(s);
 }
 
-// ── Dívida e falência ──────────────────────────────────────────────────────
+// ── Debt and bankruptcy ────────────────────────────────────────────────────
 
 export function payDebt(state: MonoState, actor: string, rng: Rng = Math.random): Result {
   const err = turnGuard(state, actor, ["debt"]);
@@ -1162,7 +1162,7 @@ export function payDebt(state: MonoState, actor: string, rng: Rng = Math.random)
   return commit(s);
 }
 
-/** Sem como pagar: tudo vai pro credor (ou pro banco) e a pessoa sai do jogo. */
+/** No way to pay: everything goes to the creditor (or to the bank) and the person leaves the game. */
 export function declareBankruptcy(state: MonoState, actor: string): Result {
   const err = turnGuard(state, actor, ["debt"]);
   if (err) return fail(err);
@@ -1173,9 +1173,9 @@ export function declareBankruptcy(state: MonoState, actor: string): Result {
 }
 
 /**
- * Todo humano que sentou já faliu (ou desistiu) e só sobraram bots: ninguém mais está jogando — a partida acaba na hora,
- * por patrimônio, em vez de os bots rodarem pra um espectador sem fim (eles não propõem trocas, então raramente fecham grupos).
- * null = nada a fazer.
+ * Every human who sat down has already gone bankrupt (or quit) and only bots remain: nobody is playing anymore, so the match ends right away,
+ * by net worth, instead of the bots running for an endless spectator (they do not propose trades, so they rarely complete groups).
+ * null = nothing to do.
  */
 export function closeIfNoHumans(state: MonoState): MonoState | null {
   if (state.phase !== "playing") return null;
@@ -1187,7 +1187,7 @@ export function closeIfNoHumans(state: MonoState): MonoState | null {
   return s;
 }
 
-/** Desistir (a própria pessoa, a qualquer hora) ou ser removido pelo host: perde tudo pro banco. */
+/** Quit (the person themselves, at any time) or being removed by the host: loses everything to the bank. */
 export function forfeit(state: MonoState, id: string): Result {
   if (state.phase !== "playing") return fail("not_playing");
   const p = playerById(state, id);
@@ -1197,7 +1197,7 @@ export function forfeit(state: MonoState, id: string): Result {
   return commit(s);
 }
 
-// ── Trocas ─────────────────────────────────────────────────────────────────
+// ── Trades ─────────────────────────────────────────────────────────────────
 
 const emptyBundle = (): Bundle => ({ cash: 0, props: [], jailCards: 0 });
 const bundleEmpty = (b: Bundle) => b.cash === 0 && b.props.length === 0 && b.jailCards === 0;
@@ -1213,7 +1213,7 @@ function bundleError(s: MonoState, owner: string, b: Bundle): string | null {
     const sq = Number.isInteger(i) ? edition(s).squares[i] : undefined;
     const pr = Number.isInteger(i) ? s.props[i] : undefined;
     if (!sq || !isOwnable(sq) || !pr || pr.owner !== owner) return "bad_trade";
-    // Construções têm que ser vendidas antes: nada de casa mudando de dono.
+    // Buildings must be sold first: no houses changing owners.
     if (sq.kind === "street" && groupHouses(s, sq.group).some((h) => h > 0)) return "sell_buildings_first";
   }
   return null;
@@ -1258,7 +1258,7 @@ export function acceptTrade(state: MonoState, actor: string): Result {
   const t = state.trade;
   const bad = tradeError(state, t);
   if (bad) {
-    // A oferta não vale mais (dinheiro gasto, propriedade com casa...): cai.
+    // The offer is no longer valid (money spent, property with a house...): it drops.
     const s = begin(state);
     s.trade = null;
     s.events.push({ t: "trade_no", from: t.from, to: t.to, cancelled: true });
@@ -1296,7 +1296,7 @@ export function cancelTrade(state: MonoState, actor: string): Result {
 
 export { emptyBundle };
 
-// ── O que cada pessoa pode fazer agora (a tela e os bots usam isto) ───────
+// ── What each person can do now (the screen and the bots use this) ─────────
 
 export interface MeActions {
   roll: boolean;
@@ -1308,7 +1308,7 @@ export interface MeActions {
   payDebt: boolean;
   bankrupt: boolean;
   bid: boolean;
-  /** Menor lance válido e quanto dá pra dar (o dinheiro que tenho). */
+  /** Lowest valid bid and how much can be bid (the money I have). */
   minBid: number;
   maxBid: number;
   passBid: boolean;
@@ -1395,7 +1395,7 @@ export function actionsFor(s: MonoState, id: string | null): MeActions {
   return a;
 }
 
-// ── O que vai pros clientes ────────────────────────────────────────────────
+// ── What goes to the clients ───────────────────────────────────────────────
 
 export interface MonoView {
   edition: EditionId;
@@ -1418,11 +1418,11 @@ export interface MonoView {
   winnerId: string | null;
   standings: Standing[] | null;
   gameNumber: number;
-  /** O que EU posso fazer agora. */
+  /** What I can do now. */
   me: MeActions;
 }
 
-/** Tudo é público no jogo — só o baralho (a ordem das cartas) fica no servidor. */
+/** Everything is public in the game; only the deck (the card order) stays on the server. */
 export function toView(state: MonoState, viewerId: string | null): MonoView {
   return {
     edition: state.edition,

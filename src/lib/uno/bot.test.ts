@@ -49,7 +49,7 @@ describe("chooseBotAction", () => {
         expect(a.type).toBe("play");
         if (a.type === "play") {
           expect(legalCards(s, "a")).toContain(a.card);
-          // Coringa sempre leva cor; carta comum, nunca
+          // a Wild always carries a color; a plain card never
           expect(a.color !== undefined).toBe([W4, WILD].includes(a.card));
         }
       }
@@ -86,7 +86,7 @@ describe("chooseBotAction", () => {
   });
 
   it("no mesmo nível, esvaziar a cor em que tem MAIS cartas pesa mais: vermelho 9 antes do azul 7 solitário", () => {
-    // topo vermelho 5: R9 (sobram 2 vermelhas) e R7 (idem) e B5 (mesmo número, sem cor repetida na mão)
+    // top red 5: R9 (2 reds left) and R7 (same) and B5 (same number, no repeated color in hand)
     const s = game({ hands: { a: [R9, R2, R7, find("blue", "number", 5)], b: [R1] }, top: R5 });
     for (let seed = 1; seed <= 40; seed++) {
       const a = chooseBotAction(s, "a", "medium", mulberry32(seed));
@@ -95,7 +95,7 @@ describe("chooseBotAction", () => {
   });
 
   it("difícil ataca quando o próximo está quase ganhando (+2 em vez de uma carta comum)", () => {
-    // a joga; b (o próximo) tem só 2 cartas
+    // a plays; b (the next) has only 2 cards
     const s = game({ hands: { a: [D2_R, R9, B7], b: [R1, G3], c: [Y4, B3, R2] }, top: R5 });
     for (let seed = 1; seed <= 30; seed++) {
       expect(chooseBotAction(s, "a", "hard", mulberry32(seed))).toMatchObject({ type: "play", card: D2_R });
@@ -117,7 +117,7 @@ describe("chooseBotAction", () => {
     expect(rate("medium")).toBeLessThan(1);
     expect(rate("easy")).toBeGreaterThan(0.4);
     expect(rate("easy")).toBeLessThan(0.85);
-    // com mais de 2 cartas não há o que gritar
+    // with more than 2 cards there is nothing to shout
     const big = game({ hands: { a: [R9, B7, G3], b: [R1] }, top: R5 });
     expect(chooseBotAction(big, "a", "hard", mulberry32(1))).toMatchObject({ type: "play", uno: false });
   });

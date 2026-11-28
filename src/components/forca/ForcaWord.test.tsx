@@ -23,7 +23,7 @@ describe("ForcaWord", () => {
     expect(html.match(/forca-wordgroup/g)).toHaveLength(2);
     expect(html).toContain('data-words="2"');
     expect(html).toContain("Palavra com 5 letras");
-    expect(html).toContain("--maxw:3"); // a maior palavra tem 3 letras: é ela que decide o tamanho da casinha
+    expect(html).toContain("--maxw:3"); // the largest word has 3 letters: it decides the box size
     expect(slots(html).map((s) => s.ch)).toEqual(["", "", "", "", ""]);
     expect(html).not.toContain("forca-space");
   });

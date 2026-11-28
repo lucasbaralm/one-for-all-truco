@@ -26,7 +26,7 @@ function mulberry32(seed: number) {
   };
 }
 
-/** Relógio manual: executa timers em ordem sem esperar tempo de verdade. */
+/** Manual clock: runs timers in order without waiting real time. */
 function manualClock() {
   let now = 0;
   let nextId = 1;
@@ -42,7 +42,7 @@ function manualClock() {
       return now;
     },
     pending: () => timers.size,
-    /** Avança até `ms` à frente, disparando o que vencer no caminho. */
+    /** Advances up to `ms` ahead, firing whatever expires on the way. */
     advance(ms: number) {
       const target = now + ms;
       for (;;) {
@@ -54,7 +54,7 @@ function manualClock() {
       }
       now = target;
     },
-    /** Roda até não sobrar nada agendado (ou estourar o limite de passos). */
+    /** Runs until nothing is left scheduled (or the step limit blows). */
     runAll(maxSteps = 100000) {
       for (let i = 0; i < maxSteps; i++) {
         const next = [...timers.entries()].sort((a, b) => a[1].at - b[1].at)[0];
@@ -78,20 +78,20 @@ function botsGame(levels: BotLevel[], seed: number) {
     clearTimer: clock.clearTimer,
     onChange: (s) => snapshots.push(s),
   });
-  // host humano só pra poder iniciar; sai logo em seguida e vira "desconectado"
+  // human host just so it can start; leaves right after and becomes "disconnected"
   ctl.dispatch("host", { type: "join", name: "Host" });
   levels.slice(0, 3).forEach((level) => ctl.dispatch("host", { type: "add_bot", level }));
   return { ctl, clock, snapshots };
 }
 
-// ── testes ─────────────────────────────────────────────────────────────────
+// ── tests ─────────────────────────────────────────────────────────────────
 
 describe("partida só de bots", () => {
   it("termina sempre, com um vencedor e estados sempre válidos", () => {
     for (let seed = 1; seed <= 25; seed++) {
       const { ctl, clock, snapshots } = botsGame(["easy", "medium", "hard"], seed);
       ctl.dispatch("host", { type: "start" });
-      ctl.setConnected("host", false); // o host humano não joga: o controlador joga por ele
+      ctl.setConnected("host", false); // the human host does not play: the controller plays for them
       expect(clock.runAll(), `seed ${seed} não terminou`).toBe(true);
 
       const end = ctl.state;
@@ -100,7 +100,7 @@ describe("partida só de bots", () => {
       expect(end.standings?.[0].playerId).toBe(end.winnerId);
       expect(end.standings?.[0].finished).toBe(4);
 
-      // Checagem manual (em vez de um expect por peça) — são milhares de estados por partida.
+      // Manual check (instead of one expect per piece): there are thousands of states per match.
       const violations: string[] = [];
       let lastMoveSeq = 0;
       for (const s of snapshots) {
@@ -124,7 +124,7 @@ describe("partida só de bots", () => {
       const clock = manualClock();
       const ctl = new LudoController(createLobby(), { rng, setTimer: clock.setTimer, clearTimer: clock.clearTimer });
       ctl.dispatch("host", { type: "join", name: "Host" });
-      // o "difícil" gira de cor a cada partida pra não favorecer a posição
+      // the "hard" one rotates color every match so as not to favor the position
       const colors = ["red", "green", "blue", "yellow"] as const;
       const hardColor = colors[seed % 4];
       ctl.dispatch("host", { type: "add_bot", level: "hard", color: hardColor });
@@ -132,12 +132,12 @@ describe("partida só de bots", () => {
         ctl.dispatch("host", { type: "add_bot", level: "easy", color: c });
       }
       ctl.dispatch("host", { type: "start" });
-      ctl.setConnected("host", false); // o host humano restante vira piloto automático (nível médio)
+      ctl.setConnected("host", false); // the remaining human host becomes autopilot (medium level)
       clock.runAll();
       const winner = ctl.state.players.find((p) => p.id === ctl.state.winnerId);
       if (winner?.bot === "hard") hardWins++;
     }
-    // Sorte pura daria ~25%; o difícil precisa ficar claramente acima.
+    // Pure luck would give ~25%; the hard one has to be clearly above.
     expect(hardWins / games).toBeGreaterThan(0.4);
   });
 });
@@ -198,7 +198,7 @@ describe("permissões", () => {
     ctl.dispatch("ana", { type: "start" });
     ctl.state = { ...ctl.state, phase: "game_over", winnerId: "ana" };
 
-    // Ana ainda está conectada: o recém-chegado só assiste.
+    // Ana is still connected: the newcomer only watches.
     expect(ctl.dispatch("carol", { type: "join", name: "Carol" })).toEqual({ ok: false, error: "game_in_progress" });
 
     ctl.setConnected("ana", false);
@@ -222,10 +222,10 @@ describe("jogadas automáticas", () => {
 
   it("um bot rola sozinho na vez dele, mas só depois da abertura", () => {
     const { ctl, clock } = started();
-    // força a vez do bot
+    // forces the bot's turn
     const botIdx = ctl.state.players.findIndex((p) => p.bot);
     ctl.state = { ...ctl.state, turn: botIdx };
-    ctl.setConnected("ana", true); // reagenda
+    ctl.setConnected("ana", true); // reschedules
     clock.advance(TIMING.BOT_THINK_MAX_MS + 10);
     expect(ctl.state.rollSeq).toBeGreaterThan(0);
   });
@@ -274,7 +274,7 @@ describe("jogadas automáticas", () => {
     expect(legalMoves(rolled.state)).toHaveLength(2);
     expect(nextAutoAction(rolled.state)).toBeNull();
 
-    // com uma peça só que pode andar, joga direto
+    // with only one piece that can move, plays straight away
     const single = rollDice({ ...base, players: base.players.map((p, i) => (i === 0 ? { ...p, pieces: [10, IN_BASE, IN_BASE, IN_BASE] } : p)) }, "ana", 3);
     if (!single.ok) throw new Error(single.error);
     expect(nextAutoAction(single.state)).toMatchObject({ actorId: "ana", message: { type: "move", piece: 0 } });
@@ -283,7 +283,7 @@ describe("jogadas automáticas", () => {
   it("passa a vez sozinho quando não existe jogada", () => {
     const { ctl, clock } = started();
     const humanIdx = ctl.state.players.findIndex((p) => !p.bot);
-    // humano com tudo na base e dado 4 → sem jogada
+    // human with everything in the base and die 4 → no move
     ctl.state = { ...ctl.state, turn: humanIdx, phase: "moving", dice: 4 };
     ctl.setConnected("ana", true);
     clock.advance(TIMING.PASS_MS + 10);
@@ -296,7 +296,7 @@ describe("speed (só pra teste ponta a ponta)", () => {
   it("divide as esperas automáticas pelo fator", () => {
     const scheduled: number[] = [];
     const ctl = new LudoController(createLobby(), {
-      rng: () => 0, // o bot pensa o mínimo
+      rng: () => 0, // the bot thinks the minimum
       speed: 10,
       setTimer: (_fn, ms) => scheduled.push(ms),
       clearTimer: () => {},
@@ -305,7 +305,7 @@ describe("speed (só pra teste ponta a ponta)", () => {
     ctl.dispatch("ana", { type: "add_bot", level: "easy" });
     ctl.dispatch("ana", { type: "start" });
     ctl.state = { ...ctl.state, turn: ctl.state.players.findIndex((p) => p.bot) };
-    ctl.setConnected("ana", true); // reagenda a ação do bot, sem tempo de animação
+    ctl.setConnected("ana", true); // reschedules the bot's action, with no animation time
     expect(scheduled.at(-1)).toBe(TIMING.BOT_THINK_MIN_MS / 10);
   });
 

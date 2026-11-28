@@ -9,11 +9,11 @@ import { diffMimica } from "@/lib/mimica/feed";
 import type { MimicaClientMessage, MimicaServerMessage } from "@/lib/mimica/protocol";
 import { FloatingEmoji, PartyUser, RoomStatus, useFloatingEmojis, usePartyRoom } from "@/lib/party/usePartyRoom";
 
-// Sessão da Mímica: a MINHA visão da sala (a carta e a música só aparecem pra quem faz a mímica), quem
-// sou eu e como mandar ações — tudo via o room server (party/mimica.ts). O histórico é montado aqui, a
-// cada mensagem que chega (e não num efeito da tela): duas jogadas seguidas, antes de a tela redesenhar,
-// não podem deixar linhas pra trás. A sinalização da videochamada passa pelo mesmo WebSocket: o hook da
-// chamada (useCall) assina `subscribeSignals` e manda pelo `sendSignal`.
+// Mímica session: MY view of the room (the card and the song only show to whoever does the mime), who
+// I am and how to send actions, all via the room server (party/mimica.ts). The history is built here, on
+// each message that arrives (and not in a screen effect): two moves in a row, before the screen redraws,
+// must not leave lines behind. The videocall signaling goes through the same WebSocket: the call
+// hook (useCall) subscribes to `subscribeSignals` and sends through `sendSignal`.
 
 type Listener = (from: string, signal: CallSignal) => void;
 
@@ -22,20 +22,20 @@ export interface MimicaSession {
   me: string;
   status: RoomStatus;
   send: (message: MimicaClientMessage) => void;
-  /** Código do último erro devolvido pelo servidor. */
+  /** Code of the last error returned by the server. */
   error: string | null;
   clearError: () => void;
   emojis: FloatingEmoji[];
   sendEmoji: (emoji: string) => void;
-  /** Linhas do histórico da partida. */
+  /** Lines of the match history. */
   feed: ReturnType<typeof useEventFeed>["entries"];
-  /** Revanche: volta pro lobby da sala. */
+  /** Rematch: goes back to the lobby of the room. */
   playAgain: () => void;
-  /** Estimativa do relógio do servidor agora (os prazos são medidos nele). */
+  /** Estimate of the server clock right now (deadlines are measured against it). */
   serverNow: () => number;
-  /** Videochamada: manda um sinal pra uma pessoa da mesa. */
+  /** Videocall: sends a signal to a person at the table. */
   sendSignal: (to: string, signal: CallSignal) => void;
-  /** Videochamada: escuta os sinais que chegam (devolve como parar de escutar). */
+  /** Videocall: listens for incoming signals (returns how to stop listening). */
   subscribeSignals: (listener: Listener) => () => void;
 }
 
@@ -45,7 +45,7 @@ export function useMimicaSession(roomId: string, user: PartyUser): MimicaSession
   const { emojis, push: pushEmoji } = useFloatingEmojis();
   const { entries, push: pushFeed, reset: resetFeed } = useEventFeed();
   const lastView = useRef<MimicaView | null>(null);
-  // Diferença entre o relógio do servidor e o deste aparelho, medida a cada estado recebido.
+  // Difference between the server clock and this device's, measured on every state received.
   const clockOffset = useRef(0);
   const listeners = useRef(new Set<Listener>());
 

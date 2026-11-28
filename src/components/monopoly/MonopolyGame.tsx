@@ -1,7 +1,7 @@
 "use client";
 
-/* Esta tela é, em grande parte, reação a eventos do servidor (dados, compras, cartas, falências, fim
-   de jogo) que disparam som, aviso e animação — por isso os efeitos abaixo atualizam estado. */
+/* This screen is, in large part, a reaction to server events (dice, purchases, cards, bankruptcies, end
+      of game) that trigger sound, notice and animation, which is why the effects below update state. */
 /* eslint-disable react-hooks/set-state-in-effect */
 
 import { useEffect, useRef, useState } from "react";
@@ -40,7 +40,7 @@ interface Props {
   title: string;
 }
 
-/** Quanto a peça demora andando o primeiro deslocamento de uma jogada (pra a carta e o aviso esperarem). */
+/** How long the piece takes walking the first displacement of a move (so the card and the notice wait). */
 function firstWalkMs(events: MonoEvent[]): number {
   const mv = events.find((e) => e.t === "move");
   if (!mv || mv.t !== "move") return 0;
@@ -72,20 +72,20 @@ export default function MonopolyGame({ session, onExit, title }: Props) {
   const myTurn = phase === "playing" && !!current && current.id === me;
   const gameOver = phase === "game_over";
 
-  // A rolada que está na tela: `rollKey` sobe só quando a última ação foi um lance de dados (padrão
-  // "estado derivado": ajusta durante a renderização, sem efeito).
+  // The roll on screen: `rollKey` goes up only when the last action was a dice roll (the "derived
+  // state" pattern: adjusts during rendering, without an effect).
   const [rollState, setRollState] = useState({ seen: eventSeq, rollKey: eventSeq, animate: false, walkDelay: 0 });
   if (view && view.eventSeq !== rollState.seen) {
     const rolled = view.events.some((e) => e.t === "roll");
     setRollState({ seen: view.eventSeq, rollKey: rolled ? view.eventSeq : rollState.rollKey, animate: rolled, walkDelay: rolled ? TIMING.DICE_MS : 0 });
   }
 
-  // ── sons de cada coisa que aconteceu (só os eventos da última ação)
+  // ── sounds for each thing that happened (only the events of the last action)
   const soundedSeq = useRef<number | null>(null);
   useEffect(() => {
     if (!view) return;
     if (soundedSeq.current === null) {
-      soundedSeq.current = view.eventSeq; // primeira tela (reconexão): não repete o que já passou
+      soundedSeq.current = view.eventSeq; // first screen (reconnection): does not repeat what already passed
       return;
     }
     if (view.eventSeq === soundedSeq.current) return;
@@ -151,7 +151,7 @@ export default function MonopolyGame({ session, onExit, title }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventSeq]);
 
-  // ── carta tirada: aparece no miolo do tabuleiro depois que a peça chega, e some sozinha
+  // ── drawn card: appears in the middle of the board after the piece arrives, and disappears on its own
   const cardSeq = useRef<number | null>(null);
   useEffect(() => {
     if (!view) return;
@@ -172,7 +172,7 @@ export default function MonopolyGame({ session, onExit, title }: Props) {
     };
   }, [view, eventSeq]);
 
-  // ── minha vez: um "plim"; aba escondida: o título pisca
+  // ── my turn: a "ding"; hidden tab: the title blinks
   useEffect(() => {
     if (myTurn && !document.hidden) sfx.yourTurn();
   }, [myTurn, eventSeq]);
@@ -186,7 +186,7 @@ export default function MonopolyGame({ session, onExit, title }: Props) {
     else if (mine) sfx.lose();
   }, [view, gameOver, me, mine]);
 
-  // ── avisos do servidor ("não é a sua vez"...) e fim do aviso
+  // ── server notices ("não é a sua vez"...) and end of the notice
   useEffect(() => {
     if (!session.error) return;
     setToast({ id: Date.now(), text: MONO_ERROR_LABEL[session.error] ?? "Ação não permitida." });
@@ -205,7 +205,7 @@ export default function MonopolyGame({ session, onExit, title }: Props) {
   const hasOtherHumans = players.some((p) => !p.bot && p.id !== me);
   const tokenDelayMs = rollState.walkDelay;
 
-  // ── texto de status
+  // ── status text
   let statusText = "";
   let statusTone = "text-white";
   if (gameOver) statusText = `${players.find((p) => p.id === view.winnerId)?.name ?? "Alguém"} venceu!`;
@@ -214,14 +214,14 @@ export default function MonopolyGame({ session, onExit, title }: Props) {
     statusText =
       view.step === "roll"
         ? mine?.jail !== null
-          ? "Você está preso — tente tirar dupla, pague ou use a carta"
+          ? "Você está preso: tente tirar dupla, pague ou use a carta"
           : view.doubles > 0
             ? "Dobrou! Role de novo"
-            : "Sua vez — role os dados"
+            : "Sua vez: role os dados"
         : view.step === "buy"
           ? `Comprar ${squareLabel(edition, mine!.pos)}?`
           : view.step === "debt"
-            ? "Você está devendo — levante dinheiro ou declare falência"
+            ? "Você está devendo: levante dinheiro ou declare falência"
             : view.step === "auction"
               ? "Leilão em andamento"
               : "Construa, troque ou encerre a vez";
@@ -239,7 +239,7 @@ export default function MonopolyGame({ session, onExit, title }: Props) {
   return (
     <>
       <div className="relative flex min-h-0 flex-1 flex-col gap-1.5" onPointerDownCapture={() => sfx.unlock()} data-mono-game={edition} data-phase={phase} data-step={view.step}>
-        {/* topo */}
+        {/* top */}
         <header className="flex shrink-0 items-center gap-2 pr-11 sm:pr-14">
           <Button variant="secondary" size="sm" onClick={() => setConfirmLeave(true)} className="gap-1 bg-black/50 text-white hover:bg-black/70" data-mono-exit="">
             <LogOut className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sair</span>
@@ -289,10 +289,10 @@ export default function MonopolyGame({ session, onExit, title }: Props) {
           </AnimatePresence>
         </div>
 
-        {/* palco */}
+        {/* stage */}
         <div className="mono-stage">
           <div className="mono-layout">
-            {/* jogadores (+ histórico em tela larga) */}
+            {/* players (+ history on a wide screen) */}
             <div className="mono-players">
               {players.map((p, seat) => (
                 <PlayerTile key={p.id} view={view} player={p} seat={seat} isMe={p.id === me} emojis={session.emojis.filter((e) => e.fromPlayerId === p.id)} onOpen={setAssetsFor} />
@@ -302,7 +302,7 @@ export default function MonopolyGame({ session, onExit, title }: Props) {
               </div>
             </div>
 
-            {/* tabuleiro */}
+            {/* board */}
             <Board view={view} onSquare={setInspect} tokenDelayMs={tokenDelayMs}>
               <p className="font-black italic leading-none tracking-tight" style={{ color: ui.logo, fontSize: "calc(var(--s) * 0.052)" }}>
                 {ui.title.toUpperCase()}
@@ -351,14 +351,14 @@ export default function MonopolyGame({ session, onExit, title }: Props) {
               </AnimatePresence>
             </Board>
 
-            {/* ações */}
+            {/* actions */}
             <div className="mono-actions">
               <ActionPanel session={session} view={view} onAssets={setAssetsFor} onTrade={() => setTrading(true)} onResign={() => setConfirmResign(true)} />
             </div>
           </div>
         </div>
 
-        {/* reações */}
+        {/* reactions */}
         <AnimatePresence>
           {showEmojis && (
             <motion.div
@@ -385,14 +385,14 @@ export default function MonopolyGame({ session, onExit, title }: Props) {
         </AnimatePresence>
       </div>
 
-      {/* propriedades (as minhas ou as de alguém) */}
+      {/* properties (mine or someone's) */}
       <AnimatePresence>{assetsFor && <AssetsDialog key="assets" session={session} view={view} playerId={assetsFor} onClose={() => setAssetsFor(null)} />}</AnimatePresence>
 
-      {/* propor uma troca / responder uma proposta */}
+      {/* propose a trade / answer a proposal */}
       <AnimatePresence>{trading && view.me.propose && <TradeComposer key="trade" session={session} view={view} onClose={() => setTrading(false)} />}</AnimatePresence>
       <AnimatePresence>{view.me.respondTrade && <TradeOffer key={`offer-${view.trade?.from}`} session={session} view={view} />}</AnimatePresence>
 
-      {/* escritura de uma casa do tabuleiro */}
+      {/* deed of a board square */}
       <AnimatePresence>
         {inspect !== null && (
           <motion.div key="inspect" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setInspect(null)}>
@@ -406,7 +406,7 @@ export default function MonopolyGame({ session, onExit, title }: Props) {
         )}
       </AnimatePresence>
 
-      {/* fim de partida */}
+      {/* end of match */}
       <AnimatePresence>
         {gameOver && view.standings && (
           <GameOverPanel
@@ -455,7 +455,7 @@ export default function MonopolyGame({ session, onExit, title }: Props) {
                   ? `Você perde tudo (${money(edition, mine?.cash ?? 0)} e as propriedades vão pro banco) e a partida segue sem você.`
                   : spectator
                     ? "Você deixa de assistir a esta sala."
-                    : "Um bot assume as suas peças até você voltar — a partida fica salva na sala."}
+                    : "Um bot assume as suas peças até você voltar. A partida fica salva na sala."}
               </p>
               <div className="flex gap-2">
                 <Button

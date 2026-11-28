@@ -1,19 +1,19 @@
 import { ALL_CARDS, shuffle } from "@/lib/dobble/cards";
 import { mulberry32 } from "@/lib/random";
 
-// Como os 8 símbolos de uma carta ficam dispostos: um no meio e sete em volta,
-// cada um com tamanho e giro diferentes (é isso que faz o Dobble ser difícil).
-// O sorteio usa o id da carta como semente — a MESMA carta sempre tem o mesmo
-// visual, em qualquer tela e a cada renderização.
+// How a card's 8 symbols are laid out: one in the middle and seven around it,
+// each with a different size and rotation (that is what makes Dobble hard).
+// The draw uses the card id as a seed, so the SAME card always looks the
+// same, on any screen and on every render.
 
 export interface SymbolSpot {
   symbol: number;
-  /** Centro do símbolo, em % do diâmetro da carta (0..100). */
+  /** Center of the symbol, in % of the card diameter (0..100). */
   x: number;
   y: number;
-  /** Lado da caixa do símbolo, em % do diâmetro. */
+  /** Side of the symbol's box, in % of the diameter. */
   size: number;
-  /** Giro em graus. */
+  /** Rotation in degrees. */
   rotate: number;
 }
 
@@ -29,7 +29,7 @@ export function layoutCard(card: number): SymbolSpot[] {
   const scale = () => 0.82 + rng() * 0.36;
 
   const spots: SymbolSpot[] = [
-    // o do meio (um pouco maior)
+    // the middle one (a little bigger)
     { symbol: symbols[0], x: 50 + jitter(1.5), y: 50 + jitter(1.5), size: 27 * scale(), rotate: jitter(110) },
   ];
   const start = rng() * Math.PI * 2;

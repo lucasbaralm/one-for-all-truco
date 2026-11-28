@@ -1,10 +1,10 @@
-// Mantém o projeto do Supabase acordado. O plano gratuito PAUSA o projeto depois de uma semana sem atividade (e nada
-// no site acessa o Supabase enquanto ninguém está jogando), então o Worker faz uma leitura mínima uma vez por dia —
-// Cron Trigger em wrangler.jsonc, chamado pelo `scheduled` de worker/index.ts.
+// Keeps the Supabase project awake. The free plan PAUSES the project after a week without activity (and nothing
+// on the site hits Supabase while nobody is playing), so the Worker does a minimal read once a day:
+// a Cron Trigger in wrangler.jsonc, called by the `scheduled` handler of worker/index.ts.
 //
-// A leitura é UMA linha da tabela `rooms` com a chave anônima: a mesma leitura que o servidor da Fodinha já faz (party/server.ts),
-// então a permissão existe. Se o Supabase responder com erro (projeto já pausado, chave trocada...), lança — o Cloudflare
-// mostra a execução como falha nos logs do Worker, que é o aviso.
+// The read is ONE row of the `rooms` table with the anon key: the same read the Fodinha server already does (party/server.ts),
+// so the permission exists. If Supabase answers with an error (project already paused, key rotated...), it throws: Cloudflare
+// shows the run as a failure in the Worker logs, which is the warning.
 
 export interface KeepAliveEnv {
   SUPABASE_URL: string;
@@ -18,7 +18,7 @@ export async function keepSupabaseAwake(env: KeepAliveEnv, doFetch: typeof fetch
     headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${env.SUPABASE_ANON_KEY}` },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  await res.text(); // consome o corpo: a requisição só termina de verdade depois disso
+  await res.text(); // consumes the body: the request only truly finishes after that
   if (!res.ok) throw new Error(`Supabase keep-alive: HTTP ${res.status}`);
   console.log(`Supabase keep-alive ok (HTTP ${res.status})`);
 }

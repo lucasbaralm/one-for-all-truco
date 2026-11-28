@@ -1,4 +1,4 @@
-// Efeitos sonoros da Mímica (primitivas em src/lib/audio.ts — o mesmo liga/desliga dos outros jogos).
+// Mímica sound effects (primitives in src/lib/audio.ts, the same on/off as the other games).
 
 import { isSoundEnabled, setSoundEnabled, tone, unlockAudio } from "@/lib/audio";
 
@@ -6,29 +6,29 @@ export const sfx = {
   isEnabled: isSoundEnabled,
   setEnabled: setSoundEnabled,
   unlock: unlockAudio,
-  /** Alguém escolheu a música e a mímica começa. */
+  /** Someone picked the song and the mime begins. */
   picked() {
     tone(520, 0, 0.09, "triangle", 0.06);
     tone(780, 0.08, 0.12, "triangle", 0.06);
   },
-  /** A dica da metade do tempo. */
+  /** The halfway-point hint. */
   hint() {
     tone(880, 0, 0.08, "sine", 0.06);
     tone(1175, 0.09, 0.12, "sine", 0.06);
   },
-  /** Chute errado. */
+  /** Wrong guess. */
   wrong() {
     tone(240, 0, 0.2, "sawtooth", 0.05, 150);
   },
-  /** Alguém acertou a música. */
+  /** Someone guessed the song. */
   solved() {
     [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.08, 0.2, "triangle", 0.09));
   },
-  /** Ninguém acertou. */
+  /** Nobody guessed. */
   timeout() {
     [330, 262, 196].forEach((f, i) => tone(f, i * 0.14, 0.3, "sine", 0.08));
   },
-  /** Últimos segundos. */
+  /** Last seconds. */
   tick() {
     tone(1000, 0, 0.04, "square", 0.035);
   },

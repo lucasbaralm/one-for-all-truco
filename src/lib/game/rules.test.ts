@@ -32,57 +32,57 @@ describe('Rules - getWinningCardIndex', () => {
       { suit: 'clubs', value: '6' },
       { suit: 'spades', value: '5' }
     ];
-    const vira: Card = { suit: 'diamonds', value: 'J' }; // Manilhas seriam K
+    const vira: Card = { suit: 'diamonds', value: 'J' }; // The manilhas would be K
     
-    // O 6 é o mais forte entre 4, 5, 6
+    // The 6 is the strongest among 4, 5, 6
     const winnerIdx = getWinningCardIndex(cards, vira);
     expect(winnerIdx).toBe(1); // '6' is at index 1
   });
 
   it('should handle manilhas correctly (Paus > Copas > Espadas > Ouros)', () => {
     const cards: Card[] = [
-      { suit: 'diamonds', value: '5' }, // Manilha de Ouros
-      { suit: 'clubs', value: '5' },    // Manilha de Paus (Mais forte)
-      { suit: 'hearts', value: '5' },   // Manilha de Copas
+      { suit: 'diamonds', value: '5' }, // Manilha of Ouros
+      { suit: 'clubs', value: '5' },    // Manilha of Paus (Strongest)
+      { suit: 'hearts', value: '5' },   // Manilha of Copas
     ];
-    const vira: Card = { suit: 'diamonds', value: '4' }; // Vira 4 -> Manilha é 5
+    const vira: Card = { suit: 'diamonds', value: '4' }; // Vira 4 -> Manilha is 5
     
     const winnerIdx = getWinningCardIndex(cards, vira);
-    expect(winnerIdx).toBe(1); // '5' de Paus
+    expect(winnerIdx).toBe(1); // '5' of Paus
   });
 
   it('should make manilhas beat any normal card', () => {
     const cards: Card[] = [
-      { suit: 'spades', value: '3' }, // Carta normal mais alta (3)
-      { suit: 'diamonds', value: '2' }, // Carta normal (2)
+      { suit: 'spades', value: '3' }, // Highest normal card (3)
+      { suit: 'diamonds', value: '2' }, // Normal card (2)
       { suit: 'hearts', value: '4' },   // Manilha (Vira 3 -> Manilha 4)
     ];
     const vira: Card = { suit: 'diamonds', value: '3' };
     
     const winnerIdx = getWinningCardIndex(cards, vira);
-    expect(winnerIdx).toBe(2); // '4' de Copas vence o '3' de Espadas
+    expect(winnerIdx).toBe(2); // '4' of Copas beats the '3' of Espadas
   });
 
   it('should break same-value ties by suit strength, never by play order', () => {
     const cards: Card[] = [
-      { suit: 'diamonds', value: 'K' }, // Empate de valor com o próximo, mas Ouros é o naipe mais fraco
-      { suit: 'hearts', value: 'K' },   // Copas > Ouros — deve vencer mesmo jogando depois
+      { suit: 'diamonds', value: 'K' }, // Tie in value with the next one, but Ouros is the weakest suit
+      { suit: 'hearts', value: 'K' },   // Copas > Ouros, must win even playing later
       { suit: 'clubs', value: 'Q' }
     ];
-    const vira: Card = { suit: 'diamonds', value: '4' }; // Manilha seria 5 — nenhuma carta aqui é manilha
+    const vira: Card = { suit: 'diamonds', value: '4' }; // Manilha would be 5; no card here is a manilha
 
     const winnerIdx = getWinningCardIndex(cards, vira);
-    expect(winnerIdx).toBe(1); // 'K' de Copas vence o 'K' de Ouros pelo naipe
+    expect(winnerIdx).toBe(1); // 'K' of Copas beats the 'K' of Ouros by suit
   });
 
   it('should let a later-played card of a stronger suit beat an earlier same-value card', () => {
     const cards: Card[] = [
-      { suit: 'hearts', value: '2' }, // Jogada primeiro
-      { suit: 'clubs', value: '2' },  // Jogada depois — Paus > Copas, deve vencer mesmo assim
+      { suit: 'hearts', value: '2' }, // Played first
+      { suit: 'clubs', value: '2' },  // Played later; Paus > Copas, must win anyway
     ];
-    const vira: Card = { suit: 'diamonds', value: 'J' }; // Manilha seria Q — '2' não é manilha aqui
+    const vira: Card = { suit: 'diamonds', value: 'J' }; // Manilha would be Q; '2' is not a manilha here
 
     const winnerIdx = getWinningCardIndex(cards, vira);
-    expect(winnerIdx).toBe(1); // 'clubs' vence por naipe, não por ordem de jogada
+    expect(winnerIdx).toBe(1); // 'clubs' wins by suit, not by play order
   });
 });
