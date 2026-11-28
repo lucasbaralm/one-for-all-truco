@@ -25,6 +25,7 @@ import { HandCard } from "./HandCard";
 import { PlayingCard, TABLE_BG } from "./PlayingCard";
 import { ShufflePanel } from "./ShufflePanel";
 import { Card as GameCard, getWinningCardIndex } from "@/lib/game/rules";
+import { isHiddenCard } from "@/lib/game/view";
 import { ClientMessage, ServerMessage } from "@/lib/game/party-protocol";
 import { usePartySocket } from "partysocket/react";
 import { partyHost } from "@/lib/services";
@@ -668,6 +669,9 @@ export default function GameBoard({
   const sendPlayCard = (cardIndex: number) => {
     if (!isMyTurn || !me) return;
     send({ type: "play_card", playerId: me.id, cardIndex });
+    // In the blind round the server doesn't tell me my own card (src/lib/game/view.ts): nothing to predict,
+    // the real card arrives with the server's answer.
+    if (isHiddenCard(me.cards[cardIndex])) return;
     setGameState((prev) => (prev ? applyPlayCardWithTrickReveal(prev, me.id, cardIndex) : prev));
   };
 

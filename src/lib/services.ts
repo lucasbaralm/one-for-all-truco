@@ -106,3 +106,30 @@ export function elapsedLabel(ms: number): string {
   if (secs < 60) return `${secs} s`;
   return `${Math.floor(secs / 60)} min ${String(secs % 60).padStart(2, "0")} s`;
 }
+
+// ── Fodinha room status ─────────────────────────────────────────────────────
+
+export interface FodinhaRoomStatus {
+  exists: boolean;
+  phase: string | null;
+}
+
+/**
+ * Asks the Fodinha room server whether a room already has a game (GET /parties/main/<code>, see onRequest in
+ * party/server.ts). Replaces reading the Supabase `rooms` table, which exposed every hand. null = no answer.
+ */
+export async function fodinhaRoomStatus(code: string): Promise<FodinhaRoomStatus | null> {
+  const base = partyBaseUrl();
+  if (!base) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(`${base}/parties/main/${encodeURIComponent(code)}`, { signal: controller.signal, cache: "no-store" });
+    if (!res.ok) return null;
+    return (await res.json()) as FodinhaRoomStatus;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}

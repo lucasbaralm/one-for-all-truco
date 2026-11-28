@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Users, Plus, ArrowRight, Bot, ArrowLeft } from "lucide-react";
-import { supabase } from "@/lib/supabase/client";
+import { fodinhaRoomStatus } from "@/lib/services";
 import { ProfileHeader } from "@/components/lobby/ProfileHeader";
 import { MatchHistory } from "@/components/lobby/MatchHistory";
 
@@ -33,22 +33,15 @@ export default function FodinhaLobby() {
     setCreatingRoom(true);
     setCreateRoomError("");
 
-    // With only 26^4 possible codes and rooms that never expire, a collision is
-    // a matter of time: retries a few times with a new code if it happens.
+    // With only 26^4 possible codes and rooms that never expire, a collision is a matter of time: the room
+    // server says whether the code already has a game, and we try another code if it does.
     const MAX_ATTEMPTS = 5;
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       const code = generateRoomCode();
-      const { error } = await supabase.from("rooms").insert({ id: code });
-
-      if (!error) {
+      const status = await fodinhaRoomStatus(code);
+      // No answer (game server down): go anyway, the room screen explains what is wrong.
+      if (!status || !status.exists) {
         router.push(`/game/${code}`);
-        return;
-      }
-
-      // 23505 = unique violation in Postgres (code already exists): tries another.
-      if (error.code !== "23505") {
-        setCreateRoomError("Não foi possível criar a sala. Tente novamente.");
-        setCreatingRoom(false);
         return;
       }
     }

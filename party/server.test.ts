@@ -3,12 +3,13 @@ import FodinhaRoom from "./server";
 import { FakeConn, makeHarness, stubSupabase } from "./test-utils";
 import type { GameState } from "../src/lib/game/state-machine";
 import { createTestState } from "../src/lib/game/testHelpers";
+import { isHiddenCard } from "../src/lib/game/view";
 import { mulberry32 } from "../src/lib/random";
 
 // Integration tests of the Fodinha room server (party/server.ts): real messages
 // coming in through fake connections, with the fake Supabase
 // (party/test-utils.ts). The "hand-built" states enter through the same production
-// path (the room row in the database, read in onStart) so we can
+// path (the room's own storage, read in onStart) so we can
 // control which cards each player has without depending on shuffling.
 
 type Sent = { type?: string; state?: GameState; winnerId?: string; cards?: unknown[]; emoji?: string };
@@ -21,11 +22,12 @@ const VIRA = { suit: "diamonds", value: "J" } as const; // manilha = Q (none in 
 async function setup(roomState?: GameState) {
   vi.useFakeTimers();
   const history: { room_id: string; winner_name: string; players_summary: { name: string; score: number }[] }[] = [];
-  const writes: { id: string; state: GameState }[] = [];
-  stubSupabase(history, { roomRows: roomState ? { ABCD: roomState } : {}, roomWrites: writes });
-  const h = makeHarness(FodinhaRoom);
+  stubSupabase(history);
+  const h = makeHarness(FodinhaRoom, { storage: roomState ? { state: roomState } : undefined });
   await h.server.onStart!();
-  return { ...h, history, writes };
+  /** The state saved in the room's own storage. */
+  const saved = () => h.store.get("state") as GameState | undefined;
+  return { ...h, history, saved };
 }
 
 afterEach(() => {
@@ -66,9 +68,84 @@ describe("estado salvo da sala", () => {
     expect(lastState(alice)!.players.map((p) => p.id)).toEqual(["Alice", "Bob"]);
   });
 
-  it("sala nova (sem linha no banco): nada é enviado até alguém iniciar", async () => {
+  it("sala nova (sem partida salva): nada é enviado até alguém iniciar", async () => {
     const { connect } = await setup();
     expect((await connect("Alice")).sent).toEqual([]);
+  });
+
+  it("não usa mais a tabela rooms do Supabase (nem pra ler, nem pra gravar)", async () => {
+    const { connect, say } = await setup();
+    const alice = await connect("Alice");
+    await say(alice, { type: "start_game", players: [{ id: "Alice", name: "Alice" }, { id: "Bob", name: "Bob" }] });
+    const urls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(urls.some((u) => u.includes("/rest/v1/rooms"))).toBe(false);
+  });
+});
+
+describe("sigilo das mãos (cada conexão recebe a SUA visão)", () => {
+  const hands = (round: 1 | 2) =>
+    createTestState({
+      vira: VIRA,
+      hands:
+        round === 1
+          ? [{ id: "Alice", cards: [{ suit: "hearts", value: "5" }] }, { id: "Bob", cards: [{ suit: "clubs", value: "6" }] }]
+          : [
+              { id: "Alice", cards: [{ suit: "hearts", value: "5" }, { suit: "spades", value: "A" }] },
+              { id: "Bob", cards: [{ suit: "clubs", value: "6" }, { suit: "hearts", value: "K" }] },
+            ],
+    });
+  const cardsSeenBy = (c: FakeConn, id: string) => lastState(c)!.players.find((p) => p.id === id)!.cards;
+
+  it("rodada normal: a Alice vê as cartas dela e só a QUANTIDADE das do Bob (e vice-versa)", async () => {
+    const { connect } = await setup(hands(2));
+    const alice = await connect("Alice");
+    const bob = await connect("Bob");
+    expect(cardsSeenBy(alice, "Alice")).toEqual([{ suit: "hearts", value: "5" }, { suit: "spades", value: "A" }]);
+    expect(cardsSeenBy(alice, "Bob")).toHaveLength(2);
+    expect(cardsSeenBy(alice, "Bob").every(isHiddenCard)).toBe(true);
+    expect(JSON.stringify(alice.sent)).not.toContain('"K"');
+    expect(cardsSeenBy(bob, "Alice").every(isHiddenCard)).toBe(true);
+    expect(JSON.stringify(bob.sent)).not.toContain('"A"');
+  });
+
+  it("rodada de 1 carta (às cegas): cada um vê a carta do outro e NÃO a própria", async () => {
+    const { connect } = await setup(hands(1));
+    const alice = await connect("Alice");
+    expect(cardsSeenBy(alice, "Alice").every(isHiddenCard)).toBe(true);
+    expect(cardsSeenBy(alice, "Bob")).toEqual([{ suit: "clubs", value: "6" }]);
+    expect(JSON.stringify(alice.sent)).not.toContain('"hearts"');
+  });
+
+  it("depois de uma jogada, cada um continua recebendo só a própria visão", async () => {
+    const { connect, say } = await setup(hands(2));
+    const alice = await connect("Alice");
+    const bob = await connect("Bob");
+    await say(alice, { type: "play_card", playerId: "Alice", cardIndex: 0 });
+    // the played card is public (on the table); the rest of each hand stays private
+    expect(lastState(bob)!.tableCards).toEqual([{ playerId: "Alice", card: { suit: "hearts", value: "5" } }]);
+    expect(cardsSeenBy(bob, "Alice").every(isHiddenCard)).toBe(true);
+    expect(JSON.stringify(bob.sent)).not.toContain('"spades"');
+  });
+});
+
+describe("pergunta HTTP 'a sala tem partida?'", () => {
+  const ask = (h: { server: FodinhaRoom }, method = "GET") => h.server.onRequest(new Request("http://x/parties/main/ABCD", { method }));
+
+  it("sala sem partida: exists false; com partida: exists true e a fase (sem cartas)", async () => {
+    const empty = await setup();
+    expect(await (await ask(empty)).json()).toEqual({ exists: false, phase: null });
+    const busy = await setup(createTestState({ vira: VIRA, hands: [{ id: "Alice", cards: [{ suit: "hearts", value: "5" }] }, { id: "Bob", cards: [] }] }));
+    const res = await ask(busy);
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    const body = await res.text();
+    expect(JSON.parse(body)).toEqual({ exists: true, phase: "playing" });
+    expect(body).not.toContain("hearts");
+  });
+
+  it("só GET (e o preflight)", async () => {
+    const h = await setup();
+    expect((await ask(h, "OPTIONS")).status).toBe(204);
+    expect((await ask(h, "POST")).status).toBe(405);
   });
 });
 
@@ -79,13 +156,13 @@ describe("início de partida", () => {
   ];
 
   it("start_game cria a partida pra todos, persiste a sala e é idempotente", async () => {
-    const { connect, say, writes } = await setup();
+    const { connect, say, saved } = await setup();
     const alice = await connect("Alice");
     const bob = await connect("Bob");
     await say(alice, { type: "start_game", players: two });
     expect(lastState(bob)).toMatchObject({ phase: "shuffling", currentRoundCards: 1 });
     expect(lastState(bob)!.players.map((p) => p.id)).toEqual(["Alice", "Bob"]);
-    expect(writes.at(-1)).toMatchObject({ id: "ABCD", state: { phase: "shuffling" } });
+    expect(saved()).toMatchObject({ phase: "shuffling" });
 
     // Each client sends start_game on connect: the second one must not step on a game in progress.
     const before = allState(bob).length;
@@ -225,7 +302,7 @@ describe("vazas e fim de rodada (com 'segurar a vaza' antes de avançar)", () =>
       currentPlayerIndex: 1,
       hands: [{ id: "Alice", cards: [{ suit: "hearts", value: "5" }] }, { id: "Bob", cards: [{ suit: "clubs", value: "5" }] }],
     });
-    const { connect, say, writes } = await setup(last);
+    const { connect, say, saved } = await setup(last);
     const alice = await connect("Alice");
     const bob = await connect("Bob");
     await say(bob, { type: "play_card", playerId: "Bob", cardIndex: 0 });
@@ -240,7 +317,7 @@ describe("vazas e fim de rodada (com 'segurar a vaza' antes de avançar)", () =>
     await vi.advanceTimersByTimeAsync(200);
     const next = lastState(alice)!;
     expect(next).toMatchObject({ phase: "shuffling", currentRoundCards: 2, dealerIndex: 1 });
-    expect(writes.at(-1)!.state.phase).toBe("shuffling"); // and it was saved in the database
+    expect(saved()!.phase).toBe("shuffling"); // and it was saved in the room's storage
   });
 });
 
@@ -301,7 +378,7 @@ describe("bots (Modo Teste)", () => {
 
   it("uma partida inteira só de bots termina sozinha, com estados sempre válidos e o histórico gravado", async () => {
     vi.spyOn(Math, "random").mockImplementation(mulberry32(11));
-    const { connect, say, history, writes } = await setup();
+    const { connect, say, history, saved } = await setup();
     const watcher = await connect("Alice");
     const bots = [1, 2, 3, 4].map((n) => ({ id: `bot:${n}`, name: `Robô ${n}` }));
     await say(watcher, { type: "start_game", players: bots });
@@ -314,11 +391,17 @@ describe("bots (Modo Teste)", () => {
     // 4 players: the 40-card deck supports up to 9 cards per player
     expect(Math.max(...allState(watcher).map((s) => s.currentRoundCards))).toBe(9);
 
-    // every snapshot of the game is valid: unique cards across hands, table and vira
+    // every snapshot of the game is valid: unique cards across hands, table and vira (the hidden ones excluded)
     for (const s of allState(watcher)) {
       const cards = [...s.players.flatMap((p) => p.cards), ...s.tableCards.map((t) => t.card), ...(s.vira ? [s.vira] : [])];
-      const keys = cards.map((c) => `${c.suit}-${c.value}`);
+      const keys = cards.filter((c) => !isHiddenCard(c)).map((c) => `${c.suit}-${c.value}`);
       expect(new Set(keys).size).toBe(keys.length);
+    }
+    // Alice only watches: she never sees a hand, except in the blind one-card round (where everyone sees the others)
+    for (const s of allState(watcher)) {
+      const hands = s.players.flatMap((p) => p.cards);
+      if (s.currentRoundCards === 1) expect(hands.every((c) => !isHiddenCard(c))).toBe(true);
+      else expect(hands.every(isHiddenCard)).toBe(true);
     }
     // the score only goes up
     let prev = [0, 0, 0, 0];
@@ -332,6 +415,6 @@ describe("bots (Modo Teste)", () => {
     const ranking = history[0].players_summary.map((p) => p.score);
     expect([...ranking].sort((a, b) => a - b)).toEqual(ranking); // from lowest (winner) to highest
     expect(history[0].winner_name).toBe(history[0].players_summary[0].name);
-    expect(writes.at(-1)!.state.phase).toBe("game_over");
+    expect(saved()!.phase).toBe("game_over");
   });
 });

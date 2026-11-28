@@ -284,6 +284,7 @@ with SQLite, but check the current limits before promoting the game):
 npx wrangler login                              # once
 npx wrangler secret put SUPABASE_URL            # the same value as .env.local
 npx wrangler secret put SUPABASE_ANON_KEY
+npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY  # the project's secret key: only the Worker writes match_history (see Security)
 npm run party:deploy                            # prints https://fodinha-party.<subdominio>.workers.dev
 ```
 
@@ -322,6 +323,31 @@ is a custom domain, also set `SUPABASE_PROJECT_REF`. Remember the token expires:
 ---
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+
+
+## Security
+
+What protects what (reviewed on 2026-11-28):
+
+- **Site gate** (`src/proxy.ts`, `src/lib/gate.ts`): every page needs the `fodinha_gate` cookie, which is an HMAC of a fixed label keyed by
+  `SITE_GATE_SECRET` (or, without it, `SITE_GATE_PASSWORD`). A hand-made cookie doesn't work, and changing the password logs everybody
+  out of the gate. Note the gate only guards the site: Supabase sign-ups go through Supabase's own API, so turn off open sign-ups in
+  Supabase if the site must stay private.
+- **Secret game information** never leaves the room servers: each connection gets its own view (Fodinha, Uno, Dominó, Adedonha, Monopoly,
+  Forca). Fodinha (`src/lib/game/view.ts`) sends only your own cards, except in the blind one-card round, where it is the opposite.
+- **Game state** lives in each room's own storage (Durable Objects). Fodinha used to keep it in the Supabase `rooms` table with the public
+  key; `db-setup.js` now removes all public access to that table.
+- **Match history**: everyone can read it; only the room servers write it, with the project's secret key (`SUPABASE_SERVICE_ROLE_KEY` on the
+  Worker, `party/supabaseAdmin.ts`). `db-setup.js` removes the old public INSERT policy.
+- **Avatars**: each user can only write inside their own folder, and the bucket only takes JPEG, PNG, WebP, GIF or AVIF up to 5 MB.
+- **Worker secrets**: `SUPABASE_SERVICE_ROLE_KEY` (writes history) and `SUPABASE_ACCESS_TOKEN` (restores a paused project, scoped to this
+  project with only "Project Settings: Read-write"). Keep two-factor login on the Cloudflare account, and remember the access token expires.
+
+**Order when deploying these rules:** set `SUPABASE_SERVICE_ROLE_KEY`, deploy the Worker (`npm run party:deploy`), and only then run
+`node db-setup.js`. The other way round, history writes fail until the Worker is deployed.
+
+The E2E suite plays this against a fake Supabase that behaves like the locked-down database (`e2e/suites/security.cjs`, plus a final
+check in `e2e/run.cjs` that no history write lacked the server key and nobody touched `rooms`).
 
 ## Getting Started
 

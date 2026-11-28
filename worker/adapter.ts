@@ -45,5 +45,9 @@ export function partyServer(Room: RoomFactory) {
     onError(connection: Connection) {
       this.handler.onError?.(connection as unknown as Conn);
     }
+
+    onRequest(request: Request) {
+      return this.handler.onRequest?.(request) ?? new Response("Not found", { status: 404 });
+    }
   };
 }

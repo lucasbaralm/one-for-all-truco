@@ -171,6 +171,13 @@ describe("cartão do jogador", () => {
     expect(tile(s, "b")).toContain("Bot Difícil");
   });
 
+  it("preso E desconectado ao mesmo tempo: mostra os dois", () => {
+    const s = withPlayer(game(), "b", { jail: 0, connected: false });
+    const m = tile(s, "b");
+    expect(m).toContain("preso · desconectado");
+    expect(count(m, /lucide-(lock|wifi-off)/g)).toBe(2);
+  });
+
   it("Cash e PropPips isolados", () => {
     expect(html(<Cash value={50} edition="banco" />)).toContain("R$ 50");
     const v = toView(game(), "a");

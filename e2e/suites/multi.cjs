@@ -159,7 +159,13 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
   srv = await peek(room, edition, "Alice");
   check("aceitar troca as propriedades de dono", srv.props[giveSq].owner === "Bruno" && srv.props[takeSq].owner === "Alice");
   check("e o dinheiro: Alice −$20, Bruno +$20", srv.players.find((p) => p.id === "Alice").cash === aliceBefore - 20 && srv.players.find((p) => p.id === "Bruno").cash === brunoBefore + 20, { a: srv.players[0].cash, b: srv.players[1].cash, aliceBefore, brunoBefore });
-  check("as duas telas mostram os novos donos", (await a.page.$eval(`[data-mono-sq="${giveSq}"]`, (e) => e.dataset.owner)) === "Bruno" && (await b.page.$eval(`[data-mono-sq="${takeSq}"]`, (e) => e.dataset.owner)) === "Alice");
+  // The server changed first; each screen redraws when its state message arrives, so give them a moment.
+  const screensUpdated = await waitFor(
+    async () => (await a.page.$eval(`[data-mono-sq="${giveSq}"]`, (e) => e.dataset.owner)) === "Bruno" && (await b.page.$eval(`[data-mono-sq="${takeSq}"]`, (e) => e.dataset.owner)) === "Alice",
+    5000,
+    "as telas mostrarem os novos donos"
+  ).catch(() => false);
+  check("as duas telas mostram os novos donos", screensUpdated);
   check("a Alice volta a poder encerrar a vez", await eventually(() => enabled(a.page, "[data-mono-end]")));
   await a.page.evaluate(() => document.querySelector('[aria-label="Histórico da partida"]').click());
   await sleep(300);

@@ -17,6 +17,9 @@ declare namespace Cloudflare {
     // scoped to this project with "Project Settings: Read-write" (`wrangler secret put SUPABASE_ACCESS_TOKEN`).
     SUPABASE_ACCESS_TOKEN?: string;
     SUPABASE_PROJECT_REF?: string;
+    // The project's secret key (service_role or sb_secret_...): the room servers write match_history with it
+    // (party/supabaseAdmin.ts), so the public key needs no INSERT permission there.
+    SUPABASE_SERVICE_ROLE_KEY?: string;
     // Only the end-to-end tests define these (wrangler dev --var UNO_SPEED:8): they divide the bots' waits.
     LUDO_SPEED?: string;
     DOBBLE_SPEED?: string;

@@ -5,7 +5,7 @@
 //   node e2e/run.cjs menu solo       # only these
 //   SPEED=12 NO_NEXT=1 node e2e/run.cjs server
 //
-// Suites: menu · server · errors · solo-{monopoly,banco} · multi-{monopoly,banco} · build-{monopoly,banco} · layout-{monopoly,banco} · domino · adedonha
+// Suites: menu · server · errors · solo-{monopoly,banco} · multi-{monopoly,banco} · build-{monopoly,banco} · layout-{monopoly,banco} · domino · adedonha · security
 // (shortcuts: `solo`, `multi`, `build` and `layout` = both editions)
 // Variables: SPEED (divides the bots' waits on the server, default 8) · NO_NEXT=1 (doesn't bring up Next; `server` only)
 // Everything (server, Next, Chrome) comes up and goes down on its own; screenshots go to e2e/out/.
@@ -26,6 +26,7 @@ const SUITES = {
   errors: (ctx) => require("./suites/errors.cjs")(ctx),
   adedonha: (ctx) => require("./suites/adedonha.cjs")(ctx),
   domino: (ctx) => require("./suites/domino.cjs")(ctx),
+  security: (ctx) => require("./suites/security.cjs")(ctx),
 };
 
 const GROUPS = { solo: ["solo-monopoly", "solo-banco"], multi: ["multi-monopoly", "multi-banco"], layout: ["layout-monopoly", "layout-banco"], build: ["build-monopoly", "build-banco"] };
@@ -63,6 +64,11 @@ const GROUPS = { solo: ["solo-monopoly", "solo-banco"], multi: ["multi-monopoly"
       }
       console.log(`  (${w}: ${Math.round((Date.now() - t0) / 1000)}s)`);
     }
+    // The fake Supabase behaves like the locked-down database: after ALL suites, nothing may have been refused.
+    kit.suite("Banco trancado (depois de todas as suítes)");
+    const sec = stack.mock.security;
+    kit.check("todo histórico foi gravado com a chave do servidor (nenhuma tentativa com a chave pública)", sec.historyRejected.length === 0, sec.historyRejected.slice(0, 3));
+    kit.check("ninguém tocou na tabela rooms (a Fodinha guarda a partida no próprio servidor)", sec.roomsHits.length === 0, sec.roomsHits.slice(0, 3));
     ok = kit.summary();
   } finally {
     if (browser) await browser.close().catch(() => {});
