@@ -39,10 +39,31 @@ async function setup() {
           END IF;
       END
       $$;
+
+      -- Keep-alive heartbeat (party/keepalive.ts): one row whose timestamp the Worker's daily cron bumps, so the free
+      -- plan sees real database activity. RLS is on with no policies, so the anon key can't read or write the table;
+      -- it can only call keepalive(), which runs as the function owner (SECURITY DEFINER) and does exactly one upsert.
+      CREATE TABLE IF NOT EXISTS keepalive (
+        id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+        beat_at timestamptz NOT NULL DEFAULT now()
+      );
+      ALTER TABLE keepalive ENABLE ROW LEVEL SECURITY;
+
+      CREATE OR REPLACE FUNCTION public.keepalive() RETURNS timestamptz
+      LANGUAGE sql SECURITY DEFINER SET search_path = public AS $fn$
+        INSERT INTO keepalive (id, beat_at) VALUES (1, now())
+        ON CONFLICT (id) DO UPDATE SET beat_at = excluded.beat_at
+        RETURNING beat_at;
+      $fn$;
+      REVOKE ALL ON FUNCTION public.keepalive() FROM PUBLIC;
+      GRANT EXECUTE ON FUNCTION public.keepalive() TO anon;
+
+      -- PostgREST only sees a new function after reloading its schema cache.
+      NOTIFY pgrst, 'reload schema';
     `;
 
     await client.query(query);
-    console.log("Table match_history and policies created successfully!");
+    console.log("Table match_history, keepalive heartbeat and policies created successfully!");
 
   } catch (err) {
     console.error("Error setting up DB:", err);

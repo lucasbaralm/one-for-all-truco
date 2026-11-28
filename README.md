@@ -293,13 +293,18 @@ você apagá-lo, então voltar atrás é só restaurar a variável. Nada de dado
 histórico fica no Supabase. Ao adicionar um jogo novo: classe em `worker/index.ts`, binding em `wrangler.jsonc` e uma
 migração NOVA (`v2`...) listando a classe — nunca edite a `v1` depois do deploy. A `Mimica` está na `v2`, `Monopoly` + `Banco` na `v3` e `Domino` + `Adedonha` na `v4`; o próximo jogo vai na `v5`.
 
-**Supabase acordado.** O plano gratuito do Supabase pausa o projeto depois de uma semana sem atividade, e nada no site
-acessa o Supabase enquanto ninguém joga. Por isso o Worker tem um Cron Trigger diário (`triggers.crons` em
-`wrangler.jsonc`, 12:00 UTC) que chama `keepSupabaseAwake` (`party/keepalive.ts`): lê UMA linha de `rooms` com a chave
-anônima (a mesma leitura que a Fodinha já faz). Se a leitura falhar (projeto já pausado, chave trocada, Supabase fora),
-a execução aparece como falha nos logs do Worker (painel da Cloudflare → Workers → `fodinha-party` → Logs). O cron só
-vale enquanto o Worker estiver publicado (`npm run party:deploy`) e **não acorda** um projeto que já pausou — esse
-precisa ser restaurado uma vez no painel do Supabase. Testar sem esperar: `npx wrangler dev --test-scheduled` e
+**Supabase acordado.** O plano gratuito do Supabase pausa o projeto que passa uma semana sem atividade no banco, e nada no
+site acessa o Supabase enquanto ninguém joga. Por isso o Worker tem um Cron Trigger diário (`triggers.crons` em
+`wrangler.jsonc`, 12:00 UTC) que chama `keepSupabaseAwake` (`party/keepalive.ts`). Ele **escreve** um batimento: chama a
+função `keepalive()` do banco, que atualiza a data de uma linha da tabela `keepalive` (só ler pode não contar como
+atividade). A função e a tabela são criadas pelo `node db-setup.js` (precisa do `SUPABASE_DB_URL` no `.env.local`); a chave
+anônima só consegue chamar a função, nunca mexer na tabela. Enquanto a função não existir, o cron cai pra leitura antiga de
+uma linha de `rooms` e avisa no log.
+
+Se a escrita falhar (projeto já pausado, chave trocada, Supabase fora), a execução aparece como falha nos logs do Worker
+(painel da Cloudflare, Workers, `fodinha-party`, Logs). O cron só vale enquanto o Worker estiver publicado
+(`npm run party:deploy`) e **não acorda** um projeto que já pausou: esse precisa ser restaurado no painel do Supabase (dá
+pra restaurar até 90 dias depois da pausa). Testar sem esperar: `npx wrangler dev --test-scheduled` e
 `curl "http://localhost:8787/__scheduled?cron=0+12+*+*+*"`.
 
 ---
