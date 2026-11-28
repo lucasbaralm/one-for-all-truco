@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
+import { fodinhaRoomStatus } from "@/lib/services";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, Crown, Loader2, Play, GripVertical } from "lucide-react";
@@ -160,10 +161,11 @@ export default function RoomManager({ roomId, testMode = false }: { roomId: stri
             });
             if (cancelled) return;
 
-            // Check if a game is already in progress (late joiner / page refresh)
-            const { data } = await supabase.from('rooms').select('state').eq('id', roomId).single();
+            // Check if a game is already in progress (late joiner / page refresh). The room server answers
+            // (party/server.ts onRequest): the Supabase `rooms` table is no longer readable with the public key.
+            const room = await fodinhaRoomStatus(roomId);
             if (cancelled) return;
-            if (data?.state) {
+            if (room?.exists) {
               setStatus("playing");
             }
           }

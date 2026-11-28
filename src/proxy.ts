@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { GATE_COOKIE, gateSecret, isValidGateCookie } from "@/lib/gate";
 
-const GATE_COOKIE = "fodinha_gate";
-
-export function middleware(request: NextRequest) {
+// The password gate in front of the whole site (Next 16 `proxy`, formerly `middleware`). Without a valid gate
+// cookie every page goes to /gate, remembering where to come back. The cookie is signed (src/lib/gate.ts): setting
+// it by hand doesn't work any more.
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Lets the gate screen itself, the route that validates the password, and static assets through.
@@ -15,7 +17,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const hasAccess = request.cookies.get(GATE_COOKIE)?.value === "1";
+  const hasAccess = await isValidGateCookie(request.cookies.get(GATE_COOKIE)?.value, gateSecret());
   if (!hasAccess) {
     const url = request.nextUrl.clone();
     url.pathname = "/gate";

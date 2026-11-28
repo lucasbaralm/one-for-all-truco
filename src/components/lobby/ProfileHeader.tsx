@@ -7,6 +7,8 @@ import { useAuthUser } from "@/lib/supabase/useAuthUser";
 import { PlayerAvatar } from "@/components/game/PlayerAvatar";
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+// The same limits the avatars bucket enforces (db-setup.js): no SVG (it can carry scripts) and nothing else.
+const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
 
 // Photo + welcome, shared by the game menu and by each game's
 // lobby. The photo is "saved to the account": it goes to the Supabase "avatars"
@@ -30,8 +32,8 @@ export function ProfileHeader({ compact = false }: { compact?: boolean }) {
     if (!file || !user) return;
 
     setError("");
-    if (!file.type.startsWith("image/")) {
-      setError("Escolha um arquivo de imagem.");
+    if (!AVATAR_TYPES.includes(file.type)) {
+      setError("Escolha uma foto em JPG, PNG, WebP, GIF ou AVIF.");
       return;
     }
     if (file.size > MAX_AVATAR_BYTES) {
@@ -83,7 +85,7 @@ export function ProfileHeader({ compact = false }: { compact?: boolean }) {
           {uploading ? <Loader2 className="w-5 h-5 text-white animate-spin" /> : <Camera className="w-5 h-5 text-white" />}
         </div>
       </button>
-      <input ref={inputRef} type="file" accept="image/*" onChange={handleChange} className="hidden" />
+      <input ref={inputRef} type="file" accept={AVATAR_TYPES.join(",")} onChange={handleChange} className="hidden" />
       {error && <p className="text-red-500 text-xs font-bold max-w-xs">{error}</p>}
       <p className="text-zinc-400">
         Bem-vindo(a), <span className="text-red-500 font-bold">{name}</span>!

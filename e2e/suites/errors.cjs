@@ -1,13 +1,13 @@
 // "errors" suite: what the person sees when something is not right: no login, login refused by the game
 // server, lowercase room code, and that the menu stays healthy.
 
-const { BASE, suite, check, newUser, waitSel, sleep } = require("../kit.cjs");
+const { BASE, GATE_COOKIE_VALUE, suite, check, newUser, waitSel, sleep } = require("../kit.cjs");
 
 module.exports = async function errors({ browser }) {
   suite("Erros: sem login");
   const anon = await browser.createIncognitoBrowserContext();
   const ap = await anon.newPage();
-  await ap.setCookie({ name: "fodinha_gate", value: "1", url: BASE });
+  await ap.setCookie({ name: "fodinha_gate", value: GATE_COOKIE_VALUE, url: BASE });
   await ap.goto(`${BASE}/monopoly/ABCD`, { waitUntil: "domcontentloaded" });
   await sleep(2500);
   check("sem sessão, a sala manda de volta pro login", new URL(ap.url()).pathname === "/", ap.url());

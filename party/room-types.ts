@@ -42,6 +42,8 @@ export interface RoomHandler {
   onMessage?(message: string | ArrayBuffer | ArrayBufferView, sender: Conn): void | Promise<void>;
   onClose?(connection: Conn): void;
   onError?(connection: Conn): void;
+  /** A plain HTTP request to the room (not a WebSocket): e.g. "does this room have a game?". Without it: 404. */
+  onRequest?(request: Request): Response | Promise<Response>;
 }
 
 /** How a room's server is built. */

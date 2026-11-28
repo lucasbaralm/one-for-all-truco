@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { GATE_COOKIE, gateSecret, gateToken, sameString } from "@/lib/gate";
 
-const GATE_COOKIE = "fodinha_gate";
 const THIRTY_DAYS = 60 * 60 * 24 * 30;
 
 export async function POST(request: NextRequest) {
@@ -17,12 +17,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Portão não configurado no servidor." }, { status: 500 });
   }
 
-  if (password !== expected) {
+  if (typeof password !== "string" || !sameString(password, expected)) {
     return NextResponse.json({ error: "Senha incorreta." }, { status: 401 });
   }
 
+  // The cookie is signed (src/lib/gate.ts): a hand-made "fodinha_gate=1" doesn't open the gate.
   const response = NextResponse.json({ ok: true });
-  response.cookies.set(GATE_COOKIE, "1", {
+  response.cookies.set(GATE_COOKIE, await gateToken(gateSecret() ?? expected), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

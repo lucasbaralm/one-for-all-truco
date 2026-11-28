@@ -357,8 +357,8 @@ describe("pausa", () => {
 });
 
 describe("persistência e histórico", () => {
-  async function playToTheEnd() {
-    const h = setup();
+  async function playToTheEnd(env?: Record<string, string>) {
+    const h = env ? makeHarness(CounterRoom, { env }) : setup();
     const alice = await h.connect("Alice");
     const bob = await h.connect("Bob");
     await h.say(alice, { type: "join", name: "Alice" });
@@ -384,6 +384,15 @@ describe("persistência e histórico", () => {
     await h.say(h.alice, { type: "join", name: "Alice" });
     await new Promise((r) => setTimeout(r, 10));
     expect(history).toHaveLength(1);
+  });
+
+  it("o histórico é gravado com a chave secreta do servidor (a chave pública não tem mais permissão)", async () => {
+    await playToTheEnd({ SUPABASE_SERVICE_ROLE_KEY: "sb_secret_abc" });
+    await vi.waitFor(() => expect(history).toHaveLength(1));
+    const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find((c) => String(c[0]).includes("/rest/v1/match_history"))!;
+    const headers = (call[1] as RequestInit).headers as Record<string, string>;
+    expect(headers.apikey).toBe("sb_secret_abc");
+    expect(headers.Authorization).toBeUndefined(); // a new secret key is not a JWT: apikey only
   });
 
   it("reiniciar o servidor restaura a sala com os humanos desconectados — e uma partida já encerrada não grava histórico de novo", async () => {

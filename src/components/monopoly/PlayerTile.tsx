@@ -90,7 +90,9 @@ export function PlayerTile({
   const color = playerColor(view.players, player.id);
   const isTurn = view.phase === "playing" && view.players[view.turn]?.id === player.id && !player.bankrupt;
   const away = !player.bot && !player.connected && !player.bankrupt;
-  const status = player.bankrupt ? "faliu" : player.jail !== null ? "preso" : away ? "desconectado" : null;
+  // Both can be true at once (in jail AND dropped): show both, so nobody thinks a jailed player is still at the table.
+  const jailed = !player.bankrupt && player.jail !== null;
+  const status = player.bankrupt ? "faliu" : [jailed && "preso", away && "desconectado"].filter(Boolean).join(" · ") || null;
 
   return (
     <motion.button
@@ -132,9 +134,9 @@ export function PlayerTile({
             {player.id === view.hostId && <Crown className="h-3 w-3 shrink-0 text-yellow-400" />}
           </p>
           <p className="flex items-center gap-1 truncate text-[0.62rem] leading-tight text-zinc-400">
-            {status === "preso" && <Lock className="h-2.5 w-2.5 text-amber-300" />}
-            {status === "faliu" && <Skull className="h-2.5 w-2.5 text-red-400" />}
-            {status === "desconectado" && <WifiOff className="h-2.5 w-2.5 text-red-300" />}
+            {jailed && <Lock className="h-2.5 w-2.5 text-amber-300" />}
+            {player.bankrupt && <Skull className="h-2.5 w-2.5 text-red-400" />}
+            {away && <WifiOff className="h-2.5 w-2.5 text-red-300" />}
             {status ?? (player.bot ? `Bot ${BOT_LEVEL_LABEL[player.bot]}` : " ")}
           </p>
         </div>

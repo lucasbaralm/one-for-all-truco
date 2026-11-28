@@ -4,6 +4,7 @@ import {
   KICKED_CLOSE_CODE,
   UNAUTHORIZED_CLOSE_CODE,
 } from "../src/lib/party-codes";
+import { type AdminEnv, serverWriteHeaders } from "./supabaseAdmin";
 import { type WakeEnv, wakeSupabase } from "./supabaseWake";
 
 // Base of the room servers for games with rooms (Ludo, Dobble...). Each game brings only
@@ -17,7 +18,7 @@ import { type WakeEnv, wakeSupabase } from "./supabaseWake";
 //  • state saved in the room's own storage (no new Supabase table) and
 //    result written to match_history.
 
-export type GameRoomEnv = WakeEnv;
+export type GameRoomEnv = WakeEnv & AdminEnv;
 
 /** What the base needs from a game controller. */
 export interface RoomController<S> {
@@ -314,16 +315,11 @@ export abstract class GameRoom<S> implements RoomHandler {
   private async saveMatchHistory(state: S) {
     const row = this.historyRow(state);
     if (!row) return;
-    const { SUPABASE_URL, SUPABASE_ANON_KEY } = this.env;
     try {
-      await fetch(`${SUPABASE_URL}/rest/v1/match_history`, {
+      await fetch(`${this.env.SUPABASE_URL}/rest/v1/match_history`, {
         method: "POST",
-        headers: {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-          "Content-Type": "application/json",
-          Prefer: "return=minimal",
-        },
+        // The server-only key: the public key can't insert into match_history (party/supabaseAdmin.ts).
+        headers: { ...serverWriteHeaders(this.env), "Content-Type": "application/json", Prefer: "return=minimal" },
         // The room_id prefix is what separates the games in the history (same table, no new column).
         body: JSON.stringify({ room_id: `${this.historyPrefix()}${this.room.id}`, ...row }),
       });
