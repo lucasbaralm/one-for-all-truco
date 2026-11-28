@@ -11,7 +11,7 @@ import ForcaGame from "./ForcaGame";
 import ForcaLobbyRoom from "./ForcaLobbyRoom";
 import { useForcaSession } from "./useForcaSession";
 
-// Depois desse tempo sem conectar, a tela deixa de só girar e diz o que está errado.
+// After this time without connecting, the screen stops just spinning and says what is wrong.
 const SLOW_CONNECT_MS = 5000;
 
 function Connecting({ text }: { text: string }) {

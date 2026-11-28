@@ -2,20 +2,20 @@
 
 import { useEffect } from "react";
 
-// "É a sua vez" fora da aba: com a aba em segundo plano ninguém vê o jogo, então
-// o título da aba fica alternando entre o aviso e o nome normal até a pessoa voltar.
+// "It's your turn" outside the tab: with the tab in the background nobody sees the game, so
+// the tab title alternates between the alert and the normal name until the person comes back.
 
-/** Título da aba num instante do piscar (puro, pra testar). */
+/** Tab title at an instant of the blinking (pure, so it can be tested). */
 export function alertTitle(base: string, message: string, on: boolean): string {
-  return on ? `🔔 ${message} — ${base}` : base;
+  return on ? `🔔 ${message} · ${base}` : base;
 }
 
 const BLINK_MS = 1000;
 
 /**
- * `active` = "tem algo esperando por você agora". O título só pisca se a aba
- * estiver escondida, e volta ao normal quando a pessoa volta pra aba ou quando
- * `active` termina.
+ * `active` = "something is waiting for you right now". The title only blinks if the tab
+ * is hidden, and goes back to normal when the person returns to the tab or when
+ * `active` ends.
  */
 export function useTurnAlert(active: boolean, message: string) {
   useEffect(() => {

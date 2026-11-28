@@ -2,11 +2,11 @@
 
 import { UserRound } from "lucide-react";
 
-// Avatar de jogador reusado na sala de espera e na mesa de jogo: mostra a
-// foto enviada (avatarUrl) ou cai pra inicial do nome numa bolinha colorida
-// (e pro ícone genérico só se nem nome houver). Tamanho via className (classes
-// w-*/h-*, responsivas ou não) em vez de um prop numérico — mais fácil de
-// combinar com breakpoints sm: como o resto do layout já faz.
+// Player avatar reused in the waiting room and at the game table: shows the
+// uploaded photo (avatarUrl) or falls back to the name's initial in a colored
+// circle (and to the generic icon only if there is no name either). Size via className (classes
+// w-*/h-*, responsive or not) instead of a numeric prop, easier to
+// combine with sm: breakpoints as the rest of the layout already does.
 export function PlayerAvatar({
   avatarUrl,
   name,
@@ -18,7 +18,7 @@ export function PlayerAvatar({
 }) {
   if (avatarUrl) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element -- URL vem do Supabase Storage, sem domínio fixo pra configurar no next/image
+      // eslint-disable-next-line @next/next/no-img-element -- URL comes from Supabase Storage, no fixed domain to configure in next/image
       <img
         src={avatarUrl}
         alt={name}

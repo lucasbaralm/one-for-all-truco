@@ -4,20 +4,20 @@ import { motion } from "framer-motion";
 import type { CSSProperties } from "react";
 import { fitRows } from "@/lib/mimica/wordFit";
 
-// O título da música como casinhas, uma por letra: as palavras ficam agrupadas (uma palavra nunca se parte ao
-// meio: se o título não cabe numa linha, quebra entre as palavras) e a pontuação (apóstrofo, hífen, "?") aparece
-// no lugar, sem casinha. Letra revelada pula pra dentro. Quando o turno acaba, as letras que ninguém tinha visto
-// aparecem destacadas (verde se alguém acertou, vermelho se não). A pessoa que faz a mímica recebe `secret` e vê o
-// título inteiro, apagadinho, no lugar certo.
+// The song title as boxes, one per letter: words stay grouped (a word is never split in
+// half: if the title does not fit on one row, it breaks between words) and punctuation (apostrophe, hyphen, "?") shows
+// in place, without a box. A revealed letter pops in. When the turn ends, the letters nobody had seen
+// show highlighted (green if someone guessed, red if not). The person doing the mime gets `secret` and sees the
+// whole title, faded, in the right place.
 
 interface MimicaWordProps {
-  /** Letra onde já foi revelada, " " entre as palavras, a pontuação como está, null onde está escondida. */
+  /** Letter where already revealed, " " between words, punctuation as is, null where hidden. */
   pattern: (string | null)[];
-  /** O turno acabou: o que não estava à vista aparece destacado. */
+  /** The turn ended: what was not in view shows highlighted. */
   ended?: "solved" | "failed" | null;
-  /** O título (principal) inteiro, só pra quem faz a mímica. */
+  /** The whole (main) title, only for whoever does the mime. */
   secret?: string | null;
-  /** Quais posições já estavam reveladas antes do fim (pra destacar só o que faltava). */
+  /** Which positions were already revealed before the end (to highlight only what was missing). */
   revealedBefore?: Set<number>;
 }
 
@@ -28,7 +28,7 @@ interface Cell {
 
 const isGlyph = (ch: string) => /[\p{L}\p{N}]/u.test(ch);
 
-/** Quebra o padrão em palavras (os espaços viram só a separação entre os grupos). */
+/** Splits the pattern into words (spaces just become the separation between groups). */
 function wordsOf(pattern: (string | null)[]): Cell[][] {
   const groups: Cell[][] = [[]];
   pattern.forEach((ch, index) => {
@@ -40,11 +40,11 @@ function wordsOf(pattern: (string | null)[]): Cell[][] {
 
 export function MimicaWord({ pattern, ended = null, secret = null, revealedBefore }: MimicaWordProps) {
   const groups = wordsOf(pattern);
-  // A casinha é dimensionada pela MAIOR palavra (cada palavra cabe numa linha; as palavras se arrumam em linhas).
+  // The box is sized by the LONGEST word (each word fits on a row; words arrange themselves into rows).
   const lengths = groups.map((g) => g.length);
   const longest = Math.max(1, ...lengths);
-  // Em tela baixa o CSS troca "uma palavra por linha" por "no máximo 2, 3 ou 4 linhas": --pu/--pl são a largura da
-  // linha mais larga (em casinhas) e quantas letras ela tem; --r é quantas linhas o título usa de fato.
+  // On a short screen the CSS swaps "one word per row" for "at most 2, 3 or 4 rows": --pu/--pl are the width of the
+  // widest row (in boxes) and how many letters it has; --r is how many rows the title actually uses.
   const two = fitRows(lengths, 2);
   const three = fitRows(lengths, 3);
   const four = fitRows(lengths, 4);

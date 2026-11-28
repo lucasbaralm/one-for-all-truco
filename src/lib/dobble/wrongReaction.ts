@@ -1,14 +1,11 @@
-// Quando um erro de símbolo vindo do servidor merece reação na tela (carta tremendo,
-// som, vibração). Um erro que JÁ estava no estado quando a tela abriu (reconexão,
-// recarregar) é história velha e não reage; o primeiro erro de verdade da partida
-// reage — mesmo que ninguém tivesse errado antes.
+// When a symbol error coming from the server deserves a reaction on screen (card shaking,
+// sound, vibration). An error that was ALREADY in the state when the screen opened (reconnection,
+// reload) is old history and does not react; the first real error of the match
+// reacts, even if nobody had made a mistake before.
 
-/**
- * @param seen        último erro já tratado (null = ainda não chegou nenhuma visão do servidor)
- * @param wrongSeq    número do último erro no estado atual (undefined = ninguém errou ainda)
- */
+/**\n * @param seen        last error already handled (null = no server view has arrived yet)\n * @param wrongSeq    number of the last error in the current state (undefined = nobody has erred yet)\n */
 export function nextWrongReaction(seen: number | null, wrongSeq: number | undefined): { react: boolean; seen: number } {
-  // Primeira visão: o que já está lá não é novidade.
+  // First view: what is already there is not news.
   if (seen === null) return { react: false, seen: wrongSeq ?? 0 };
   if (wrongSeq === undefined || wrongSeq === seen) return { react: false, seen };
   return { react: true, seen: wrongSeq };

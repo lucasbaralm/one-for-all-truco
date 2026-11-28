@@ -5,20 +5,20 @@ import type { MonoServerMessage } from "../src/lib/monopoly/protocol";
 import { REACTION_EMOJIS } from "../src/lib/party-codes";
 import { ControllerHooks, GameRoom, RoomController } from "./game-room";
 
-// Room servers do Monopoly e do Banco Imobiliário (bindings "Monopoly" e "Banco" em wrangler.jsonc).
-// É o MESMO jogo: o motor lê o tabuleiro, as cartas e o dinheiro da edição (src/lib/monopoly/editions),
-// então as duas salas só diferem na edição, no prefixo do histórico e na variável de velocidade do teste
-// ponta a ponta. Tudo que está na mesa é público; só a ordem dos baralhos fica aqui — por isso cada
-// jogador recebe a SUA visão (toView: as próprias ações possíveis, sem `decks`). Autenticação, salas,
-// reconexão e histórico vêm de GameRoom (party/game-room.ts).
+// Room servers for Monopoly and Banco Imobiliário ("Monopoly" and "Banco" bindings in wrangler.jsonc).
+// It is the SAME game: the engine reads the board, the cards and the money from the edition (src/lib/monopoly/editions),
+// so the two rooms only differ in the edition, the history prefix and the speed variable of the end-to-end
+// test. Everything on the table is public; only the order of the decks stays here, so each
+// player receives THEIR own view (toView: their own possible actions, without `decks`). Authentication, rooms,
+// reconnection and history come from GameRoom (party/game-room.ts).
 
 type SpeedEnv = { MONOPOLY_SPEED?: string; BANCO_SPEED?: string };
 
-// Atenção: o construtor do GameRoom chama createController() ANTES de os campos da subclasse existirem,
-// então o que muda por edição é método (mora no protótipo), não propriedade.
+// Note: the GameRoom constructor calls createController() BEFORE the subclass fields exist,
+// so what changes per edition is a method (lives on the prototype), not a property.
 abstract class MonoRoom extends GameRoom<MonoState> {
   protected abstract editionId(): EditionId;
-  /** Divisor das esperas dos bots, só pro teste ponta a ponta (wrangler dev --var MONOPOLY_SPEED:8). */
+  /** Divisor of the bots' waits, only for the end-to-end test (wrangler dev --var MONOPOLY_SPEED:8). */
   protected abstract speed(env: SpeedEnv): number;
 
   protected createController(hooks: ControllerHooks<MonoState>): RoomController<MonoState> {
@@ -53,7 +53,7 @@ abstract class MonoRoom extends GameRoom<MonoState> {
   }
 
   protected markHumansDisconnected(state: MonoState): MonoState {
-    // Estado salvo por uma versão antiga do jogo (ou de outra edição) não serve: começa um lobby limpo.
+    // State saved by an old version of the game (or of another edition) is no good: starts a clean lobby.
     if (state.version !== STATE_VERSION || state.edition !== this.editionId()) return createLobby(this.editionId());
     return { ...state, players: state.players.map((p) => (p.bot ? p : { ...p, connected: false })) };
   }
@@ -63,7 +63,7 @@ abstract class MonoRoom extends GameRoom<MonoState> {
     const winner = state.players.find((p) => p.id === state.winnerId);
     return {
       winner_name: winner?.name ?? state.standings[0].name,
-      // score = patrimônio no fim (dinheiro + propriedades + construções)
+      // score = net worth at the end (money + properties + buildings)
       players_summary: state.standings.map((s) => ({ name: s.name, score: s.netWorth })),
     };
   }

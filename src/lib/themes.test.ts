@@ -21,15 +21,15 @@ import {
 import { PlayingCard, TABLE_BG } from "@/components/game/PlayingCard";
 import { ThemeGrid } from "@/components/ThemeSelector";
 
-// O registro de temas é a fonte única de tudo que um tema define (seletor, fundo,
-// camada escura, versos e bordas de carta). Estes testes seguram duas coisas:
-// os 11 temas antigos continuam IDÊNTICOS (quem tem um tema salvo reabre igual) e
-// os temas novos têm arte válida, segura e leve.
+// The theme registry is the single source of everything a theme defines (selector, background,
+// dark overlay, card backs and borders). These tests hold two things:
+// the 11 old themes stay IDENTICAL (whoever has a saved theme reopens it unchanged) and
+// the new themes have valid, safe and light art.
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "public");
 const onDisk = (url: string) => join(PUBLIC_DIR, url.replace(/^\//, ""));
 
-// Os 11 temas de antes do registro, exatamente como estavam espalhados em
+// The 11 themes from before the registry, exactly as they were scattered across
 // ThemeProvider / ThemeSelector / PlayingCard.
 const LEGACY: Record<string, { label: string; icon: string; activeClass: string; bg: string; overlay: string; cardBacks: string[]; cardBorders: [string, string] }> = {
   aquarium: { label: "Aquário", icon: "🐠", activeClass: "bg-cyan-600 hover:bg-cyan-700", bg: "/themes/bg_aquarium.jpg", overlay: "bg-black/60", cardBacks: ["/themes/card_back_aquarium.jpg"], cardBorders: ["border-red-400", "border-cyan-400"] },
@@ -55,7 +55,7 @@ describe("registro de temas", () => {
     const ids = THEMES.map((t) => t.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ALL_THEMES]).toEqual(ids);
-    expect(ids).toHaveLength(LEGACY_IDS.length + NEW_IDS.length); // 11 antigos + 12 novos
+    expect(ids).toHaveLength(LEGACY_IDS.length + NEW_IDS.length); // 11 old + 12 new
   });
 
   it("todo tema tem rótulo, ícone, classe do botão ativo, camada escura e ao menos um verso", () => {
@@ -100,7 +100,7 @@ describe("registro de temas", () => {
       expect([...t.cardBorders]).toEqual(legacy.cardBorders);
       expect(t.group).toBe("classico");
     }
-    // e na mesma ordem em que o seletor sempre mostrou
+    // and in the same order the selector has always shown
     expect(ALL_THEMES.slice(0, LEGACY_IDS.length)).toEqual(LEGACY_IDS);
   });
 
@@ -144,7 +144,7 @@ describe("registro de temas", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Arte nova: SVGs feitos à mão. Bem formados, sem nada externo e leves.
+// New art: hand-made SVGs. Well formed, with nothing external, and light.
 // ─────────────────────────────────────────────────────────────────────────────
 
 function readSvg(url: string) {
@@ -152,8 +152,8 @@ function readSvg(url: string) {
   return { text: readFileSync(file, "utf8"), bytes: statSync(file).size };
 }
 
-// Confere que as tags abrem e fecham na ordem (o parser do cheerio é tolerante
-// e não reclamaria de um </g> faltando).
+// Checks that the tags open and close in order (the cheerio parser is tolerant
+// and would not complain about a missing </g>).
 function assertBalanced(xml: string, label: string) {
   const stack: string[] = [];
   const tag = /<(\/?)([A-Za-z][\w:.-]*)((?:"[^"]*"|'[^']*'|[^'">])*?)(\/?)>/g;
@@ -206,16 +206,16 @@ describe.each(NEW_IDS)("arte do tema %s", (id) => {
         expect($("image").length).toBe(0);
         expect($("style").length).toBe(0);
         expect(text).not.toMatch(/<script|foreignObject|@import|javascript:|\son[a-z]+\s*=/i);
-        // href/xlink:href só apontam para ids do próprio arquivo
+        // href/xlink:href only point to ids in the file itself
         $("*").each((_, el) => {
           for (const attr of ["href", "xlink:href"]) {
             const v = $(el).attr(attr);
             if (v !== undefined) expect(v, `${attr} externo em ${f.url}`).toMatch(/^#[\w-]+$/);
           }
         });
-        // url(...) só para ids internos
+        // url(...) only to internal ids
         for (const m of text.matchAll(/url\(\s*([^)]*)\)/g)) expect(m[1], `url() externo em ${f.url}`).toMatch(/^['"]?#[\w-]+['"]?$/);
-        // o único "http" permitido é o namespace do <svg>
+        // the only allowed "http" is the <svg> namespace
         expect(text.replace('xmlns="http://www.w3.org/2000/svg"', "")).not.toMatch(/https?:/i);
       });
 
@@ -244,7 +244,7 @@ describe("proporção dos versos novos", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Componentes (SSR): a carta lê do registro e o seletor mostra tudo agrupado.
+// Components (SSR): the card reads from the registry and the selector shows everything grouped.
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe("PlayingCard lendo do registro", () => {
@@ -279,7 +279,7 @@ describe("PlayingCard lendo do registro", () => {
 describe("seletor de temas (ThemeGrid)", () => {
   const render = (theme: Theme = DEFAULT_THEME) => renderToStaticMarkup(createElement(ThemeGrid, { theme, onSelect: () => {} }));
   const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
-  // o React escapa o & do rótulo ("Finn & Jake") no atributo
+  // React escapes the & of the label ("Finn & Jake") in the attribute
   const esc = (s: string) => s.replace(/&/g, "&amp;");
 
   it("lista os 23 temas, um botão por tema", () => {
@@ -299,7 +299,7 @@ describe("seletor de temas (ThemeGrid)", () => {
     expect(at("Clássicos")).toBeGreaterThan(-1);
     expect(at("Clássicos")).toBeLessThan(at("Hora de Aventura"));
     expect(at("Hora de Aventura")).toBeLessThan(at("Mais temas"));
-    // cada tema cai dentro da seção do seu grupo
+    // each theme falls inside the section of its group
     for (const g of groupedThemes()) {
       const start = html.indexOf(`data-theme-group="${g.id}"`);
       const end = html.indexOf("</section>", start);

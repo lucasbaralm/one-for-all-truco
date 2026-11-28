@@ -1,7 +1,7 @@
-// Verificações de "o serviço está no ar?" feitas pelo NAVEGADOR — é o que
-// importa de verdade (por exemplo, abrir o site pela rede local com o host do
-// room server apontando pra "localhost" não funciona no celular, e só o navegador
-// de quem joga percebe isso).
+// Checks for "is the service up?" done by the BROWSER: this is what
+// really matters (for example, opening the site over the local network with the room
+// server host pointing to "localhost" doesn't work on the phone, and only the browser
+// of whoever is playing notices that).
 
 export type ServiceHealth = "checking" | "ok" | "down";
 
@@ -10,9 +10,9 @@ const TIMEOUT_MS = 4000;
 const LOCAL_HOST = /^(localhost|127\.|\[::1\]|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/;
 
 /**
- * Host dos room servers (o Worker do PartyServer): NEXT_PUBLIC_PARTY_HOST. O nome antigo, do tempo do
- * PartyKit, ainda vale enquanto a variável não é renomeada no ambiente (ex.: na Vercel).
- * Cada leitura é literal pra o Next embutir o valor no navegador.
+ * Host of the room servers (the PartyServer Worker): NEXT_PUBLIC_PARTY_HOST. The old name, from the
+ * PartyKit days, still works while the variable isn't renamed in the environment (e.g. on Vercel).
+ * Each read is literal so Next inlines the value in the browser.
  */
 export function partyHost(): string | undefined {
   return process.env.NEXT_PUBLIC_PARTY_HOST || process.env.NEXT_PUBLIC_PARTYKIT_HOST || undefined;
@@ -37,9 +37,9 @@ async function responds(url: string, init: RequestInit, isUp: (res: Response) =>
 }
 
 /**
- * O room server responde (qualquer resposta HTTP, mesmo 404) ou não. Usa
- * `no-cors` porque só queremos saber se o servidor está de pé, não ler nada
- * — e assim não depende de CORS no servidor.
+ * The room server answers (any HTTP response, even 404) or not. Uses
+ * `no-cors` because we only want to know if the server is up, not read anything,
+ * so it doesn't depend on CORS on the server.
  */
 export async function checkParty(): Promise<boolean> {
   const base = partyBaseUrl();
@@ -47,7 +47,7 @@ export async function checkParty(): Promise<boolean> {
   return responds(`${base}/`, { mode: "no-cors" }, () => true);
 }
 
-/** O Supabase responde ao health check do Auth (qualquer coisa abaixo de 500 = no ar). */
+/** Supabase answers the Auth health check (anything below 500 = up). */
 export async function checkSupabase(): Promise<boolean> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

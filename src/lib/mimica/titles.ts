@@ -1,23 +1,23 @@
-// Texto dos títulos da Mímica: comparar o chute com a resposta (sem acento, sem pontuação, com
-// tolerância a erro de digitação) e montar o "padrão" que quem chuta enxerga (uma casinha por letra).
+// Mímica title text: comparing the guess with the answer (accent-free, punctuation-free, with
+// typo tolerance) and building the "pattern" that guessers see (one box per letter).
 //
-// A resposta de "Habits (Stay High)" vale como "Habits", como "Habits Stay High" e como "habits stay hight":
-// o que vem entre parênteses é complemento, ninguém é obrigado a digitar.
+// The answer for "Habits (Stay High)" counts as "Habits", as "Habits Stay High" and as "habits stay hight":
+// what comes in parentheses is an extra, nobody is required to type it.
 
 const COMBINING_MARKS = /[̀-ͯ]/g;
 
-/** "Coração Partido!" → "coracaopartido": minúsculas, sem acento, só letras e dígitos, sem espaços. */
+/** "Coração Partido!" → "coracaopartido": lowercase, no accents, only letters and digits, no spaces. */
 export function titleKey(text: string): string {
   return text.normalize("NFD").replace(COMBINING_MARKS, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-/** O título sem o que vem entre parênteses ("Habits (Stay High)" → "Habits"). É o que aparece nas casinhas. */
+/** The title without what comes in parentheses ("Habits (Stay High)" → "Habits"). This is what shows in the boxes. */
 export function mainTitle(title: string): string {
   const main = title.replace(/\s*\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
   return main || title.trim();
 }
 
-/** "&" pode ser dito "e", "and" ou nem dito. */
+/** "&" can be said "e", "and" or not said at all. */
 const AMPERSAND_WORDS = ["", "e", "and", "y"];
 
 function keysOf(text: string): string[] {
@@ -25,19 +25,19 @@ function keysOf(text: string): string[] {
   return AMPERSAND_WORDS.map((w) => titleKey(text.replace(/&/g, ` ${w} `)));
 }
 
-/** Todas as formas de escrever a resposta (sem duplicar, sem vazias). */
+/** All the ways of writing the answer (no duplicates, no empties). */
 export function answerKeys(title: string): string[] {
   const keys = new Set([...keysOf(mainTitle(title)), ...keysOf(title)]);
   keys.delete("");
   return [...keys];
 }
 
-/** Quantos erros de digitação cada tamanho de resposta aceita (nas curtas, nenhum: "Lover" ≠ "Lovers"). */
+/** How many typos each answer length accepts (none for short ones: "Lover" ≠ "Lovers"). */
 export function tolerance(length: number): number {
   return length >= 14 ? 2 : length >= 6 ? 1 : 0;
 }
 
-/** Distância de edição (inserir/tirar/trocar uma letra), parando assim que passa de `max`. */
+/** Edit distance (insert/remove/swap one letter), stopping as soon as it goes past `max`. */
 export function editDistance(a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1;
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -56,7 +56,7 @@ export function editDistance(a: string, b: string, max: number): number {
   return prev[b.length];
 }
 
-/** O chute acerta o título? Ignora acento, maiúscula, pontuação e espaço, e perdoa um errinho de digitação. */
+/** Does the guess match the title? Ignores accents, capitalization, punctuation and spaces, and forgives a small typo. */
 export function matchesTitle(guess: string, title: string): boolean {
   const g = titleKey(guess);
   if (!g) return false;
@@ -66,9 +66,9 @@ export function matchesTitle(guess: string, title: string): boolean {
 const isGlyph = (ch: string) => /[\p{L}\p{N}]/u.test(ch);
 
 /**
- * O título como QUEM CHUTA enxerga: null onde a letra (ou dígito) está escondida, e o próprio caractere
- * nos espaços e na pontuação (apóstrofo, hífen, "?"...). `hint` = 1 mostra a primeira letra de cada
- * palavra; `revealAll` mostra tudo (fim do turno).
+ * The title as the GUESSER sees it: null where the letter (or digit) is hidden, and the character itself
+ * in spaces and punctuation (apostrophe, hyphen, "?"...). `hint` = 1 shows the first letter of each
+ * word; `revealAll` shows everything (end of the turn).
  */
 export function titlePattern(title: string, hint: 0 | 1 = 0, revealAll = false): (string | null)[] {
   let atWordStart = true;
@@ -84,7 +84,7 @@ export function titlePattern(title: string, hint: 0 | 1 = 0, revealAll = false):
   });
 }
 
-/** Tamanho do título pra anunciar ("2 palavras, 9 letras") — não entrega nada que as casinhas não mostrem. */
+/** Title size to announce ("2 palavras, 9 letras"), it gives away nothing the boxes do not show. */
 export function titleShape(title: string): { words: number; letters: number } {
   const main = mainTitle(title);
   const words = main.split(/\s+/).filter((w) => [...w].some(isGlyph)).length;

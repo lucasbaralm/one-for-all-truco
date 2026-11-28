@@ -1,6 +1,6 @@
-// Utilidades de teste compartilhadas pelos controladores dos jogos: rng com
-// semente (resultados repetíveis, vem de ../random) e um relógio manual que
-// dispara os timers em ordem, sem esperar tempo de verdade.
+// Test utilities shared by the games' controllers: seeded rng
+// (repeatable results, comes from ../random) and a manual clock that
+// fires timers in order, without waiting real time.
 
 export { mulberry32 } from "../random";
 
@@ -18,7 +18,7 @@ export function manualClock() {
     clearTimer: (h: unknown) => void timers.delete(h as number),
     now: () => now,
     pending: () => timers.size,
-    /** Avança `ms`, disparando o que vencer no caminho. */
+    /** Advances `ms`, firing whatever comes due along the way. */
     advance(ms: number) {
       const target = now + ms;
       for (;;) {
@@ -30,7 +30,7 @@ export function manualClock() {
       }
       now = target;
     },
-    /** Roda até não sobrar nada agendado; false se estourou o limite de passos. */
+    /** Runs until nothing is left scheduled; false if it hit the step limit. */
     runAll(maxSteps = 200000) {
       for (let i = 0; i < maxSteps; i++) {
         const next = earliest();

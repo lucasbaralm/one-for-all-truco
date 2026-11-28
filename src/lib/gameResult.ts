@@ -1,20 +1,20 @@
-// Texto do fim de partida, igual pros três jogos e sempre do ponto de vista de
-// quem está olhando: quem ganhou vê "Você venceu!", quem perdeu vê em que lugar
-// ficou, e quem só assistia vê o nome do vencedor.
+// End-of-match text, the same for the three games and always from the point of view of
+// whoever is looking: the winner sees "Você venceu!", the loser sees what place they
+// came in, and whoever was only watching sees the winner's name.
 
 export type ResultTone = "win" | "lose" | "spectator";
 
 export interface ResultHeadline {
   tone: ResultTone;
-  /** Linha pequena, em cima. */
+  /** Small line, on top. */
   kicker: string;
-  /** Linha grande. */
+  /** Big line. */
   title: string;
-  /** Linha de apoio, embaixo (opcional). */
+  /** Supporting line, at the bottom (optional). */
   subtitle?: string;
 }
 
-/** Posição (1 = primeiro) de `meId` numa classificação já ordenada; null se não está nela. */
+/** Position (1 = first) of `meId` in an already sorted ranking; null if not in it. */
 export function rankOf(order: { id: string }[], meId: string | null): number | null {
   if (!meId) return null;
   const i = order.findIndex((p) => p.id === meId);

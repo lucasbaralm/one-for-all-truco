@@ -13,9 +13,9 @@ import { squareIcon } from "./Deed";
 import { EDITION_UI } from "./edition-ui";
 import type { MonopolySession } from "./useMonopolySession";
 
-// Trocas: na sua vez você propõe a UMA pessoa dinheiro, propriedades e cartas de saída da prisão nos
-// dois sentidos; ela aceita ou recusa (a resposta chega num cartão). Propriedade com construção no
-// grupo não entra — vende as casas antes.
+// Trades: on your turn you offer ONE person money, properties and get-out-of-jail cards in
+// both directions; they accept or decline (the answer arrives on a card). A property with a building in the
+// group does not qualify: sell the houses first.
 
 function Shell({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
@@ -41,7 +41,7 @@ function Shell({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-/** As casas de `ownerId` que dá pra trocar (sem construção no grupo). */
+/** The squares of `ownerId` that can be traded (no building in the group). */
 function tradable(view: MonoView, ownerId: string): { idx: number; blocked: boolean }[] {
   const ed = getEdition(view.edition);
   const out: { idx: number; blocked: boolean }[] = [];
@@ -57,7 +57,7 @@ function tradable(view: MonoView, ownerId: string): { idx: number; blocked: bool
   return out;
 }
 
-/** Lista legível do que está numa oferta. */
+/** Readable list of what is in an offer. */
 export function BundleList({ view, bundle, empty = "nada" }: { view: MonoView; bundle: Bundle; empty?: string }) {
   const ed = getEdition(view.edition);
   const nothing = bundle.cash === 0 && bundle.props.length === 0 && bundle.jailCards === 0;
@@ -174,7 +174,7 @@ function Side({
   );
 }
 
-/** Montar e enviar uma proposta. */
+/** Build and send a proposal. */
 export function TradeComposer({ session, view, onClose }: { session: MonopolySession; view: MonoView; onClose: () => void }) {
   const me = view.players.find((p) => p.id === session.me)!;
   const others = view.players.filter((p) => p.id !== session.me && !p.bankrupt);
@@ -260,7 +260,7 @@ export function TradeComposer({ session, view, onClose }: { session: MonopolySes
   );
 }
 
-/** A proposta que chegou pra mim: aceitar ou recusar. */
+/** The proposal that arrived for me: accept or decline. */
 export function TradeOffer({ session, view }: { session: MonopolySession; view: MonoView }) {
   const t = view.trade;
   if (!t || t.to !== session.me) return null;

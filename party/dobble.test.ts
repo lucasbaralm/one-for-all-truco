@@ -20,8 +20,8 @@ const view = (c: FakeConn) => c.last<{ type: string; state: DobbleView; now: num
 const secret = (h: ReturnType<typeof makeHarness>) => (h.server as unknown as { controller: { state: DobbleState } }).controller;
 
 /**
- * Alice (host) + um oponente, partida iniciada e já na primeira rodada (relógio falso).
- * Com bot, a rodada pode ser ganha sozinha durante o teste; com um humano, nada acontece sem clique.
+ * Alice (host) + an opponent, game started and already in the first round (fake clock).
+ * With a bot, the round can be won on its own during the test; with a human, nothing happens without a click.
  */
 async function playingRoom(opponent: "bot" | "human" = "bot") {
   vi.useFakeTimers();
@@ -74,10 +74,10 @@ describe("sala", () => {
     const raw = JSON.stringify(alice.last("state"));
     expect(raw).not.toContain('"draw"');
     expect(raw).not.toContain('"pile"');
-    // contagem: nada virado ainda
+    // count: nothing face up yet
     expect(view(alice)!.center).toBeNull();
     expect(view(alice)!.players.every((p) => p.hand === null)).toBe(true);
-    // mas o servidor tem tudo
+    // but the server has everything
     expect(secret(h).state.draw.length).toBeGreaterThan(0);
   });
 
@@ -107,10 +107,10 @@ describe("partida", () => {
     const me = v.players.find((p) => p.id === "Alice")!;
     const right = commonSymbol(me.hand!, v.center!);
 
-    await h.say(h.alice, { type: "claim", symbol: 9999, round: v.round }); // símbolo que não existe nas cartas
+    await h.say(h.alice, { type: "claim", symbol: 9999, round: v.round }); // symbol that doesn't exist on the cards
     expect(view(h.alice)!.lastWrong).toMatchObject({ playerId: "Alice", symbol: 9999 });
     expect(view(h.alice)!.lockedUntil.Alice).toBeGreaterThan(0);
-    await h.say(h.alice, { type: "claim", symbol: right, round: v.round }); // ainda de castigo
+    await h.say(h.alice, { type: "claim", symbol: right, round: v.round }); // still penalized
     expect(h.alice.sent.pop()).toEqual({ type: "error", error: "locked" });
 
     vi.advanceTimersByTime(2100);
@@ -127,7 +127,7 @@ describe("partida", () => {
     const h = await playingRoom();
     vi.advanceTimersByTime(4000);
     expect(view(h.alice)!.lastClaim?.playerId).toBe("bot:1");
-    // todo mundo sai: nada mais acontece
+    // everybody leaves: nothing else happens
     h.drop(h.alice);
     const round = secret(h).state.round;
     vi.advanceTimersByTime(60_000);
@@ -139,7 +139,7 @@ describe("fim de partida", () => {
   it("grava o histórico (prefixo DOBBLE:) quando o último centro é levado", async () => {
     const h = await playingRoom();
     const ctl = secret(h);
-    // última carta do centro: sem monte, qualquer acerto encerra a partida
+    // last center card: no pile, any hit ends the game
     ctl.state = { ...ctl.state, draw: [] };
     const v = view(h.alice)!;
     const me = v.players.find((p) => p.id === "Alice")!;

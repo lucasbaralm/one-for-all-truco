@@ -1,7 +1,7 @@
-// Suíte "multi": duas pessoas de verdade (dois navegadores) + 1 bot numa sala de amigos. Cobre o lobby
-// (host, bots, duração, expulsar), a partida jogada pelas duas telas, trocas (propor / recusar / cancelar /
-// aceitar), leilão, quem só assiste, recarregar a página, reações, cair da conexão (um bot assume), voltar,
-// desistir, fim de jogo e voltar pra sala.
+// "multi" suite: two real people (two browsers) + 1 bot in a friends room. Covers the lobby
+// (host, bots, duration, kicking), the game played through both screens, trades (propose / decline / cancel /
+// accept), auction, spectators, reloading the page, reactions, dropping the connection (a bot takes over), coming back,
+// forfeiting, game over and going back to the room.
 
 const { BASE, suite, check, newUser, waitSel, sleep, peek, waitFor, shot } = require("../kit.cjs");
 const { GAME_OVER, present, click, enabled, screen } = require("../driver.cjs");
@@ -10,7 +10,7 @@ const { compare, playTogether } = require("../common.cjs");
 const rid = () => "M" + Math.random().toString(36).slice(2, 6).toUpperCase();
 const text = (page) => page.evaluate(() => document.body.innerText);
 const count = (page, sel) => page.evaluate((s) => document.querySelectorAll(s).length, sel);
-/** A tela troca o painel com uma animação curta: espera a condição ficar verdadeira (até `ms`) em vez de olhar no instante. */
+/** The screen swaps the panel with a short animation: waits for the condition to become true (up to `ms`) instead of looking at the instant. */
 const eventually = async (fn, ms = 6000) => {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
@@ -43,7 +43,7 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
   await waitFor(async () => (await b.page.$eval('[data-mono-limit="20"]', (e) => e.dataset.on)) === "true", 8000, "duração propagada");
   check("a duração escolhida pelo host chega no outro", true);
 
-  // expulsar: o host tira o Bruno, ele vê o aviso e volta pela URL
+  // kick: the host removes Bruno, he sees the notice and comes back through the URL
   await a.page.evaluate(() => document.querySelector('[aria-label="Expulsar jogador"]').click());
   await waitFor(async () => /O host removeu você/.test(await text(b.page)), 8000, "aviso de expulsão");
   check("expulso: vê 'O host removeu você da sala' e um botão de voltar", /O host removeu você/.test(await text(b.page)) && /Voltar ao menu/.test(await text(b.page)));
@@ -70,7 +70,7 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
     return turnId === "Alice" ? aRoll && !bRoll : turnId === "Bruno" ? !aRoll && bRoll : !aRoll && !bRoll;
   })() || true);
 
-  // ── jogando junto até os dois terem propriedade e a vez da Alice estar na fase livre
+  // ── playing together until both own a property and Alice's turn is in the free phase
   suite(`Sala de amigos — jogando junto (${edition})`);
   const pages = [a, b];
   const ownedBy = (page, id) => page.evaluate((who) => document.querySelectorAll(`[data-mono-sq][data-owner="${who}"]`).length, id);
@@ -91,7 +91,7 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
     check("cada tela mostra o que EU posso fazer: Alice encerra, Bruno só espera a vez dela", detail.aEnd && !detail.bEnd && /vez de alice/i.test(await text(b.page)), detail);
   }
 
-  // ── trocas
+  // ── trades
   suite(`Trocas (${edition})`);
   const aliceBefore = srv.players.find((p) => p.id === "Alice").cash;
   const brunoBefore = srv.players.find((p) => p.id === "Bruno").cash;
@@ -136,7 +136,7 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
   srv = await peek(room, edition, "Alice");
   check("nada mudou de dono ou de dinheiro", srv.props[giveSq].owner === "Alice" && srv.props[takeSq].owner === "Bruno" && srv.players.find((p) => p.id === "Alice").cash === aliceBefore);
 
-  // cancelar
+  // cancel
   await openTrade();
   await a.page.evaluate((g) => document.querySelector(`[data-mono-trade-prop="${g}"]`).click(), give[0]);
   await click(a.page, "[data-mono-trade-send]");
@@ -145,7 +145,7 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
   await waitFor(async () => !(await present(b.page, "[data-mono-trade-offer]")), 6000, "oferta some");
   check("a Alice cancela e a janela do Bruno fecha sozinha", (await peek(room, edition, "Alice")).trade === null);
 
-  // aceitar
+  // accept
   await openTrade();
   await a.page.evaluate((g, t) => {
     document.querySelector(`[data-mono-trade-prop="${g}"]`).click();
@@ -167,7 +167,7 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
   await a.page.keyboard.press("Escape");
   await a.page.mouse.click(5, 5);
 
-  // ── hipoteca pela tela (propriedade da Alice)
+  // ── mortgage through the screen (Alice's property)
   suite(`Hipoteca e propriedades (${edition})`);
   await click(a.page, "[data-mono-open-assets]");
   await waitSel(a.page, "[data-mono-assets-dialog]", 5000);
@@ -184,7 +184,7 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
   await a.page.evaluate((i) => document.querySelector(`[data-mono-unmortgage="${i}"]`).click(), mSq);
   await waitFor(async () => !(await peek(room, edition, "Alice")).props[mSq].mortgaged, 6000, "hipoteca tirada");
   check("tirar a hipoteca custa mais do que se recebeu (juros de 10%)", (await peek(room, edition, "Alice")).players.find((p) => p.id === "Alice").cash < cashBeforeMortgage + 1);
-  // olhar as propriedades de outra pessoa: sem botões de ação
+  // looking at another person's properties: no action buttons
   await click(a.page, "[data-mono-close]");
   await sleep(200);
   await a.page.evaluate(() => document.querySelector('[data-mono-tile="Bruno"]').click());
@@ -192,7 +192,7 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
   check("as propriedades de outro jogador só dá pra olhar (sem construir/hipotecar)", (await count(a.page, "[data-mono-build]")) === 0 && (await count(a.page, "[data-mono-mortgage]")) === 0);
   await click(a.page, "[data-mono-close]");
 
-  // ── leilão (só Monopoly) / recusar sem leilão (Banco Imobiliário)
+  // ── auction (Monopoly only) / decline without an auction (Banco Imobiliário)
   suite(`${isBR ? "Recusar a compra (sem leilão)" : "Leilão"} (${edition})`);
   await click(a.page, "[data-mono-end]");
   if (!isBR) {
@@ -217,7 +217,7 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
       check("o lance sobe no servidor e a tela do outro mostra o maior lance", srv.auction.bid > 0 && (await eventually(() => otherPage.page.evaluate(() => /Maior lance/.test(document.body.innerText)))), srv.auction);
       await shot(otherPage.page, `${edition}-multi-leilao.png`);
     } else check("a vez de lance é do bot (aguardar)", true);
-    // termina o leilão: os humanos só passam
+    // ends the auction: the humans only pass
     const sq = au.sq;
     r = await playTogether(pages, { until: async () => !(await present(a.page, "[data-mono-auction]")) && !(await present(b.page, "[data-mono-auction]")), timeoutMs: 60000, optsOf: () => ({ buy: 0, bid: 0, build: false }) });
     srv = await peek(room, edition, "Alice");
@@ -238,7 +238,7 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
     check("recusar não abre leilão: a casa continua livre e a vez segue", !srv.auction && srv.props[sq].owner === null && !(await present(a.page, "[data-mono-auction]")));
   }
 
-  // ── quem só assiste
+  // ── spectators
   suite(`Espectador (${edition})`);
   const c = await newUser(browser, "Carla");
   await c.page.goto(url, { waitUntil: "domcontentloaded" });
@@ -252,7 +252,7 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
   check("o servidor não deu nenhuma ação à espectadora", Object.entries(srv.me).every(([k, v]) => (Array.isArray(v) ? v.length === 0 : v === false || v === 0)), srv.me);
   await c.close();
 
-  // ── recarregar a página
+  // ── reloading the page
   suite(`Recarregar a página no meio da partida (${edition})`);
   const beforeReload = await peek(room, edition, "Bruno");
   await b.page.reload({ waitUntil: "domcontentloaded" });
@@ -263,7 +263,7 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
   const bs = await peek(room, edition, "Bruno");
   check("o dinheiro e as propriedades dele não mudaram por causa do reload", bs.players.find((p) => p.id === "Bruno").cash >= 0 && bs.gameNumber === beforeReload.gameNumber);
 
-  // ── reações
+  // ── reactions
   suite(`Reações (${edition})`);
   await b.page.evaluate(() => document.querySelector('[aria-label="Reações"]').click());
   await sleep(250);
@@ -275,7 +275,7 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
   }
   check("a reação do Bruno sobe do cartão dele na tela da Alice", seen);
 
-  // ── cair da conexão: um bot assume
+  // ── dropping the connection: a bot takes over
   suite(`Cair da conexão e voltar (${edition})`);
   await b.close();
   await waitFor(async () => (await peek(room, edition, "Alice")).players.find((p) => p.id === "Bruno").connected === false, 10000, "Bruno marcado como caído");
@@ -300,7 +300,7 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
   b.ctx = b2.ctx;
   b.close = b2.close;
 
-  // ── desistir
+  // ── giving up
   suite(`Desistir (${edition})`);
   await sleep(400);
   const bTiles = await peek(room, edition, "Bruno");
@@ -315,7 +315,7 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
   check("as duas telas mostram o Bruno falido e sem peça no tabuleiro", (await a.page.$eval('[data-mono-tile="Bruno"]', (e) => e.dataset.bankrupt)) === "true" && !(await present(a.page, '[data-mono-token="Bruno"]')) && /Você faliu/.test(await text(b.page)));
   check("a tela do Bruno não oferece mais jogadas", !(await present(b.page, "[data-mono-roll]")) && !(await present(b.page, "[data-mono-end]")));
 
-  // ── fim de jogo com dois humanos e voltar pra sala
+  // ── game over with two humans and going back to the room
   suite(`Fim de jogo e voltar pra sala (${edition})`);
   await a.page.evaluate(() => document.querySelector("[data-mono-resign]").click());
   await waitSel(a.page, "[data-mono-resign-confirm]", 5000);

@@ -47,7 +47,7 @@ function setup(seed = 1, edition: EditionId = "monopoly", speed?: number) {
   return { ctl, clock, changes, kicked };
 }
 
-/** Sala com Ana (host) + `bots` bots, partida iniciada. */
+/** Room with Ana (host) + `bots` bots, match started. */
 function started(bots: number, level: BotLevel = "hard", seed = 1, limit = 0, edition: EditionId = "monopoly") {
   const kit = setup(seed, edition);
   kit.ctl.dispatch("ana", { type: "join", name: "Ana" });
@@ -57,7 +57,7 @@ function started(bots: number, level: BotLevel = "hard", seed = 1, limit = 0, ed
   return kit;
 }
 
-/** Põe um estado montado no controlador e liga o relógio, como numa sala que acordou. */
+/** Puts an assembled state into the controller and starts the clock, like a room that woke up. */
 function put(ctl: MonoController, state: MonoState): MonoController {
   ctl.state = state;
   ctl.resume();
@@ -126,7 +126,7 @@ describe("permissões do lobby", () => {
 });
 
 describe("toda mensagem do protocolo tem destino no motor", () => {
-  /** Uma mensagem de cada tipo: o Record obriga a listar TODAS (o compilador reclama se o protocolo ganhar uma e o controlador não). */
+  /** One message of each type: the Record forces listing ALL of them (the compiler complains if the protocol gains one and the controller does not). */
   const ALL: Record<MonoClientMessage["type"], MonoClientMessage> = {
     join: { type: "join", name: "A" },
     add_bot: { type: "add_bot", level: "easy" },
@@ -169,7 +169,7 @@ describe("toda mensagem do protocolo tem destino no motor", () => {
     expect(ctl.dispatch("a", { type: "bogus" } as never)).toEqual({ ok: false, error: "unknown_message" });
   });
 
-  // Cada mensagem de jogo tem que dar EXATAMENTE o que a função do motor dá (mesmo estado, mesmo erro).
+  // Each game message must give EXACTLY what the engine function gives (same state, same error).
   interface Case {
     name: string;
     state: MonoState;
@@ -209,7 +209,7 @@ describe("toda mensagem do protocolo tem destino no motor", () => {
     { name: "pay_debt", state: { ...owing, players: owing.players.map((p) => (p.id === "a" ? { ...p, cash: 80 } : p)) }, actor: "a", msg: { type: "pay_debt" }, direct: (s, r) => payDebt(s, "a", r) },
     { name: "bankrupt", state: owing, actor: "a", msg: { type: "bankrupt" }, direct: (s) => declareBankruptcy(s, "a") },
     { name: "resign (fora da vez, no meio da partida)", state: game(), actor: "c", msg: { type: "resign" }, direct: (s) => forfeit(s, "c") },
-    // recusas: o controlador devolve o erro do motor sem mexer em nada
+    // refusals: the controller returns the engine's error without changing anything
     { name: "roll fora da vez", state: game(), actor: "b", msg: { type: "roll" }, direct: (s, r) => roll(s, "b", r) },
     { name: "buy sem estar na compra", state: game(), actor: "a", msg: { type: "buy" }, direct: (s) => buyProperty(s, "a") },
     { name: "build em casa inválida", state: brown, actor: "a", msg: { type: "build", sq: 99 }, direct: (s) => build(s, "a", 99) },
@@ -259,7 +259,7 @@ describe("entrar, sair, expulsar e revanche", () => {
     expect(ctl.state.players.map((p) => p.id)).toEqual(["ana", "bob"]);
     ctl.dispatch("ana", { type: "add_bot", level: "easy" });
     ctl.dispatch("ana", { type: "start" });
-    // bob compra uma casa antes de ser expulso: tudo volta ao banco
+    // bob buys a house before being kicked: everything goes back to the bank
     ctl.state = own(ctl.state, 6, "bob");
     ctl.dispatch("ana", { type: "kick", playerId: "bob" });
     expect(kicked).toEqual(["cris", "bob"]);
@@ -268,7 +268,7 @@ describe("entrar, sair, expulsar e revanche", () => {
     expect(ctl.state.props[6]!.owner).toBeNull();
     expect(ctl.state.events).toContainEqual({ t: "bankrupt", p: "bob", to: "bank" });
     expect(ctl.state.players[ctl.state.turn].bankrupt).toBe(false);
-    // bot não se expulsa, e quem já faliu só tem a conexão fechada
+    // a bot does not kick itself out, and whoever already went bankrupt only has the connection closed
     expect(ctl.dispatch("ana", { type: "kick", playerId: "bot:1" })).toEqual({ ok: false, error: "not_in_room" });
     expect(ctl.dispatch("ana", { type: "kick", playerId: "bob" }).ok).toBe(true);
     expect(kicked).toEqual(["cris", "bob", "bob"]);
@@ -286,7 +286,7 @@ describe("entrar, sair, expulsar e revanche", () => {
 
   it("sair no lobby tira da sala; na partida só marca desconectado", () => {
     const { ctl } = started(1);
-    ctl.dispatch("bob", { type: "join", name: "Bob" }); // partida rolando: recusado, é espectador
+    ctl.dispatch("bob", { type: "join", name: "Bob" }); // match running: refused, is a spectator
     expect(ctl.state.players.map((p) => p.id)).toEqual(["ana", "bot:1"]);
     ctl.dispatch("ana", { type: "leave" });
     expect(ctl.state.players.find((p) => p.id === "ana")).toMatchObject({ connected: false, bankrupt: false });
@@ -302,7 +302,7 @@ describe("entrar, sair, expulsar e revanche", () => {
     expect(ctl.state.players[0].connected).toBe(false);
     expect(ctl.dispatch("ana", { type: "join", name: "Ana" }).ok).toBe(true);
     expect(ctl.state.players[0].connected).toBe(true);
-    // bot não "desconecta"
+    // a bot does not "disconnect"
     ctl.setConnected("bot:1", false);
     expect(ctl.state.players[1].connected).toBe(true);
   });
@@ -319,7 +319,7 @@ describe("entrar, sair, expulsar e revanche", () => {
   it("sala encerrada e vazia: quem chega depois recomeça no lobby; com humano ainda lá, não", () => {
     const { ctl } = started(1);
     ctl.state = { ...ctl.state, phase: "game_over" };
-    expect(ctl.dispatch("zed", { type: "join", name: "Zed" }).ok).toBe(false); // Ana segue conectada
+    expect(ctl.dispatch("zed", { type: "join", name: "Zed" }).ok).toBe(false); // Ana stays connected
     ctl.setConnected("ana", false);
     expect(ctl.dispatch("zed", { type: "join", name: "Zed" }).ok).toBe(true);
     expect(ctl.state.phase).toBe("lobby");
@@ -329,7 +329,7 @@ describe("entrar, sair, expulsar e revanche", () => {
 
 describe("começar a partida", () => {
   it("o primeiro bot só age depois da abertura (INTRO_MS) e do tempo de olhar os dados (BOT_ROLL_MS)", () => {
-    // procura uma semente em que o bot saia na frente
+    // looks for a seed where the bot goes first
     for (let seed = 1; seed <= 40; seed++) {
       const { ctl, clock } = started(1, "hard", seed);
       if (ctl.state.players[ctl.state.turn].id !== "bot:1") continue;
@@ -360,7 +360,7 @@ describe("bots", () => {
     ctl.resume();
     const seq = ctl.state.eventSeq;
     clock.advance(TIMING.BOT_ROLL_MS - 1);
-    expect(ctl.state.eventSeq).toBe(seq); // ainda olhando o tabuleiro
+    expect(ctl.state.eventSeq).toBe(seq); // still looking at the board
     clock.advance(2);
     expect(ctl.state.eventSeq).toBe(seq + 1);
     expect(ctl.state.events[0]).toMatchObject({ t: "roll", p: "b" });
@@ -377,7 +377,7 @@ describe("bots", () => {
 
   it("o próximo bot só age depois da animação da jogada anterior (dados + peça + carta)", () => {
     const { ctl, clock } = setup(3);
-    // a (humano) rola 6 casas e chama c... aqui b é bot e rola logo depois do encerramento de a
+    // a (human) rolls 6 squares and calls c... here b is a bot and rolls right after a ends the turn
     put(ctl, asBot(withHost({ ...game({ players: ["a", "b"] }), step: "manage" }), "b"));
     ctl.dispatch("a", { type: "end_turn" });
     expect(ctl.state.turn).toBe(1);
@@ -388,7 +388,7 @@ describe("bots", () => {
     expect(settle).toBeGreaterThanOrEqual(TIMING.DICE_MS);
     const seq = rolled.eventSeq;
     clock.advance(settle + TIMING.BOT_THINK_MIN_MS - 2);
-    expect(ctl.state.eventSeq).toBe(seq); // ainda vendo a peça andar e o que caiu
+    expect(ctl.state.eventSeq).toBe(seq); // still watching the piece walk and what it landed on
     clock.advance(TIMING.BOT_THINK_MAX_MS + 10);
     expect(ctl.state.eventSeq).toBeGreaterThan(seq);
   });
@@ -397,11 +397,11 @@ describe("bots", () => {
     for (const edition of ["monopoly", "banco"] as const) {
       for (const seed of [1, 2, 3]) {
         const { ctl, clock } = started(3, seed % 2 ? "medium" : "hard", seed, 20, edition);
-        ctl.setConnected("ana", false); // ninguém humano: o servidor joga por todos
+        ctl.setConnected("ana", false); // no humans: the server plays for everyone
         expect(clock.runAll(100_000), `${edition} ${seed}`).toBe(true);
         expect(ctl.state.phase).toBe("game_over");
         expect(ctl.state.standings![0].playerId).toBe(ctl.state.winnerId);
-        expect(clock.pending()).toBe(0); // acabou: nada mais agendado
+        expect(clock.pending()).toBe(0); // finished: nothing else scheduled
       }
     }
   });
@@ -417,7 +417,7 @@ describe("bots", () => {
     ctl.setPaused(false);
     clock.advance(30_000);
     expect(ctl.state.eventSeq).toBeGreaterThan(seq);
-    // pausar de novo corta o que estava agendado
+    // pausing again cuts what was scheduled
     ctl.setPaused(true);
     expect(clock.pending()).toBe(0);
   });
@@ -436,12 +436,12 @@ describe("bots", () => {
     const seq = fast.ctl.state.eventSeq;
     fast.clock.advance(TIMING.BOT_ROLL_MS / 10 + 1);
     expect(fast.ctl.state.eventSeq).toBeGreaterThan(seq);
-    // sem speed, a mesma espera não basta
+    // without speed, the same wait is not enough
     const slow = setup(5);
     put(slow.ctl, asBot(withHost({ ...game({ players: ["a", "b"] }), turn: 1 }), "b"));
     slow.clock.advance(TIMING.BOT_ROLL_MS / 10 + 1);
     expect(slow.ctl.state.eventSeq).toBe(seq);
-    // speed inválido vira 1
+    // invalid speed becomes 1
     expect(setup(1, "monopoly", 0).ctl).toBeDefined();
   });
 });
@@ -472,7 +472,7 @@ describe("humano desconectado", () => {
 });
 
 describe("leilão automático", () => {
-  /** a (humano) recusa a Oriental; o leilão começa em b. */
+  /** a (human) declines Oriental; the auction starts at b. */
   const auctionState = (prep: (s: MonoState) => MonoState) => prep(must(declineProperty(must(rollBy(withHost(game()), "a", 6)).state, "a")).state);
 
   it("o bot dá lance (ou passa) depois de pensar; o humano conectado espera", () => {
@@ -485,7 +485,7 @@ describe("leilão automático", () => {
     clock.advance(TIMING.BOT_THINK_MAX_MS);
     expect(ctl.state.eventSeq).toBeGreaterThan(seq);
     expect(ctl.state.events[0]).toMatchObject({ t: "bid", p: "b" });
-    // a vez de dar lance agora é do c (humano, conectado): nada acontece sozinho
+    // it is now c's turn to bid (human, connected): nothing happens on its own
     expect(ctl.state.auction!.bidder).toBe("c");
     const after = ctl.state.eventSeq;
     clock.advance(10 * 60_000);
@@ -557,7 +557,7 @@ describe("troca automática", () => {
     clock.advance(TIMING.DISCONNECTED_MS + 1);
     expect(ctl.state.trade).toBeNull();
     expect(ctl.state.events).toEqual([{ t: "trade_no", from: "a", to: "b", cancelled: true }]);
-    // e aí o bot médio joga a vez de a
+    // and then the medium bot plays a's turn
     clock.advance(TIMING.DISCONNECTED_MS + 1);
     expect(ctl.state.events[0]).toMatchObject({ t: "roll", p: "a" });
   });
@@ -586,17 +586,17 @@ describe("nextAutoAction", () => {
     const a = nextAutoAction(away(game(), "a"), mulberry32(1))!;
     expect(a).toEqual({ delayMs: TIMING.DISCONNECTED_MS, actorId: "a", message: { type: "roll" } });
     const buying = away(must(rollBy(withCash(game(), "a", 100), "a", 6)).state, "a");
-    // médio: $100 não deixa reserva de $150 → recusa
+    // medium: $100 does not leave a $150 reserve → declines
     expect(nextAutoAction(buying, mulberry32(1))).toEqual({ delayMs: TIMING.DISCONNECTED_MS, actorId: "a", message: { type: "decline" } });
   });
 
   it("no leilão quem age é quem dá lance, não quem está na vez; troca pendente tem prioridade sobre a vez", () => {
     const au = must(declineProperty(must(rollBy(game(), "a", 6)).state, "a")).state;
-    expect(nextAutoAction(au, mulberry32(1))).toBeNull(); // b é humano conectado
+    expect(nextAutoAction(au, mulberry32(1))).toBeNull(); // b is a connected human
     expect(nextAutoAction(asBot(au, "b"), mulberry32(1))!.actorId).toBe("b");
-    expect(nextAutoAction(asBot(au, "a"), mulberry32(1))).toBeNull(); // o bot da vez (a) não pode agir no leilão dos outros
+    expect(nextAutoAction(asBot(au, "a"), mulberry32(1))).toBeNull(); // the bot whose turn it is (a) cannot act in the others' auction
     const tr = must(proposeTrade(own(game(), 6, "a"), "a", { to: "b", give: { props: [6] } })).state;
-    expect(nextAutoAction(asBot(tr, "a"), mulberry32(1))).toBeNull(); // a (bot, da vez) espera a resposta de b
+    expect(nextAutoAction(asBot(tr, "a"), mulberry32(1))).toBeNull(); // a (bot, its turn) waits for b's answer
     expect(nextAutoAction(asBot(tr, "b"), mulberry32(1))).toMatchObject({ actorId: "b", message: { type: "accept_trade" } });
   });
 });
@@ -609,8 +609,8 @@ describe("settleMs", () => {
     expect(settleMs([{ t: "roll", p: "a", d: [3, 4] }])).toBe(TIMING.DICE_MS);
     expect(settleMs([mv(0, 7)])).toBe(TIMING.STEP_MS * 7);
     expect(settleMs([mv(0, 12)])).toBe(TIMING.STEP_MS * 12);
-    expect(settleMs([mv(38, 5)])).toBe(TIMING.STEP_MS * 7); // dá a volta no tabuleiro
-    // mais de 12 casas, ou pra trás (carta, prisão): conta como 3 passos
+    expect(settleMs([mv(38, 5)])).toBe(TIMING.STEP_MS * 7); // goes around the board
+    // more than 12 squares, or backwards (card, jail): counts as 3 steps
     expect(settleMs([mv(0, 13)])).toBe(TIMING.STEP_MS * 3);
     expect(settleMs([mv(30, 10)])).toBe(TIMING.STEP_MS * 3);
     expect(settleMs([mv(10, 7)])).toBe(TIMING.STEP_MS * 3);
@@ -639,9 +639,9 @@ describe("sala contra bots: acaba quando o humano sai do jogo", () => {
     expect(ctl.state.phase).toBe("game_over");
     expect(ctl.state.standings).toHaveLength(3);
     expect(ctl.state.events.at(-1)).toEqual({ t: "end", mode: "humans" });
-    // o último estado notificado é o encerrado (uma mensagem só, sem estado intermediário "vivo" sem humanos)
+    // the last notified state is the ended one (a single message, no "live" intermediate state without humans)
     expect(changes.at(-1)?.phase).toBe("game_over");
-    // e nada fica agendado: os bots param
+    // and nothing is scheduled: the bots stop
     const seq = ctl.state.eventSeq;
     expect(nextAutoAction(ctl.state)).toBeNull();
     expect(ctl.state.eventSeq).toBe(seq);
@@ -656,6 +656,6 @@ describe("sala contra bots: acaba quando o humano sai do jogo", () => {
     kit.ctl.dispatch("ana", { type: "resign" });
     expect(kit.ctl.state.phase).toBe("playing");
     kit.ctl.dispatch("bia", { type: "resign" });
-    expect(kit.ctl.state.phase).toBe("game_over"); // sobrou só o bot
+    expect(kit.ctl.state.phase).toBe("game_over"); // only the bot is left
   });
 });

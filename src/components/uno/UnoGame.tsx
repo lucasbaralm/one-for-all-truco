@@ -1,7 +1,7 @@
 "use client";
 
-/* Esta tela é, em grande parte, reação a eventos do servidor (jogadas, compras, UNO, fim
-   de jogo) que disparam som, aviso e animação — por isso os efeitos abaixo atualizam estado. */
+/* This screen is, in large part, a reaction to server events (plays, draws, UNO, end
+      of game) that trigger sound, notice and animation, so the effects below update state. */
 /* eslint-disable react-hooks/set-state-in-effect */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -32,7 +32,7 @@ interface UnoGameProps {
   title: string;
 }
 
-/** Giro pequeno e fixo por carta (a pilha parece jogada à mão, mas a mesma carta sempre tem o mesmo giro). */
+/** Small fixed tilt per card (the pile looks hand-thrown, but the same card always has the same tilt). */
 const tilt = (id: number) => ((id * 37) % 21) - 10;
 
 export default function UnoGame({ session, onExit, title }: UnoGameProps) {
@@ -42,7 +42,7 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
   const [showEmojis, setShowEmojis] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
-  /** Coringa escolhido, esperando a cor. */
+  /** Wild chosen, waiting for the color. */
   const [picking, setPicking] = useState<number | null>(null);
 
   useEffect(() => setSoundOn(sfx.isEnabled()), []);
@@ -54,12 +54,12 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
   const myTurn = phase === "playing" && !!current && current.id === me;
   const gameOver = phase === "game_over";
 
-  // ── sons de cada coisa que aconteceu (só os eventos da última ação)
+  // ── sounds for each thing that happened (only the events of the last action)
   const soundedSeq = useRef<number | null>(null);
   useEffect(() => {
     if (!view) return;
     if (soundedSeq.current === null) {
-      soundedSeq.current = view.eventSeq; // primeira tela (reconexão): não repete o que já passou
+      soundedSeq.current = view.eventSeq; // first screen (reconnection): does not repeat what already passed
       return;
     }
     if (view.eventSeq === soundedSeq.current) return;
@@ -75,7 +75,7 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventSeq]);
 
-  // ── minha vez: um "plim"; aba escondida: o título pisca
+  // ── my turn: a "plim"; hidden tab: the title blinks
   useEffect(() => {
     if (myTurn && !document.hidden) sfx.yourTurn();
   }, [myTurn, eventSeq]);
@@ -89,7 +89,7 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
     else if (mine) sfx.lose();
   }, [view, gameOver, me, mine]);
 
-  // ── avisos do servidor ("não é a sua vez"...) e fim do aviso
+  // ── server notices ("não é a sua vez"...) and end of the notice
   useEffect(() => {
     if (!session.error) return;
     setToast({ id: Date.now(), text: UNO_ERROR_LABEL[session.error] ?? "Ação não permitida." });
@@ -100,7 +100,7 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
     const t = setTimeout(() => setToast((cur) => (cur?.id === toast.id ? null : cur)), 2600);
     return () => clearTimeout(t);
   }, [toast]);
-  // Se o coringa pendente deixou de ser jogável (a vez passou), fecha o seletor de cor.
+  // If the pending wild stopped being playable (the turn passed), closes the color picker.
   useEffect(() => {
     if (picking !== null && !view?.legal.includes(picking)) setPicking(null);
   }, [picking, view?.legal]);
@@ -111,7 +111,7 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
 
   const players = view.players;
   const spectator = !mine;
-  // Os outros, na ordem da mesa a partir de quem joga depois de mim.
+  // The others, in table order starting from whoever plays after me.
   const myIndex = players.findIndex((p) => p.id === me);
   const opponents = myIndex === -1 ? players : [...players.slice(myIndex + 1), ...players.slice(0, myIndex)];
   const legal = new Set(view.legal);
@@ -130,13 +130,13 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
     setPicking(null);
   };
 
-  // ── texto de status
+  // ── status text
   let statusText = "";
   let statusTone = "text-white";
   if (gameOver) statusText = `${players.find((p) => p.id === view.winnerId)?.name ?? "Alguém"} venceu!`;
   else if (myTurn) {
     statusTone = "text-yellow-300";
-    statusText = view.drawnCard !== null ? "Jogue a carta que comprou — ou passe a vez" : view.legal.length > 0 ? "Sua vez — jogue uma carta (ou compre)" : "Sua vez — nenhuma carta serve: compre!";
+    statusText = view.drawnCard !== null ? "Jogue a carta que comprou ou passe a vez" : view.legal.length > 0 ? "Sua vez: jogue uma carta (ou compre)" : "Sua vez: nenhuma carta serve, compre!";
   } else if (current) statusText = `Vez de ${current.name}`;
   if (toast) {
     statusText = toast.text;
@@ -149,7 +149,7 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
   return (
     <>
       <div className="relative flex min-h-0 flex-1 flex-col gap-1.5" onPointerDownCapture={() => sfx.unlock()}>
-        {/* topo */}
+        {/* top */}
         <header className="flex shrink-0 items-center gap-2 pr-11 sm:pr-14">
           <Button variant="secondary" size="sm" onClick={() => setConfirmLeave(true)} className="gap-1 bg-black/50 text-white hover:bg-black/70">
             <LogOut className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sair</span>
@@ -206,10 +206,10 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
           </AnimatePresence>
         </div>
 
-        {/* palco */}
+        {/* stage */}
         <div className="uno-stage">
           <div className="uno-layout">
-            {/* oponentes */}
+            {/* opponents */}
             <div className="uno-opp">
               {opponents.map((p) => (
                 <OpponentTile
@@ -223,10 +223,10 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
               ))}
             </div>
 
-            {/* mesa: monte, descarte, cor e sentido */}
+            {/* table: draw pile, discard, color and direction */}
             <div className="uno-table">
               <div className="relative flex items-center justify-center" style={{ gap: "calc(var(--uc) * 0.55)" }}>
-                {/* monte */}
+                {/* draw pile */}
                 <button
                   type="button"
                   onClick={() => view.canDraw && session.send({ type: "draw" })}
@@ -251,7 +251,7 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
                   </span>
                 </button>
 
-                {/* descarte */}
+                {/* discard */}
                 <div className="relative" style={{ width: "var(--uc)", aspectRatio: "2 / 3" }}>
                   <motion.div
                     className="absolute -inset-[16%] rounded-[1.4rem]"
@@ -288,7 +288,7 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
                   )}
                 </div>
 
-                {/* sentido */}
+                {/* direction */}
                 <motion.div
                   className="absolute -top-[28%] left-1/2 -translate-x-1/2 text-white/60"
                   animate={{ rotate: view.direction === 1 ? 360 : -360 }}
@@ -299,7 +299,7 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
                 </motion.div>
               </div>
 
-              {/* esqueceu o UNO */}
+              {/* forgot UNO */}
               <AnimatePresence>
                 {view.canCatch && exposedName && (
                   <motion.button
@@ -313,13 +313,13 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
                     className="absolute bottom-1 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-white bg-red-600 px-4 py-2 text-sm font-black text-white shadow-xl"
                     data-uno-catch=""
                   >
-                    🚨 {exposedName} esqueceu o UNO — PEGAR!
+                    🚨 {exposedName} esqueceu o UNO: PEGAR!
                   </motion.button>
                 )}
               </AnimatePresence>
             </div>
 
-            {/* minha mão */}
+            {/* my hand */}
             <div className="uno-hand">
               {spectator ? (
                 <p className="py-4 text-center text-sm font-bold text-zinc-300">Você está assistindo</p>
@@ -399,14 +399,14 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
               )}
             </div>
 
-            {/* histórico (só em tela larga; no resto, o botão do topo) */}
+            {/* history (wide screens only; otherwise, the top button) */}
             <div className="uno-feed">
               <FeedList entries={session.feed} visible={9} />
             </div>
           </div>
         </div>
 
-        {/* reações */}
+        {/* reactions */}
         <AnimatePresence>
           {showEmojis && (
             <motion.div
@@ -433,7 +433,7 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
         </AnimatePresence>
       </div>
 
-      {/* escolher a cor do Coringa */}
+      {/* choose the Wild's color */}
       <AnimatePresence>
         {picking !== null && (
           <motion.div
@@ -474,7 +474,7 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
         )}
       </AnimatePresence>
 
-      {/* fim de partida */}
+      {/* end of game */}
       <AnimatePresence>
         {gameOver && view.standings && (
           <GameOverPanel
@@ -515,7 +515,7 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
             <motion.div className="w-full max-w-xs rounded-2xl border border-zinc-800 bg-zinc-900 p-5 text-center shadow-2xl" initial={{ scale: 0.9 }} animate={{ scale: 1 }} onClick={(e) => e.stopPropagation()}>
               <p className="mb-1 text-lg font-black text-white">Sair da partida?</p>
               <p className="mb-4 text-sm text-zinc-400">
-                {spectator ? "Você deixa de assistir a esta sala." : "Um bot assume as suas cartas até você voltar — a partida fica salva na sala."}
+                {spectator ? "Você deixa de assistir a esta sala." : "Um bot assume as suas cartas até você voltar. A partida fica salva na sala."}
               </p>
               <div className="flex gap-2">
                 <Button variant="secondary" className="flex-1" onClick={() => setConfirmLeave(false)}>
@@ -533,13 +533,13 @@ export default function UnoGame({ session, onExit, title }: UnoGameProps) {
   );
 }
 
-/** Quanto das cartas da mão se sobrepõem (fração da largura): mão pequena quase solta, mão grande bem encavalada. */
+/** How much of the hand's cards overlap (fraction of width): small hand almost loose, big hand tightly stacked. */
 export function overlapOf(count: number): number {
   if (count <= 7) return 0.12;
   return Math.min(0.62, 0.12 + (count - 7) * 0.05);
 }
 
-// ── Oponente ────────────────────────────────────────────────────────────────
+// ── Opponent ────────────────────────────────────────────────────────────────
 
 function OpponentTile({ player, color, isTurn, exposed, emojis }: { player: UnoPlayerView; color: string; isTurn: boolean; exposed: boolean; emojis: { id: string; emoji: string }[] }) {
   const away = !player.bot && !player.connected;

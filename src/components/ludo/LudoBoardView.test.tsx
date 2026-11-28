@@ -5,8 +5,8 @@ import { LudoState, createLobby, joinLobby, legalMoves, startGame } from "@/lib/
 import { LudoBoardView } from "./LudoBoardView";
 import type { AnimatedView } from "./useLudoAnimator";
 
-// O tabuleiro desenhado: quantas peças aparecem, quais delas são clicáveis (só
-// as MINHAS que podem andar, e só quando não há animação rolando) e os efeitos.
+// The drawn board: how many pieces show up, which of them are clickable (only
+// MY pieces that can move, and only when no animation is running) and the effects.
 
 function game(pieces: Partial<Record<LudoColor, number[]>>, dice: number): LudoState {
   let s = createLobby();
@@ -63,9 +63,9 @@ function render(over: { state?: LudoState; view?: Partial<AnimatedView>; myColor
   );
 }
 const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
-/** Peões de verdade no tabuleiro (os "fantasmas" dos destinos têm o mesmo desenho, mas não contam). */
+/** Real pawns on the board (the destination "ghosts" have the same drawing, but do not count). */
 const pawns = (html: string) => count(html, /viewBox="0 0 40 52"/g) - count(html, /data-ghost/g);
-/** Índices (0..3) das peças clicáveis: o rótulo de acessibilidade é "Mover peça N" com N de 1 a 4. */
+/** Indices (0..3) of the clickable pieces: the accessibility label is "Mover peça N" with N from 1 to 4. */
 const movable = (html: string) => [...html.matchAll(/aria-label="Mover peça (\d)"/g)].map((m) => Number(m[1]) - 1);
 
 describe("LudoBoardView", () => {
@@ -80,7 +80,7 @@ describe("LudoBoardView", () => {
 
   it("minhas peças que podem andar viram botões, cada uma com seu destino marcado", () => {
     const html = render();
-    expect(movable(html)).toEqual([0, 1]); // vermelho: duas peças no anel com dado 3 (as da base não saem sem 6)
+    expect(movable(html)).toEqual([0, 1]); // red: two pieces on the ring with die 3 (the ones in the base do not leave without a 6)
     expect(count(html, /ludo-marker/g)).toBe(2);
   });
 
@@ -97,7 +97,7 @@ describe("LudoBoardView", () => {
   });
 
   it("peças dos adversários nunca são botões, mesmo com o mesmo índice de uma peça minha", () => {
-    // azul também tem a peça 0 no anel, mas só as peças do vermelho (myColor) aceitam clique
+    // blue also has piece 0 on the ring, but only red's pieces (myColor) accept a click
     const html = render();
     expect(movable(html)).toHaveLength(2);
     expect(count(html, /<button/g)).toBe(2);
@@ -113,10 +113,10 @@ describe("LudoBoardView", () => {
 
   it("o peão em si nunca recebe mouse (só o botão da peça movível) e a peça que posso mover fica acima das outras da casa", () => {
     const html = render();
-    // um wrapper por peão (16), todos sem eventos de mouse; os botões (2 movíveis) é que aceitam clique
+    // one wrapper per pawn (16), all without mouse events; the buttons (2 movable) are what accept clicks
     expect(count(html, /class="pointer-events-none absolute left-0 top-0"/g)).toBe(16);
     expect(count(html, /pointer-events-auto/g)).toBe(2);
-    // as peças movíveis (z 35) ficam acima das demais peças paradas (z 10 + linha)
+    // the movable pieces (z 35) sit above the other still pieces (z 10 + row)
     const z = [...html.matchAll(/class="pointer-events-none absolute left-0 top-0" style="[^"]*z-index:(\d+)/g)].map((m) => Number(m[1]));
     expect(z.filter((n) => n === 35)).toHaveLength(2);
     expect(Math.max(...z.filter((n) => n !== 35 && n !== 40))).toBeLessThan(35);
@@ -131,10 +131,10 @@ describe("LudoBoardView", () => {
   it("rastro da última jogada: desenhado quando existe, ausente quando não", () => {
     const trail = { id: 1, color: "red" as const, drawMs: 640, points: [{ x: 6.5, y: 13.5 }, { x: 6.5, y: 12.5 }, { x: 6.5, y: 11.5 }] };
     const html = render({ view: { trail } });
-    expect(count(html, /<polyline/g)).toBe(2); // contorno branco + traço colorido
-    expect(count(html, /<circle/g)).toBeGreaterThanOrEqual(2); // origem e destino
+    expect(count(html, /<polyline/g)).toBe(2); // white outline + colored stroke
+    expect(count(html, /<circle/g)).toBeGreaterThanOrEqual(2); // origin and destination
     expect(count(render(), /<polyline/g)).toBe(0);
-    // com um ponto só não há o que desenhar
+    // with a single point there is nothing to draw
     expect(count(render({ view: { trail: { ...trail, points: [trail.points[0]] } } }), /<polyline/g)).toBe(0);
   });
 

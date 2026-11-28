@@ -4,20 +4,20 @@ import { MIMICA_VERSION, MimicaState, createLobby, toView } from "../src/lib/mim
 import type { MimicaServerMessage } from "../src/lib/mimica/protocol";
 import { ControllerHooks, GameRoom, RoomController } from "./game-room";
 
-// Room server da Mímica (binding "Mimica" em wrangler.jsonc). A carta e a música escolhida ficam SÓ
-// aqui: cada pessoa recebe uma mensagem só dela (perViewer) — a carta vai pra quem faz a mímica, a música
-// escolhida também, e todo mundo vê o título quando o turno acaba. O prazo usa o relógio do servidor
-// (`now` vai junto com o estado, como na Forca).
-// A videochamada (WebRTC) passa por aqui só na sinalização: GameRoom repassa as mensagens "rtc" entre
-// quem está na mesa; o vídeo e o áudio vão direto de uma pessoa pra outra.
-// Autenticação, salas, reconexão e histórico vêm de GameRoom (party/game-room.ts).
+// Mímica (charades) room server ("Mimica" binding in wrangler.jsonc). The card and the chosen song stay ONLY
+// here: each person receives a message of their own (perViewer). The card goes to whoever does the mime, the chosen
+// song too, and everyone sees the title when the turn ends. The deadline uses the server clock
+// (`now` goes along with the state, as in Forca).
+// The video call (WebRTC) only passes through here for signaling: GameRoom relays the "rtc" messages between
+// those at the table; video and audio go straight from one person to the other.
+// Authentication, rooms, reconnection and history come from GameRoom (party/game-room.ts).
 
 export default class MimicaRoom extends GameRoom<MimicaState> {
   protected createController(hooks: ControllerHooks<MimicaState>): RoomController<MimicaState> {
     const env = this.room.env as unknown as { MIMICA_SPEED?: string };
     return new MimicaController(createLobby(), {
       ...hooks,
-      // Só o teste ponta a ponta define MIMICA_SPEED (wrangler dev --var MIMICA_SPEED:8).
+      // Only the end-to-end test defines MIMICA_SPEED (wrangler dev --var MIMICA_SPEED:8).
       speed: Number(env.MIMICA_SPEED) || 1,
     });
   }
@@ -52,7 +52,7 @@ export default class MimicaRoom extends GameRoom<MimicaState> {
   }
 
   protected markHumansDisconnected(state: MimicaState): MimicaState {
-    // Sala salva por uma versão antiga da Mímica: formato incompatível — volta pro lobby.
+    // Room saved by an old version of Mímica: incompatible format, goes back to the lobby.
     if (state.version !== MIMICA_VERSION) return createLobby();
     return { ...state, players: state.players.map((p) => ({ ...p, connected: false })) };
   }

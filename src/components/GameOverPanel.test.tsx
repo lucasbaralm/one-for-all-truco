@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { resultHeadline } from "@/lib/gameResult";
 import { GameOverPanel, GameOverRow } from "./GameOverPanel";
 
-// A tela de fim de partida é a mesma nos três jogos: o que muda é o texto, que
-// fala com quem está olhando, e a linha da própria pessoa em destaque.
+// The end-of-match screen is the same in the three games: what changes is the text, which
+// speaks to whoever is looking, and the person's own row highlighted.
 
 const order = [
   { id: "ana", name: "Ana" },
@@ -28,12 +28,24 @@ const render = (me: string | null, winnerId = "ana", extra: Partial<React.Compon
 const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
 
 describe("GameOverPanel", () => {
+  it("empate: quem empata divide o lugar (a coroa vai pra todos os primeiros)", () => {
+    const tied: GameOverRow[] = [
+      { id: "ana", name: "Ana", detail: "80 pts", rank: 1 },
+      { id: "beto", name: "Beto", detail: "80 pts", rank: 1 },
+      { id: "cris", name: "Cris", detail: "50 pts", rank: 3 },
+    ];
+    const html = renderToStaticMarkup(<GameOverPanel headline={resultHeadline(order, "ana", "cris")} rows={tied} actions={[]} />);
+    expect(count(html, /lucide-crown/g)).toBe(2);
+    expect(html).toContain(">3</span>");
+    expect(html).not.toContain(">2</span>");
+  });
+
   it("quem ganhou: 'Você venceu!', confete e a própria linha marcada", () => {
     const html = render("ana");
     expect(html).toContain("Parabéns!");
     expect(html).toContain("Você venceu!");
     expect(html).toContain("(você)");
-    expect(html).toContain("z-[66]"); // o confete
+    expect(html).toContain("z-[66]"); // the confetti
   });
 
   it("quem perdeu: o lugar em que ficou e quem venceu — sem confete", () => {

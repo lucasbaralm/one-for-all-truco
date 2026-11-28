@@ -1,17 +1,17 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// TEST HELPERS — monta um GameState com mãos escolhidas à mão (vira, cartas de
-// cada jogador, quem começa) em vez de depender de shuffleDeck()/sorte pra
-// reproduzir um confronto específico (ex: "5 de copas contra 5 de paus, sem
-// manilha"). Só usa os tipos e funções já exportados por state-machine.ts/
-// rules.ts — não altera nem duplica a lógica de jogo, só monta o estado
-// inicial e toca as jogadas em sequência através das funções reais
-// (handlePlayCard/handleBet), então qualquer teste que use isso está
-// exercitando exatamente o mesmo código que roda em produção.
+// TEST HELPERS: builds a GameState with hand-picked hands (vira, each
+// player's cards, who starts) instead of depending on shuffleDeck()/luck to
+// reproduce a specific matchup (e.g. "5 of hearts against 5 of clubs, no
+// manilha"). It only uses the types and functions already exported by state-machine.ts/
+// rules.ts: it neither changes nor duplicates the game logic, it only builds the initial
+// state and plays the moves in sequence through the real functions
+// (handlePlayCard/handleBet), so any test that uses this is
+// exercising exactly the same code that runs in production.
 //
-// Uso típico:
+// Typical usage:
 //
 //   const state = createTestState({
-//     vira: { suit: 'diamonds', value: 'J' }, // manilha vira 'Q'
+//     vira: { suit: 'diamonds', value: 'J' }, // the manilha becomes 'Q'
 //     hands: [
 //       { id: 'p1', cards: [{ suit: 'hearts', value: '5' }] },
 //       { id: 'p2', cards: [{ suit: 'clubs', value: '5' }] },
@@ -25,7 +25,7 @@
 //     { playerId: 'p3', cardIndex: 0 },
 //     { playerId: 'p4', cardIndex: 0 },
 //   ]);
-//   getTrickWinner(result) // -> 'p2' (clubs-5 vence copas-5, mesmo jogando depois)
+//   getTrickWinner(result) // -> 'p2' (clubs-5 beats hearts-5, even playing later)
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Card } from './rules';
@@ -44,22 +44,22 @@ export interface TestHandSpec {
 export interface CreateTestStateOptions {
   vira: Card;
   hands: TestHandSpec[];
-  /** Índice de quem joga/aposta primeiro. Padrão: 0. */
+  /** Index of who plays/bets first. Default: 0. */
   currentPlayerIndex?: number;
-  /** Índice do dealer (só importa pra quem começa a *próxima* rodada). Padrão: 0. */
+  /** Index of the dealer (only matters for who starts the *next* round). Default: 0. */
   dealerIndex?: number;
-  /** 'playing' (padrão, pronto pra jogar cartas) ou 'betting' (pronto pra apostar). */
+  /** 'playing' (default, ready to play cards) or 'betting' (ready to bet). */
   phase?: 'betting' | 'playing';
-  /** Cartas já na mesa antes das jogadas do teste (raro precisar). */
+  /** Cards already on the table before the test's plays (rarely needed). */
   tableCards?: { playerId: string; card: Card }[];
 }
 
 /**
- * Monta um GameState pronto pra um teste determinístico: mãos, vira e ordem
- * de jogada exatamente como especificado, sem nenhum sorteio envolvido.
- * Por padrão já entra em fase 'playing' com aposta 0 pra todo mundo (o valor
- * da aposta não afeta quem vence a vaza) — passe `phase: 'betting'` se o
- * teste for especificamente sobre a fase de apostas.
+ * Builds a GameState ready for a deterministic test: hands, vira and play order
+ * exactly as specified, with no draw involved.
+ * By default it already enters the 'playing' phase with bet 0 for everyone (the bet
+ * value does not affect who wins the trick); pass `phase: 'betting'` if the
+ * test is specifically about the betting phase.
  */
 export function createTestState(opts: CreateTestStateOptions): GameState {
   const phase = opts.phase ?? 'playing';
@@ -90,11 +90,11 @@ export function createTestState(opts: CreateTestStateOptions): GameState {
 }
 
 /**
- * Aplica uma sequência de jogadas de carta em ordem, através da função real
- * handlePlayCard — cada entrada precisa ser exatamente quem tem a vez
- * (currentPlayerIndex), senão a jogada é ignorada silenciosamente (mesmo
- * comportamento de handlePlayCard em produção, então isso também serve pra
- * testar que uma jogada fora de ordem realmente não faz nada).
+ * Applies a sequence of card plays in order, through the real
+ * handlePlayCard function; each entry must be exactly whoever has the turn
+ * (currentPlayerIndex), otherwise the play is silently ignored (same
+ * behavior as handlePlayCard in production, so this also serves to
+ * test that an out-of-order play really does nothing).
  */
 export function playCards(
   state: GameState,
@@ -103,7 +103,7 @@ export function playCards(
   return plays.reduce((s, p) => handlePlayCard(s, p.playerId, p.cardIndex), state);
 }
 
-/** Mesma ideia de playCards, mas pra apostas (handleBet). */
+/** Same idea as playCards, but for bets (handleBet). */
 export function placeBets(
   state: GameState,
   bets: { playerId: string; bet: number }[]
@@ -112,10 +112,10 @@ export function placeBets(
 }
 
 /**
- * Descobre quem ganhou a última vaza completada nesse state: compara
- * `tricks` de cada jogador com o valor informado em `before` (o state antes
- * das jogadas, ou um Record id->tricks) e retorna o id de quem subiu.
- * Retorna null se ninguém subiu (vaza ainda não fechou, ex: faltou jogador).
+ * Finds who won the last trick completed in this state: compares
+ * each player's `tricks` with the value given in `before` (the state before
+ * the plays, or an id->tricks Record) and returns the id of whoever went up.
+ * Returns null if nobody went up (trick not closed yet, e.g. a player was missing).
  */
 export function getTrickWinner(
   after: GameState,

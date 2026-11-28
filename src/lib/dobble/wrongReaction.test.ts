@@ -3,9 +3,9 @@ import { nextWrongReaction } from "./wrongReaction";
 
 describe("nextWrongReaction", () => {
   it("o PRIMEIRO erro da partida reage (a primeira visão veio sem erro nenhum)", () => {
-    let r = nextWrongReaction(null, undefined); // chegou o estado, ninguém errou
+    let r = nextWrongReaction(null, undefined); // the state arrived, nobody erred
     expect(r).toEqual({ react: false, seen: 0 });
-    r = nextWrongReaction(r.seen, 1); // alguém erra
+    r = nextWrongReaction(r.seen, 1); // someone errs
     expect(r).toEqual({ react: true, seen: 1 });
   });
 

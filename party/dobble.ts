@@ -4,18 +4,18 @@ import type { DobbleServerMessage } from "../src/lib/dobble/protocol";
 import { REACTION_EMOJIS } from "../src/lib/party-codes";
 import { ControllerHooks, GameRoom, RoomController } from "./game-room";
 
-// Room server do Dobble (binding "Dobble" em wrangler.jsonc). O servidor sorteia o
-// baralho, confere cada "grito" de símbolo (quem chegou primeiro vence), joga
-// pelos bots e segura cada rodada ganha na mesa antes de avançar. As cartas
-// que ainda estão viradas pra baixo nunca saem daqui: o que vai pros clientes
-// é toView(state), que só tem o que está virado pra cima.
+// Dobble room server ("Dobble" binding in wrangler.jsonc). The server shuffles the
+// deck, checks each symbol "shout" (whoever gets there first wins), plays
+// for the bots and holds each won round on the table before advancing. The cards
+// that are still face down never leave here: what goes to the clients
+// is toView(state), which only has what is face up.
 
 export default class DobbleRoom extends GameRoom<DobbleState> {
   protected createController(hooks: ControllerHooks<DobbleState>): RoomController<DobbleState> {
     const env = this.room.env as unknown as { DOBBLE_SPEED?: string };
     return new DobbleController(createLobby(), {
       ...hooks,
-      // Só o teste ponta a ponta define DOBBLE_SPEED (wrangler dev --var DOBBLE_SPEED:8).
+      // Only the end-to-end test defines DOBBLE_SPEED (wrangler dev --var DOBBLE_SPEED:8).
       speed: Number(env.DOBBLE_SPEED) || 1,
     });
   }
@@ -54,7 +54,7 @@ export default class DobbleRoom extends GameRoom<DobbleState> {
     const winner = state.players.find((p) => p.id === state.winnerId);
     return {
       winner_name: winner?.name ?? state.standings[0].name,
-      // Torre: cartas na pilha (mais é melhor). Poço: cartas que faltavam jogar (menos é melhor).
+      // Tower: cards in the pile (more is better). Well: cards left to play (fewer is better).
       players_summary: state.standings.map((s) => ({ name: s.name, score: s.cards, mode: state.mode })),
     };
   }

@@ -59,7 +59,7 @@ export default function UnoLobbyRoom({ session, roomId, onExit }: { session: Uno
           <p className="text-xs font-bold uppercase tracking-widest text-zinc-400">Uno · sala</p>
           <h1 className="font-mono text-4xl font-black tracking-[0.25em] text-white">{roomId}</h1>
           <p className="text-sm text-zinc-400">
-            {view.players.length}/{MAX_PLAYERS} jogadores — chame os amigos ou complete com bots.
+            {view.players.length}/{MAX_PLAYERS} jogadores. Chame os amigos ou complete com bots.
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
@@ -85,7 +85,7 @@ export default function UnoLobbyRoom({ session, roomId, onExit }: { session: Uno
       {!seated && (
         <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/50 p-3 text-sm text-zinc-300">
           <Eye className="h-4 w-4 shrink-0" />
-          {full ? "A sala está cheia — você está só assistindo." : "Entrando na sala…"}
+          {full ? "A sala está cheia. Você está só assistindo." : "Entrando na sala…"}
         </div>
       )}
 

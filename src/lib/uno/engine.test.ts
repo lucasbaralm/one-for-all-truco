@@ -25,8 +25,8 @@ import {
 } from "./engine";
 import { allCards, find, game, lobby, must } from "./testKit";
 
-const R5 = find("red", "number", 5); // sempre o TOPO nos testes
-const R5h = find("red", "number", 5, 1); // a outra cópia, pra pôr na mão
+const R5 = find("red", "number", 5); // always the TOP in the tests
+const R5h = find("red", "number", 5, 1); // the other copy, to put in the hand
 const R9 = find("red", "number", 9);
 const B5 = find("blue", "number", 5);
 const B7 = find("blue", "number", 7);
@@ -79,7 +79,7 @@ describe("começo da partida", () => {
       const n = 2 + (seed % 7);
       const s = must(startGame(lobby(["a", "b", "c", "d", "e", "f", "g", "h"].slice(0, n)), mulberry32(seed))).state;
       expect(s.phase).toBe("playing");
-      expect(s.players.every((p) => p.hand.length === HAND_SIZE || p.hand.length === HAND_SIZE + 2)).toBe(true); // +2 se a 1ª carta foi um +2
+      expect(s.players.every((p) => p.hand.length === HAND_SIZE || p.hand.length === HAND_SIZE + 2)).toBe(true); // +2 if the 1st card was a +2
       const all = allCards(s);
       expect(all).toHaveLength(DECK_SIZE);
       expect(new Set(all).size).toBe(DECK_SIZE);
@@ -151,7 +151,7 @@ describe("o que dá pra jogar", () => {
 
   it("a restrição do +4 olha a cor VALENDO (a escolhida no coringa anterior), não a cor do topo", () => {
     const s = game({ hands: { a: [W4, R9, B7], b: [Y2] }, top: WILD, color: "green" });
-    expect(legalCards(s, "a")).toContain(W4); // sem verde na mão: pode, mesmo tendo vermelho
+    expect(legalCards(s, "a")).toContain(W4); // no green in hand: can, even with red
   });
 });
 
@@ -196,9 +196,9 @@ describe("jogar uma carta", () => {
     const s = game({ hands: { a: [REV_R, B7], b: [R5h], c: [G3] }, top: R5, turn: 0 });
     const n = must(play(s, "a", REV_R)).state;
     expect(n.direction).toBe(-1);
-    expect(n.turn).toBe(2); // c, não b
+    expect(n.turn).toBe(2); // c, not b
     expect(n.events.map((e) => e.t)).toEqual(["play", "reverse"]);
-    // e o jogo segue nesse sentido: c joga e a vez vai pra b (c → b → a)
+    // and the game continues in that direction: c plays and the turn goes to b (c → b → a)
     const withC = { ...n, players: n.players.map((p) => (p.id === "c" ? { ...p, hand: [R9, G3] } : p)) };
     expect(must(play(withC, "c", R9)).state.turn).toBe(1);
   });
@@ -239,8 +239,8 @@ describe("jogar uma carta", () => {
   it("o sentido invertido vale pra Pular e +2 também", () => {
     const s = game({ hands: { a: [D2_R, B7], b: [R5h], c: [G3], d: [Y2] }, top: R5, turn: 0, direction: -1 });
     const n = must(play(s, "a", D2_R)).state;
-    expect(n.players[3].hand).toHaveLength(3); // d é o "próximo" no sentido contrário
-    expect(n.turn).toBe(2); // pula d, chega em c
+    expect(n.players[3].hand).toHaveLength(3); // d is the "next" in the opposite direction
+    expect(n.turn).toBe(2); // skips d, reaches c
   });
 
   it("as 108 cartas continuam existindo, sem repetir, depois de qualquer jogada", () => {
@@ -280,7 +280,7 @@ describe("fim da partida", () => {
 
 describe("comprar e passar", () => {
   it("comprou uma carta que dá pra jogar: a vez continua, só ela (ou passar)", () => {
-    // topo vermelho 5; a próxima carta do monte é o vermelho 9 (jogável)
+    // top red 5; the next draw pile card is red 9 (playable)
     const s = game({ hands: { a: [B7, G3], b: [R5h] }, top: R5, draw: [Y2, R9] });
     const n = must(drawCard(s, "a", mulberry32(1))).state;
     expect(n.turn).toBe(0);
@@ -302,7 +302,7 @@ describe("comprar e passar", () => {
   });
 
   it("comprou uma carta que NÃO dá pra jogar: passa a vez sozinho", () => {
-    const s = game({ hands: { a: [B7, G3], b: [R5h] }, top: R5, draw: [R9, Y2] }); // próxima = Y2 (amarelo 2: não combina)
+    const s = game({ hands: { a: [B7, G3], b: [R5h] }, top: R5, draw: [R9, Y2] }); // next = Y2 (yellow 2: does not match)
     const n = must(drawCard(s, "a", mulberry32(1))).state;
     expect(n.turn).toBe(1);
     expect(n.pendingDrawn).toBeNull();
@@ -356,7 +356,7 @@ describe("UNO", () => {
     const pre = must(callUno(s, "a")).state;
     expect(pre.players[0].unoCalled).toBe(true);
     expect(must(play(pre, "a", R9)).state.exposed).toBeNull();
-    // com 2 cartas e fora da sua vez ainda não dá
+    // with 2 cards and out of your turn it still does not work
     expect(canCallUno(s, "b")).toBe(false);
     expect(callUno(s, "b")).toEqual({ ok: false, error: "cannot_uno" });
   });
@@ -385,7 +385,7 @@ describe("UNO", () => {
     expect(caught.events[0]).toEqual({ t: "catch", by: "c", target: "a" });
     expect(caught.stats!.c.caught).toBe(1);
     expect(caught.stats!.a.forgot).toBe(1);
-    expect(caught.turn).toBe(exposed.turn); // pegar não passa a vez
+    expect(caught.turn).toBe(exposed.turn); // catching does not pass the turn
   });
 
   it("não dá pra se pegar, nem pegar quando ninguém está exposto, nem quem não está na sala", () => {
@@ -427,7 +427,7 @@ describe("visão de cada jogador (a mão é segredo)", () => {
     const raw = JSON.stringify(toView(s, "a"));
     expect(raw).not.toContain('"draw":');
     expect(Object.keys(toView(s, "a"))).not.toContain("draw");
-    // o único array de ids de carta que pertence a outro jogador não aparece em lugar nenhum
+    // the only array of card ids that belongs to another player appears nowhere
     const bobsCards = JSON.stringify([R5h, B5]);
     expect(raw).not.toContain(bobsCards);
   });
@@ -449,14 +449,14 @@ describe("visão de cada jogador (a mão é segredo)", () => {
     const vb = toView(s, "b");
     expect(vb.canDraw).toBe(false);
     expect(vb.legal).toEqual([]);
-    // depois de comprar uma jogável: passar, não comprar
+    // after drawing a playable one: pass, do not draw
     const drew = must(drawCard(game({ hands: { a: [B7, G3], b: [R5h] }, top: R5, draw: [Y2, R9] }), "a")).state;
     const v = toView(drew, "a");
     expect(v.canPass).toBe(true);
     expect(v.canDraw).toBe(false);
     expect(v.drawnCard).toBe(R9);
     expect(toView(drew, "b").drawnCard).toBeNull();
-    // exposto: os outros podem pegar, ele não
+    // exposed: the others can catch, they cannot
     const exposed = must(play(game({ hands: { a: [R9, B7], b: [R5h], c: [G3] }, top: R5 }), "a", R9)).state;
     expect(toView(exposed, "b").canCatch).toBe(true);
     expect(toView(exposed, "a").canCatch).toBe(false);

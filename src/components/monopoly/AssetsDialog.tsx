@@ -11,9 +11,9 @@ import { playerColor } from "@/lib/playerColors";
 import { squareIcon } from "./Deed";
 import type { MonopolySession } from "./useMonopolySession";
 
-// As propriedades de um jogador, agrupadas por cor. Nas MINHAS, os botões de construir, vender casa,
-// hipotecar e tirar a hipoteca — habilitados só quando o servidor diz que dá (`view.me`), e desabilitados
-// com o motivo quando não (ex.: "construa parelho"). Nas dos outros, só olhar.
+// A player's properties, grouped by color. On MINE, the buttons to build, sell a house,
+// mortgage and lift the mortgage, enabled only when the server says it can (`view.me`), and disabled
+// with the reason when not (e.g. "construa parelho"). On the others', just look.
 
 const GROUP_ORDER: Group[] = ["brown", "sky", "pink", "orange", "red", "yellow", "green", "navy"];
 
@@ -50,7 +50,7 @@ export function AssetsDialog({ session, view, playerId, onClose }: { session: Mo
   const others = owned.filter((i) => ed.squares[i].kind !== "street");
   const reason = (code: string | null) => (code ? (MONO_ERROR_LABEL[code] ?? code) : undefined);
 
-  // função (não componente): componentes criados durante a renderização perdem o estado a cada render
+  // function (not a component): components created during rendering lose their state on every render
   const renderRow = (i: number) => {
     const sq = ed.squares[i];
     const pr = view.props[i]!;

@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ControllerHooks, GameRoom, RoomController } from "./game-room";
 import { FakeConn, makeHarness, stubSupabase } from "./test-utils";
 
-// Contrato do GameRoom (a base de todos os room servers com salas), testado com
-// um "jogo" mínimo inventado aqui — assim estes testes valem pra qualquer jogo
-// que herde dele e continuam certos mesmo se Ludo/Dobble mudarem.
+// Contract of GameRoom (the base of all room servers with rooms), tested with
+// a minimal "game" invented here, so these tests hold for any game
+// that inherits from it and stay correct even if Ludo/Dobble change.
 
 interface Seat {
   id: string;
@@ -107,7 +107,7 @@ class CounterRoom extends GameRoom<CounterState> {
   }
 }
 
-// Jogo com informação secreta por jogador (a mão no Uno): cada um recebe uma mensagem SUA.
+// Game with per-player secret information (the hand in Uno): each one receives THEIR own message.
 class SecretRoom extends CounterRoom {
   protected perViewer() {
     return true;
@@ -201,7 +201,7 @@ describe("mensagens", () => {
     await h.server.onMessage!(new ArrayBuffer(8), alice as never);
     await h.say(alice, { nada: "de type" });
     await h.say(alice, { type: 42 });
-    const mallory = await h.connect("Mallory", "user:Alice"); // recusada
+    const mallory = await h.connect("Mallory", "user:Alice"); // refused
     await h.say(mallory, { type: "join", name: "Mallory" });
     expect(alice.sent).toHaveLength(before);
     expect(ctlOf(h).state.players).toEqual([]);
@@ -225,7 +225,7 @@ describe("mensagens", () => {
     await h.say(alice, { type: "join", name: "Alice" });
     await h.say(bob, { type: "join", name: "Bob" });
     const bobSent = bob.sent.length;
-    await h.say(bob, { type: "start" }); // Bob não é o host
+    await h.say(bob, { type: "start" }); // Bob is not the host
     expect(bob.sent.at(-1)).toEqual({ type: "error", error: "not_host" });
     expect(types(alice).filter((t) => t === "error")).toEqual([]);
     expect(bob.sent.length).toBe(bobSent + 1);
@@ -240,10 +240,10 @@ describe("mensagens", () => {
     expect(bob.sent.at(-1)).toEqual({ type: "emoji", emoji: "👍", fromPlayerId: "Alice" });
     expect(types(alice)).not.toContain("emoji");
     const received = bob.sent.length;
-    await h.say(alice, { type: "emoji", emoji: "💣" }); // fora da lista
+    await h.say(alice, { type: "emoji", emoji: "💣" }); // not in the list
     await h.say(alice, { type: "emoji", emoji: 5 });
     expect(bob.sent).toHaveLength(received);
-    expect(ctlOf(h).state).toBe(stateBefore); // o jogo não mudou
+    expect(ctlOf(h).state).toBe(stateBefore); // the game didn't change
   });
 });
 
@@ -320,7 +320,7 @@ describe("pausa", () => {
     expect(ctlOf(h).pauseLog.at(-1)).toBe(true);
 
     const watcher = await h.connect("Carol");
-    await h.say(watcher, { type: "join", name: "Carol" }); // recusado: partida em andamento
+    await h.say(watcher, { type: "join", name: "Carol" }); // refused: game in progress
     expect(watcher.sent.at(-1)).toEqual({ type: "error", error: "in_progress" });
     expect(ctlOf(h).pauseLog.at(-1)).toBe(false);
   });
@@ -350,7 +350,7 @@ describe("persistência e histórico", () => {
     const h = await playToTheEnd();
     await vi.waitFor(() => expect(history).toHaveLength(1));
     expect(history[0]).toMatchObject({ room_id: "COUNTER:ABCD", winner_name: "ninguém", players_summary: [{ count: 2 }] });
-    // mudanças depois do fim (ex.: alguém reconecta) não regravam
+    // changes after the end (e.g. someone reconnects) don't write again
     await h.say(h.alice, { type: "join", name: "Alice" });
     await new Promise((r) => setTimeout(r, 10));
     expect(history).toHaveLength(1);
@@ -365,7 +365,7 @@ describe("persistência e histórico", () => {
     expect(ctlOf(restarted).state.players.every((p) => !p.connected)).toBe(true);
     history.length = 0;
     const carol = await restarted.connect("Carol");
-    await restarted.say(carol, { type: "join", name: "Carol" }); // outra mudança de estado
+    await restarted.say(carol, { type: "join", name: "Carol" }); // another state change
     await new Promise((r) => setTimeout(r, 10));
     expect(history).toHaveLength(0);
   });
@@ -380,7 +380,7 @@ describe("visão por jogador (perViewer)", () => {
     const bob = await h.connect("Bob");
     await h.say(alice, { type: "join", name: "Alice" });
     await h.say(bob, { type: "join", name: "Bob" });
-    expect(seen(alice).every((v) => v === undefined)).toBe(true); // a mensagem padrão nem tem o campo
+    expect(seen(alice).every((v) => v === undefined)).toBe(true); // the default message doesn't even have the field
     expect(stateOf(alice)).toEqual(stateOf(bob));
   });
 
@@ -394,7 +394,7 @@ describe("visão por jogador (perViewer)", () => {
     await h.say(bob, { type: "join", name: "Bob" });
     expect(seen(alice).every((v) => v === "Alice")).toBe(true);
     expect(seen(bob).every((v) => v === "Bob")).toBe(true);
-    // e cada mudança chega pros dois, cada um na sua versão
+    // and each change reaches both, each in their own version
     const before = [seen(alice).length, seen(bob).length];
     await h.say(alice, { type: "start" });
     expect(seen(alice).length).toBe(before[0] + 1);

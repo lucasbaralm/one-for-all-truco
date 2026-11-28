@@ -5,7 +5,7 @@ const GATE_COOKIE = "fodinha_gate";
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Deixa passar a própria tela do portão, a rota que valida a senha, e assets estáticos.
+  // Lets the gate screen itself, the route that validates the password, and static assets through.
   if (
     pathname.startsWith("/gate") ||
     pathname.startsWith("/api/gate") ||
@@ -28,7 +28,7 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Roda em tudo, menos assets internos do Next (JS/CSS/imagens geradas) — essas
-  // já são filtradas pelo próprio matcher, sem precisar checar dentro da função.
+  // Runs on everything except Next's internal assets (generated JS/CSS/images): those
+  // are already filtered by the matcher itself, no need to check inside the function.
   matcher: ["/((?!_next/static|_next/image).*)"],
 };

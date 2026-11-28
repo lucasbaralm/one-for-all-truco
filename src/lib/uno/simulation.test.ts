@@ -7,9 +7,9 @@ import { UnoController } from "./controller";
 import { BotLevel, UnoState, addBot, callUno, catchUno, createLobby, currentPlayer, drawCard, joinLobby, passTurn, playCard, startGame, toView } from "./engine";
 import { allCards, must } from "./testKit";
 
-// Partidas INTEIRAS jogadas ao acaso (2 a 8 mesas, os três níveis de bot) conferindo as
-// invariantes a cada passo. `ensure` em vez de `expect` nos laços quentes: milhões de
-// expects deixam o teste lento.
+// WHOLE games played at random (2 to 8 seats, the three bot levels) checking the
+// invariants at every step. `ensure` instead of `expect` in the hot loops: millions of
+// expects make the test slow.
 
 function ensure(cond: boolean, msg: () => string) {
   if (!cond) throw new Error(msg());
@@ -23,7 +23,7 @@ function lobbyOf(n: number, rng: () => number): UnoState {
   return s;
 }
 
-/** Confere tudo que nunca pode mudar: as 108 cartas, a vez, a cor, o UNO. */
+/** Checks everything that can never change: the 108 cards, the turn, the color, UNO. */
 function checkInvariants(s: UnoState, step: number) {
   const all = allCards(s);
   ensure(all.length === DECK_SIZE, () => `passo ${step}: ${all.length} cartas (devia ser ${DECK_SIZE})`);
@@ -41,7 +41,7 @@ function checkInvariants(s: UnoState, step: number) {
   for (const p of s.players) ensure(s.phase === "game_over" || p.hand.length > 0, () => `passo ${step}: ${p.id} com a mão vazia e o jogo não acabou`);
 }
 
-/** Joga a partida até o fim com as decisões dos bots (todos, mesmo o "humano" h) e pegadas ao acaso. */
+/** Plays the game to the end with the bots' decisions (all of them, even the "human" h) and random catches. */
 function playOut(seed: number, n: number): { final: UnoState; steps: number } {
   const rng = mulberry32(seed);
   let s = must(startGame(lobbyOf(n, rng), rng)).state;
@@ -50,7 +50,7 @@ function playOut(seed: number, n: number): { final: UnoState; steps: number } {
     steps++;
     ensure(steps < 30000, () => `seed ${seed}: partida não terminou em 30000 passos`);
     const me = currentPlayer(s)!;
-    // às vezes alguém pega o exposto
+    // sometimes someone catches the exposed one
     if (s.exposed && rng() < 0.5) {
       const catcher = s.players.find((p) => p.id !== s.exposed)!;
       s = must(catchUno(s, catcher.id, rng)).state;
@@ -81,7 +81,7 @@ describe("partidas inteiras ao acaso", () => {
       const sorted = final.standings!.slice(1);
       for (let i = 1; i < sorted.length; i++) ensure(sorted[i - 1].cards <= sorted[i].cards, () => `seed ${seed}: classificação fora de ordem`);
     }
-    // partidas de verdade: nem relâmpago nem eterna
+    // real games: neither lightning-fast nor endless
     expect(Math.min(...lengths)).toBeGreaterThan(8);
     expect(Math.max(...lengths)).toBeLessThan(5000);
   });

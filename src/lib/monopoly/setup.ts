@@ -1,5 +1,5 @@
-// "Eu contra N bots": uma sala comum do room server (como no Uno). O dono manda, logo que ela nasce,
-// as mesmas mensagens que mandaria na mão: bots, duração e começar.
+// "Me against N bots": a regular room of the room server (like in Uno). The owner sends, as soon as it is born,
+// the same messages they would send by hand: bots, duration and start.
 
 import { BotLevel, LIMIT_OPTIONS, MAX_PLAYERS } from "./engine";
 import type { MonoClientMessage } from "./protocol";
@@ -7,7 +7,7 @@ import type { MonoClientMessage } from "./protocol";
 export interface BotsSetup {
   bots: number;
   level: BotLevel;
-  /** Rodadas (0 = até a falência). */
+  /** Rounds (0 = until bankruptcy). */
   limit: number;
 }
 
@@ -21,7 +21,7 @@ export function botsSetupMessages({ bots, level, limit }: BotsSetup): MonoClient
   ];
 }
 
-/** Lê ?bots=&level=&limit= da URL da sala; sem `bots` não é uma sala "contra bots". */
+/** Reads ?bots=&level=&limit= from the room URL; without `bots` it is not an "against bots" room. */
 export function parseBotsSetup(params: { bots?: string; level?: string; limit?: string }): BotsSetup | undefined {
   if (params.bots === undefined) return undefined;
   const bots = Math.min(MAX_BOTS, Math.max(1, Number.parseInt(params.bots, 10) || 3));

@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Card, Value, generateDeck, getCardStrength, getManilhaValue, getWinningCardIndex, shuffleDeck } from "./rules";
 import { mulberry32 } from "../random";
 
-// Propriedades das regras da Fodinha que valem pra QUALQUER vira/mão (os testes
-// de rules.test.ts cobrem exemplos escolhidos; estes varrem tudo).
+// Properties of the Fodinha rules that hold for ANY vira/hand (the tests
+// in rules.test.ts cover chosen examples; these sweep everything).
 
 const ORDER: Value[] = ["4", "5", "6", "7", "Q", "J", "K", "A", "2", "3"];
 const key = (c: Card) => `${c.suit}-${c.value}`;
@@ -59,9 +59,9 @@ describe("força das cartas", () => {
   it("fora da manilha, vale o valor (4 < 5 < … < 3) e só então o naipe", () => {
     const vira: Card = { suit: "diamonds", value: "4" }; // manilha = 5
     const strength = (value: Value, suit: Card["suit"]) => getCardStrength({ suit, value }, vira);
-    // o pior 3 (ouros) ainda ganha do melhor 2 (paus)
+    // the worst 3 (ouros) still beats the best 2 (paus)
     expect(strength("3", "diamonds")).toBeGreaterThan(strength("2", "clubs"));
-    // mesmo valor: o naipe desempata
+    // same value: the suit breaks the tie
     expect(strength("K", "clubs")).toBeGreaterThan(strength("K", "diamonds"));
   });
 });
@@ -73,7 +73,7 @@ describe("quem ganha a vaza", () => {
     for (let i = 0; i < 400; i++) {
       const shuffled = [...deck].sort(() => rng() - 0.5);
       const vira = shuffled[0];
-      const played = shuffled.slice(1, 2 + Math.floor(rng() * 8)); // 1 a 8 cartas
+      const played = shuffled.slice(1, 2 + Math.floor(rng() * 8)); // 1 to 8 cards
       const winner = getWinningCardIndex(played, vira);
       const best = Math.max(...played.map((c) => getCardStrength(c, vira)));
       expect(getCardStrength(played[winner], vira)).toBe(best);
@@ -115,9 +115,9 @@ describe("shuffleDeck", () => {
       const top = key(shuffleDeck(generateDeck())[0]);
       counts.set(top, (counts.get(top) ?? 0) + 1);
     }
-    expect(counts.size).toBe(40); // todas aparecem
+    expect(counts.size).toBe(40); // all of them appear
     for (const n of counts.values()) {
-      expect(n).toBeGreaterThan(55); // esperado ≈ 100 (±4,5σ)
+      expect(n).toBeGreaterThan(55); // expected ≈ 100 (±4.5σ)
       expect(n).toBeLessThan(145);
     }
   });

@@ -1,7 +1,7 @@
 "use client";
 
-/* Esta tela é, em grande parte, reação a eventos do servidor (letras, palavras, fim de
-   rodada) que disparam som, aviso e animação — por isso os efeitos abaixo atualizam estado. */
+/* This screen is, in large part, a reaction to server events (letters, words, end of
+      round) that trigger sound, notice and animation, so the effects below update state. */
 /* eslint-disable react-hooks/set-state-in-effect */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -36,10 +36,10 @@ interface ForcaGameProps {
   title: string;
 }
 
-/** Depois de mandar um chute, ignora outro até o servidor responder (evita o duplo clique virar erro). */
+/** After sending a guess, ignores another until the server answers (avoids a double click becoming a miss). */
 const SEND_LOCK_MS = 900;
 
-/** Só letras (com acento) e espaço, em maiúsculas — o que o servidor aceita pra palavra escolhida. */
+/** Only letters (with accent) and space, in uppercase: what the server accepts for the chosen word. */
 const cleanWord = (text: string) => text.replace(/[^\p{L} ]/gu, "").toUpperCase();
 
 export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
@@ -49,10 +49,10 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
   const [showEmojis, setShowEmojis] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
-  /** Painel "chutar a palavra" aberto + o que foi digitado. */
+  /** "Guess the word" panel open + what was typed. */
   const [wordOpen, setWordOpen] = useState(false);
   const [wordText, setWordText] = useState("");
-  /** O que o escolhedor está digitando como palavra da rodada. */
+  /** What the chooser is typing as the round's word. */
   const [chooseText, setChooseText] = useState("");
   const lastSend = useRef({ seq: -1, at: 0 });
 
@@ -63,19 +63,19 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
   const current = view ? view.players[view.turn] : undefined;
   const mine = view?.players.find((p) => p.id === me);
   const isChooser = !!view && !!mine && view.chooserId === me;
-  /** É a minha vez de chutar. */
+  /** It is my turn to guess. */
   const myTurn = phase === "playing" && !!current && current.id === me;
-  /** É a minha vez de escolher a palavra. */
+  /** It is my turn to choose the word. */
   const mustChoose = phase === "choosing" && isChooser;
   const gameOver = phase === "game_over";
   const tried = useMemo(() => new Set((view?.guesses ?? []).map((g) => g.letter)), [view?.guesses]);
 
-  // ── sons de cada coisa que aconteceu (só os eventos da última ação)
+  // ── sounds for each thing that happened (only the events of the last action)
   const soundedSeq = useRef<number | null>(null);
   useEffect(() => {
     if (!view) return;
     if (soundedSeq.current === null) {
-      soundedSeq.current = view.eventSeq; // primeira tela (reconexão): não repete o que já passou
+      soundedSeq.current = view.eventSeq; // first screen (reconnection): does not repeat what already passed
       return;
     }
     if (view.eventSeq === soundedSeq.current) return;
@@ -90,7 +90,7 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventSeq]);
 
-  // ── minha vez (de chutar ou de escolher): um "plim"; aba escondida: o título pisca
+  // ── my turn (to guess or to choose): a "plim"; hidden tab: the title blinks
   useEffect(() => {
     if ((myTurn || mustChoose) && !document.hidden) sfx.yourTurn();
   }, [myTurn, mustChoose]);
@@ -104,11 +104,11 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
     else if (mine) sfx.lose();
   }, [view, gameOver, me, mine]);
 
-  // ── avisos do servidor ("não é a sua vez"...) e fim do aviso
+  // ── server notices ("não é a sua vez"...) and end of the notice
   useEffect(() => {
     if (!session.error) return;
     setToast({ id: Date.now(), text: FORCA_ERROR_LABEL[session.error] ?? "Ação não permitida." });
-    lastSend.current = { seq: -1, at: 0 }; // o servidor recusou: pode tentar de novo
+    lastSend.current = { seq: -1, at: 0 }; // the server refused: can try again
     session.clearError();
   }, [session]);
   useEffect(() => {
@@ -117,14 +117,14 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // A vez passou (ou a rodada acabou): fecha o painel de chutar a palavra.
+  // The turn passed (or the round ended): closes the guess-the-word panel.
   useEffect(() => {
     if (!myTurn) {
       setWordOpen(false);
       setWordText("");
     }
   }, [myTurn]);
-  // A escolha acabou (ou foi pulada): limpa o campo da próxima vez.
+  // The choice ended (or was skipped): clears the field for next time.
   useEffect(() => {
     if (phase !== "choosing") setChooseText("");
   }, [phase]);
@@ -152,7 +152,7 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
     session.send({ type: "choose_word", word: chooseText });
   };
 
-  // ── digitar no teclado de verdade
+  // ── typing on the real keyboard
   useEffect(() => {
     if (!myTurn) return;
     const onKey = (e: KeyboardEvent) => {
@@ -181,7 +181,7 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
   const awayTurn = phase === "playing" && !!current && !current.connected;
   const chooserName = isChooser ? "Você" : (chooser?.name ?? "Alguém");
 
-  // ── texto de status
+  // ── status text
   let statusText = "";
   let statusTone = "text-white";
   if (gameOver) statusText = `${players.find((p) => p.id === view.winnerId)?.name ?? "Alguém"} venceu!`;
@@ -194,8 +194,8 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
     statusText = isChooser ? "Sua vez de escolher a palavra" : `${chooserName} está escolhendo a palavra…`;
   } else if (myTurn) {
     statusTone = "text-yellow-300";
-    statusText = "Sua vez — chute uma letra";
-  } else if (isChooser) statusText = "Você escolheu — a galera está chutando";
+    statusText = "Sua vez: chute uma letra";
+  } else if (isChooser) statusText = "Você escolheu. A galera está chutando";
   else if (current) statusText = `Vez de ${current.name}`;
   if (toast) {
     statusText = toast.text;
@@ -205,7 +205,7 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
   return (
     <>
       <div className="relative flex min-h-0 flex-1 flex-col gap-1.5" onPointerDownCapture={() => sfx.unlock()}>
-        {/* topo */}
+        {/* top */}
         <header className="flex shrink-0 items-center gap-2 pr-11 sm:pr-14">
           <Button variant="secondary" size="sm" onClick={() => setConfirmLeave(true)} className="gap-1 bg-black/50 text-white hover:bg-black/70">
             <LogOut className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sair</span>
@@ -263,10 +263,10 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
           </AnimatePresence>
         </div>
 
-        {/* palco */}
+        {/* stage */}
         <div className="forca-stage">
           <div className="forca-layout">
-            {/* jogadores */}
+            {/* players */}
             <div className="forca-players">
               {players.map((p) => (
                 <PlayerTile
@@ -281,7 +281,7 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
               ))}
             </div>
 
-            {/* a mesa: rodada, quem escolheu, vidas, forca e palavra */}
+            {/* the table: round, who chose, lives, gallows and word */}
             <div className="forca-board">
               <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
                 <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-black uppercase tracking-wide text-zinc-200" data-forca-round="">
@@ -363,13 +363,13 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
                                   {wonEvent && wonEvent.t === "won" && wonEvent.chooser > 0 ? ` · ✏️ ${chooserName} +${wonEvent.chooser}` : ""}
                                 </>
                               ) : (
-                                <>☠️ O boneco ficou completo — era {view.word}</>
+                                <>☠️ O boneco ficou completo, era {view.word}</>
                               )}
                               <span className="mt-0.5 block text-[0.7rem] font-semibold opacity-75">{view.roundNo >= view.rounds ? "Fim da partida logo mais…" : "Próxima palavra já já…"}</span>
                             </motion.div>
                           ) : awayTurn ? (
                             <motion.p key="away" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-center text-xs font-bold text-zinc-400">
-                              📡 {current?.name} está fora — a vez passa já já
+                              📡 {current?.name} está fora, a vez passa já já
                             </motion.p>
                           ) : phase === "playing" ? (
                             <motion.div key="timer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="w-full max-w-sm">
@@ -384,7 +384,7 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
               </div>
             </div>
 
-            {/* teclado + chutar a palavra */}
+            {/* keyboard + guess the word */}
             <div className="forca-controls">
               <ForcaKeyboard guesses={view.guesses} colorOf={colorOf} enabled={myTurn} onPick={guessLetter} />
               {!spectator && !isChooser && (
@@ -427,14 +427,14 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
               )}
             </div>
 
-            {/* histórico (só em tela larga; no resto, o botão do topo) */}
+            {/* history (wide screens only; otherwise, the top button) */}
             <div className="forca-feed">
               <FeedList entries={session.feed} visible={9} />
             </div>
           </div>
         </div>
 
-        {/* reações */}
+        {/* reactions */}
         <AnimatePresence>
           {showEmojis && (
             <motion.div
@@ -461,7 +461,7 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
         </AnimatePresence>
       </div>
 
-      {/* fim de partida */}
+      {/* end of game */}
       <AnimatePresence>
         {gameOver && view.standings && (
           <GameOverPanel
@@ -502,7 +502,7 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
             <motion.div className="w-full max-w-xs rounded-2xl border border-zinc-800 bg-zinc-900 p-5 text-center shadow-2xl" initial={{ scale: 0.9 }} animate={{ scale: 1 }} onClick={(e) => e.stopPropagation()}>
               <p className="mb-1 text-lg font-black text-white">Sair da partida?</p>
               <p className="mb-4 text-sm text-zinc-400">
-                {spectator ? "Você deixa de assistir a esta sala." : "A sua vez é pulada enquanto você estiver fora — a partida fica salva na sala."}
+                {spectator ? "Você deixa de assistir a esta sala." : "A sua vez é pulada enquanto você estiver fora. A partida fica salva na sala."}
               </p>
               <div className="flex gap-2">
                 <Button variant="secondary" className="flex-1" onClick={() => setConfirmLeave(false)}>
@@ -520,7 +520,7 @@ export default function ForcaGame({ session, onExit, title }: ForcaGameProps) {
   );
 }
 
-// ── Boneco: partes que ainda faltam ────────────────────────────────────────
+// ── Figure: parts still missing ────────────────────────────────────────
 
 function Lives({ lives, max }: { lives: number; max: number }) {
   return (
@@ -537,7 +537,7 @@ function Lives({ lives, max }: { lives: number; max: number }) {
   );
 }
 
-// ── Jogador ────────────────────────────────────────────────────────────────
+// ── Player ────────────────────────────────────────────────────────────────
 
 function PlayerTile({
   player,

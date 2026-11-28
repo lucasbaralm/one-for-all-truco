@@ -38,7 +38,7 @@ export default function UnoLobby() {
   const [bots, setBots] = useState(3);
   const [level, setLevel] = useState<BotLevel>("medium");
 
-  // Salas online não precisam ser "criadas": o código é só o nome do room no servidor.
+  // Online rooms don't need to be "created": the code is just the name of the room on the server.
   const handleCreateRoom = () => router.push(`/uno/${generateRoomCode()}`);
 
   const handleJoinRoom = (e: React.FormEvent) => {
@@ -46,8 +46,8 @@ export default function UnoLobby() {
     if (roomCode.trim().length >= 3) router.push(`/uno/${roomCode.toUpperCase()}`);
   };
 
-  // "Contra bots" também é uma sala no servidor: código de 6 letras pra não esbarrar numa sala
-  // de amigos, e a própria sala monta a partida a partir dos parâmetros. Recarregar retoma.
+  // "Contra bots" is also a room on the server: 6-letter code so it doesn't collide with a room
+  // of friends, and the room itself sets up the match from the parameters. Reloading resumes.
   const handlePlayBots = () => router.push(`/uno/${generateRoomCode(6)}?bots=${bots}&level=${level}`);
 
   return (
@@ -59,7 +59,7 @@ export default function UnoLobby() {
 
         <div className="space-y-3 text-center">
           <h1 className="text-3xl font-black text-white">UNO</h1>
-          <p className="text-sm text-zinc-400">Seja o primeiro a ficar sem cartas — e não esqueça de gritar UNO!</p>
+          <p className="text-sm text-zinc-400">Seja o primeiro a ficar sem cartas, e não esqueça de gritar UNO!</p>
           <ProfileHeader />
         </div>
 

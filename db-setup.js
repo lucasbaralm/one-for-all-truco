@@ -1,6 +1,6 @@
 import pg from 'pg';
 import dotenv from 'dotenv';
-// O projeto usa .env.local (padrão do Next.js), não .env — precisa apontar explicitamente.
+// The project uses .env.local (the Next.js default), not .env, so it needs to be pointed at explicitly.
 dotenv.config({ path: '.env.local' });
 const { Client } = pg;
 

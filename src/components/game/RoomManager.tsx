@@ -17,8 +17,8 @@ export type PlayerPresence = {
   avatarUrl?: string | null;
 };
 
-// Nomes só pra exibição dos 3 bots do Modo Teste — o id de verdade (que o
-// room server usa pra saber quem controlar sozinho) é sempre "bot:N".
+// Display-only names for the 3 Test Mode bots; the real id (which the
+// room server uses to know who to control on its own) is always "bot:N".
 const BOT_NAMES = ["Robô 1", "Robô 2", "Robô 3"];
 
 export default function RoomManager({ roomId, testMode = false }: { roomId: string; testMode?: boolean }) {
@@ -28,21 +28,21 @@ export default function RoomManager({ roomId, testMode = false }: { roomId: stri
   const [isHost, setIsHost] = useState(false);
   const [status, setStatus] = useState<"connecting" | "waiting" | "playing">("connecting");
   const [roomChannel, setRoomChannel] = useState<any>(null);
-  // Ordem de assentos que os jogadores escolheram arrastando na sala de espera
-  // (null = ainda ninguém mexeu, usa a ordem natural de chegada). É só de
-  // exibição/assento — puramente local + broadcast, não é regra de jogo nem
-  // decide quem é host (isso continua vindo só da presença).
+  // Seat order the players chose by dragging in the waiting room
+  // (null = nobody touched it yet, use the natural arrival order). It is display/seat
+  // only, purely local + broadcast, not a game rule and it does not
+  // decide who the host is (that keeps coming only from presence).
   const [seatOrder, setSeatOrder] = useState<string[] | null>(null);
 
   useEffect(() => {
     let channel: any;
-    // Em dev, o React StrictMode (e o Fast Refresh) monta/desmonta o efeito de
-    // novo rapidinho — como setupRoom é async e cria o channel só depois de um
-    // `await`, a limpeza da PRIMEIRA montagem pode rodar antes do channel sequer
-    // existir (o `if (channel)` no cleanup não pega nada), deixando um channel
-    // órfão e inscrito, o que quebra `.on()` em qualquer nova tentativa nele.
-    // Esse guard garante que, se o efeito já foi limpo, a montagem descartada
-    // nunca chega a criar/inscrever um channel de verdade.
+    // In dev, React StrictMode (and Fast Refresh) mounts/unmounts the effect
+    // again very quickly; since setupRoom is async and only creates the channel after an
+    // `await`, the cleanup of the FIRST mount can run before the channel even
+    // exists (the `if (channel)` in the cleanup catches nothing), leaving an
+    // orphan, subscribed channel, which breaks `.on()` on any new attempt at it.
+    // This guard ensures that, if the effect was already cleaned up, the discarded mount
+    // never gets to create/subscribe a real channel.
     let cancelled = false;
 
     const setupRoom = async () => {
@@ -53,15 +53,15 @@ export default function RoomManager({ roomId, testMode = false }: { roomId: stri
         return;
       }
       const name = data.session.user.user_metadata.username || "Jogador";
-      // avatar_url só existe no próprio user_metadata (o de cada um) — é por
-      // isso que ele precisa viajar via presença/initialPlayers até os outros
-      // jogadores, e não pode ser buscado direto do Supabase pra outro usuário.
+      // avatar_url only exists in each user's own user_metadata, which is
+      // why it needs to travel via presence/initialPlayers to the other
+      // players, and cannot be fetched straight from Supabase for another user.
       const avatarUrl: string | null = data.session.user.user_metadata.avatar_url ?? null;
       setPlayerName(name);
 
-      // Modo Teste: eu vs 3 bots, sem presença nem outros jogadores de
-      // verdade — pula direto pro jogo com uma lista de jogadores sintética
-      // (o room server reconhece o prefixo "bot:" e joga por eles sozinho).
+      // Test Mode: me vs 3 bots, no presence and no real other players;
+      // jumps straight into the game with a synthetic player list
+      // (the room server recognizes the "bot:" prefix and plays for them on its own).
       if (testMode) {
         const now = new Date().toISOString();
         setPlayers([
@@ -99,12 +99,12 @@ export default function RoomManager({ roomId, testMode = false }: { roomId: stri
           }
 
           connectedPlayers.sort((a, b) => new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime());
-          // Presence "sync" dispara toda hora (qualquer reconexão de QUALQUER
-          // jogador no canal, keep-alives, etc.), sempre com objetos NOVOS —
-          // mesmo quando nada realmente mudou. Sem esse guard, a lista (e os
-          // objetos de cada jogador) trocavam de referência a cada sync, o
-          // que confundia o Reorder.Item (que rastreia identidade por
-          // referência) no meio de um arraste, fazendo o item "resetar".
+          // Presence "sync" fires all the time (any reconnection of ANY
+          // player on the channel, keep-alives, etc.), always with NEW objects,
+          // even when nothing actually changed. Without this guard, the list (and the
+          // objects of each player) changed reference on every sync, which
+          // confused Reorder.Item (which tracks identity by
+          // reference) in the middle of a drag, making the item "reset".
           setPlayers((prev) => {
             const changed =
               prev.length !== connectedPlayers.length ||
@@ -118,10 +118,10 @@ export default function RoomManager({ roomId, testMode = false }: { roomId: stri
             setIsHost(false);
           }
 
-          // Presença re-sincroniza sempre que QUALQUER jogador entra/sai/reconecta
-          // (o evento "sync" do Supabase Presence dispara pra todo mundo no canal).
-          // Se já estamos com o jogo em andamento, uma reconexão de outra pessoa não
-          // pode nos jogar de volta pro lobby — só entra em "waiting" antes de "playing".
+          // Presence re-syncs whenever ANY player joins/leaves/reconnects
+          // (Supabase Presence's "sync" event fires for everyone on the channel).
+          // If the game is already in progress, another person's reconnection must not
+          // throw us back to the lobby; it only enters "waiting" before "playing".
           setStatus((prev) => (prev === "playing" ? prev : "waiting"));
         })
         // ← CRITICAL: guests listen for the host's start signal
@@ -133,19 +133,19 @@ export default function RoomManager({ roomId, testMode = false }: { roomId: stri
         .on("broadcast", { event: "sync_state" }, () => {
           setStatus((prev) => prev === "waiting" ? "playing" : prev);
         })
-        // Alguém arrastou pra trocar de assento na sala de espera — todo
-        // mundo adota a mesma ordem, pra começar a partida com o assento
-        // que foi combinado, não a ordem crua de chegada.
+        // Someone dragged to swap seats in the waiting room; everybody
+        // adopts the same order, so the match starts with the seating
+        // that was agreed on, not the raw arrival order.
         .on("broadcast", { event: "seat_reorder" }, (res: any) => {
           if (Array.isArray(res.payload?.order)) setSeatOrder(res.payload.order);
         })
         .subscribe(async (status: string) => {
           if (cancelled) return;
           if (status === "SUBSCRIBED") {
-            // joinedAt precisa ser estável entre reconexões (refresh, wifi caindo),
-            // senão cada reconexão "reset" a posição do jogador pro fim da fila de
-            // presença — o que embaralha a ordem de turno e troca o host à toa.
-            // Guardamos no localStorage do navegador, por sala+nome, e reusamos.
+            // joinedAt must be stable across reconnections (refresh, wifi dropping),
+            // otherwise every reconnection "resets" the player's position to the end of the
+            // presence queue, which scrambles the turn order and switches the host for no reason.
+            // We store it in the browser's localStorage, per room+name, and reuse it.
             const storageKey = `fodinha:joinedAt:${roomId}:${name}`;
             let joinedAt = window.localStorage.getItem(storageKey);
             if (!joinedAt) {
@@ -178,9 +178,9 @@ export default function RoomManager({ roomId, testMode = false }: { roomId: stri
     };
   }, [roomId, router, testMode]);
 
-  // Reconcilia a ordem combinada (seatOrder) com quem está de fato presente:
-  // mantém a ordem escolhida pra quem continua na sala, tira quem saiu, e
-  // põe gente nova (quem ainda não foi arrastada por ninguém) no fim.
+  // Reconciles the agreed order (seatOrder) with who is actually present:
+  // keeps the chosen order for whoever is still in the room, drops whoever left, and
+  // puts new people (not yet dragged by anyone) at the end.
   const orderedPlayers = seatOrder
     ? [
         ...seatOrder.filter((id) => players.some((p) => p.id === id)).map((id) => players.find((p) => p.id === id)!),
@@ -188,21 +188,21 @@ export default function RoomManager({ roomId, testMode = false }: { roomId: stri
       ]
     : players;
 
-  // Host "de verdade" pra fins de autoridade (quem chegou primeiro e segue
-  // conectado) — independente de assento, que é só estética/ordem de turno.
+  // "Real" host for authority purposes (whoever arrived first and is still
+  // connected), independent of seat, which is just cosmetics/turn order.
   const trueHostName = players[0]?.name;
 
-  // Alguém arrastou um assento: adota localmente e avisa a mesa toda, pra
-  // todo mundo começar a partida com a mesma ordem combinada.
+  // Someone dragged a seat: adopt it locally and tell the whole table, so
+  // everyone starts the match with the same agreed order.
   const handleSeatReorder = (newOrder: PlayerPresence[]) => {
     const order = newOrder.map((p) => p.id);
     setSeatOrder(order);
     roomChannel?.send({ type: "broadcast", event: "seat_reorder", payload: { order } });
   };
 
-  // Se alguém novo entra depois que já existia uma ordem combinada, reenvia
-  // ela pra mesa (o recém-chegado ainda não tinha recebido nenhum broadcast
-  // de reorder anterior — sem isso ele só veria a ordem crua de chegada).
+  // If someone new joins after an agreed order already existed, resend
+  // it to the table (the newcomer had not received any earlier reorder
+  // broadcast; without this they would only see the raw arrival order).
   useEffect(() => {
     if (seatOrder && roomChannel) {
       roomChannel.send({ type: "broadcast", event: "seat_reorder", payload: { order: seatOrder } });
@@ -211,17 +211,17 @@ export default function RoomManager({ roomId, testMode = false }: { roomId: stri
   }, [players.length]);
 
   const handleStartGame = () => {
-    // Apenas o Host pode iniciar
+    // Only the Host can start
     if (!isHost || !roomChannel) return;
 
-    // Enviar mensagem de BROADCAST para todos iniciarem o jogo
+    // Send a BROADCAST message for everyone to start the game
     roomChannel.send({
       type: "broadcast",
       event: "start_game",
       payload: { timestamp: new Date().toISOString() },
     });
 
-    // Muda a tela para "playing"
+    // Switch the screen to "playing"
     setStatus("playing");
   };
 

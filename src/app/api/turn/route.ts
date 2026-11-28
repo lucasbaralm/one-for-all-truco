@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { buildIceServers } from "@/lib/call/iceServers";
 
-// Servidores ICE (STUN + TURN) da videochamada, com credencial temporária por pessoa. Só quem está logado
-// recebe (o token do Supabase vai no cabeçalho Authorization): o TURN gasta banda de quem paga por ele.
-// POST de propósito — gerar credencial é uma ação, e nunca deve cair em cache.
+// ICE servers (STUN + TURN) for the video call, with a temporary credential per person. Only those logged in
+// get it (the Supabase token goes in the Authorization header): TURN spends bandwidth that whoever hosts it pays for.
+// POST on purpose: generating a credential is an action, and it must never be cached.
 
 export async function POST(request: NextRequest) {
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();

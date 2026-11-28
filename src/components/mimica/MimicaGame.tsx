@@ -1,7 +1,7 @@
 "use client";
 
-/* Esta tela é, em grande parte, reação a eventos do servidor (chutes, dica, acerto, fim do turno) que
-   disparam som, aviso e animação — por isso os efeitos abaixo atualizam estado. */
+/* This screen is, in large part, a reaction to server events (guesses, hint, hit, end of turn) that
+   trigger sound, notices and animation, which is why the effects below update state. */
 /* eslint-disable react-hooks/set-state-in-effect */
 
 import { useEffect, useRef, useState } from "react";
@@ -49,7 +49,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [guessText, setGuessText] = useState("");
   const [confirmGiveUp, setConfirmGiveUp] = useState(false);
-  /** Quais casinhas já estavam à vista durante a mímica (no fim, só o que faltava é destacado). */
+  /** Which boxes were already in view during the mime (at the end, only what was missing is highlighted). */
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
 
   useEffect(() => setSoundOn(sfx.isEnabled()), []);
@@ -64,12 +64,12 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
   const gameOver = phase === "game_over";
   const canGuess = miming && !!mine && !isMimer;
 
-  // ── sons de cada coisa que aconteceu (só os eventos da última ação)
+  // ── sounds for each thing that happened (only the events of the last action)
   const soundedSeq = useRef<number | null>(null);
   useEffect(() => {
     if (!view) return;
     if (soundedSeq.current === null) {
-      soundedSeq.current = view.eventSeq; // primeira tela (reconexão): não repete o que já passou
+      soundedSeq.current = view.eventSeq; // first screen (reconnection): does not repeat what already happened
       return;
     }
     if (view.eventSeq === soundedSeq.current) return;
@@ -84,7 +84,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventSeq]);
 
-  // ── minha vez de escolher a música: um "plim"; aba escondida: o título pisca
+  // ── my turn to pick the song: a "plim"; hidden tab: the title blinks
   const mustPick = isMimer && picking;
   useEffect(() => {
     if (mustPick && !document.hidden) sfx.yourTurn();
@@ -99,7 +99,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
     else if (mine) sfx.lose();
   }, [view, gameOver, me, mine]);
 
-  // ── avisos do servidor ("calma, um chute por vez"...) e fim do aviso
+  // ── server notices ("calma, um chute por vez"...) and end of the notice
   useEffect(() => {
     if (!session.error) return;
     setToast({ id: Date.now(), text: MIMICA_ERROR_LABEL[session.error] ?? "Ação não permitida." });
@@ -111,7 +111,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Turno novo: limpa o campo de chute e a confirmação de desistir.
+  // New turn: clears the guess field and the give-up confirmation.
   const turnNo = view?.turnNo ?? 0;
   useEffect(() => {
     setGuessText("");
@@ -124,7 +124,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
     return () => clearTimeout(t);
   }, [confirmGiveUp]);
 
-  // As casinhas à vista durante a mímica (a dica entra aqui também).
+  // The boxes in view during the mime (the hint enters here too).
   const pattern = view?.pattern;
   useEffect(() => {
     if (!miming || !pattern) return;
@@ -144,35 +144,35 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
   const status = view.status;
   const nameOf = (id: string) => (id === me ? "Você" : (players.find((p) => p.id === id)?.name ?? "Alguém"));
 
-  // ── a câmera de cada pessoa (a minha vem do aparelho, as dos outros da chamada)
+  // ── each person's camera (mine comes from the device, the others' from the call)
   const streamOf = (id: string) => (id === me ? call.localStream : (call.peers[id]?.stream ?? null));
   const camOf = (id: string): boolean | null => (id === me ? (call.joined ? call.camOn && call.hasCam : null) : (call.peers[id]?.cam ?? null));
   const micOf = (id: string): boolean | null => (id === me ? (call.joined ? call.micActive : null) : (call.peers[id]?.mic ?? null));
-  /** O que o palco diz quando quem faz a mímica está sem vídeo (sem ele ninguém vê a mímica). */
+  /** What the stage says when the mime performer has no video (without it nobody sees the mime). */
   const stageCaption = (id: string): string | undefined => {
     const why = placeholderOf(id);
     if (why === undefined || why === "conectando…") return why;
-    if (id === me) return !call.joined ? "Entre na chamada pra mostrar a mímica" : "Sua câmera está desligada ou bloqueada — ninguém vê a mímica";
+    if (id === me) return !call.joined ? "Entre na chamada pra mostrar a mímica" : "Sua câmera está desligada ou bloqueada. Ninguém vê a mímica";
     const reason: Record<string, string> = {
       "fora da chamada": "ainda não entrou na chamada",
       "câmera desligada": "está com a câmera desligada",
       "só assiste": "entrou sem câmera",
       "sem conexão": "está sem conexão",
     };
-    return `${players.find((p) => p.id === id)?.name ?? "Quem faz a mímica"} ${reason[why] ?? "está sem vídeo"} — a mímica não aparece`;
+    return `${players.find((p) => p.id === id)?.name ?? "Quem faz a mímica"} ${reason[why] ?? "está sem vídeo"}. A mímica não aparece`;
   };
   const placeholderOf = (id: string): string | undefined => {
     if (id === me) return !call.joined ? "Entre na chamada" : !call.hasCam ? "sem câmera" : !call.camOn ? "câmera desligada" : undefined;
     return peerCaption(call.peers[id]);
   };
 
-  // ── texto de status
+  // ── status text
   let statusText = "";
   let statusTone = "text-white";
   if (gameOver) statusText = `${players.find((p) => p.id === view.winnerId)?.name ?? "Alguém"} venceu!`;
   else if (turnEnd) {
     if (status === "solved") statusText = `${solver?.id === me ? "Você acertou" : `${solver?.name ?? "Alguém"} acertou`}!`;
-    else if (status === "skipped") statusText = `${mimerName === "Você" ? "Você ficou" : `${mimerName} ficou`} fora — mímica pulada`;
+    else if (status === "skipped") statusText = `${mimerName === "Você" ? "Você ficou" : `${mimerName} ficou`} fora. Mímica pulada`;
     else statusText = "Ninguém acertou a tempo";
     statusTone = status === "solved" ? "text-emerald-300" : "text-red-300";
   } else if (picking) {
@@ -180,7 +180,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
     statusText = isMimer ? "Sua vez: escolha a música da carta" : `${mimerName} está escolhendo a música…`;
   } else if (miming) {
     statusTone = isMimer ? "text-yellow-300" : "text-white";
-    statusText = isMimer ? "Faça a mímica — sem falar nem fazer som!" : `${mimerName} está fazendo a mímica — chute o título!`;
+    statusText = isMimer ? "Faça a mímica, sem falar nem fazer som!" : `${mimerName} está fazendo a mímica. Chute o título!`;
   }
   if (toast) {
     statusText = toast.text;
@@ -211,7 +211,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
   return (
     <>
       <div className="relative flex min-h-0 flex-1 flex-col gap-1.5" onPointerDownCapture={() => sfx.unlock()}>
-        {/* topo */}
+        {/* top */}
         <header className="flex shrink-0 items-center gap-2 pr-11 sm:pr-14">
           <Button variant="secondary" size="sm" onClick={() => setConfirmLeave(true)} className="gap-1 bg-black/50 text-white hover:bg-black/70">
             <LogOut className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sair</span>
@@ -275,10 +275,10 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
           </p>
         )}
 
-        {/* palco */}
+        {/* stage */}
         <div className="mimica-stage">
           <div className="mimica-layout">
-            {/* jogadores (com a câmera de cada um) */}
+            {/* players (with each one's camera) */}
             <div className="mimica-players">
               {players.map((p) => (
                 <PlayerVideoTile
@@ -296,7 +296,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
               ))}
             </div>
 
-            {/* o quadro grande: quem faz a mímica */}
+            {/* the big frame: whoever does the mime */}
             <div className="mimica-video" data-mimica-stagevideo="">
               {mimer ? (
                 <VideoTile
@@ -316,7 +316,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
                 </div>
               )}
 
-              {/* ainda sem chamada: o convite fica em cima do palco */}
+              {/* no call yet: the invitation sits on top of the stage */}
               {!call.joined && !spectator && !gameOver && !mustPick && (
                 <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 bg-gradient-to-b from-black/80 to-transparent p-2 text-xs font-semibold text-zinc-200">
                   <span>🎥 A mímica passa pela videochamada do jogo.</span>
@@ -384,7 +384,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
               </AnimatePresence>
             </div>
 
-            {/* quanto vale, as casinhas, o tempo — e o chute */}
+            {/* how much it is worth, the boxes, the time, and the guess */}
             <div className="mimica-side">
               <div className="mimica-info">
                 {(miming || turnEnd) && (
@@ -419,7 +419,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
 
                 {turnEnd && song && (
                   <p className="text-center text-sm font-black text-white" data-mimica-reveal="">
-                    🎵 {song.title} <span className="font-semibold text-zinc-400">— {song.artist}</span>
+                    🎵 {song.title} <span className="font-semibold text-zinc-400">· {song.artist}</span>
                   </p>
                 )}
 
@@ -500,14 +500,14 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
               </div>
             </div>
 
-            {/* histórico (só em tela larga; no resto, o botão do topo) */}
+            {/* history (only on a wide screen; otherwise, the top button) */}
             <div className="mimica-feed">
               <FeedList entries={session.feed} visible={9} />
             </div>
           </div>
         </div>
 
-        {/* reações */}
+        {/* reactions */}
         <AnimatePresence>
           {showEmojis && (
             <motion.div
@@ -534,7 +534,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
         </AnimatePresence>
       </div>
 
-      {/* fim de partida */}
+      {/* end of match */}
       <AnimatePresence>
         {gameOver && view.standings && (
           <GameOverPanel
@@ -575,7 +575,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
             <motion.div className="w-full max-w-xs rounded-2xl border border-zinc-800 bg-zinc-900 p-5 text-center shadow-2xl" initial={{ scale: 0.9 }} animate={{ scale: 1 }} onClick={(e) => e.stopPropagation()}>
               <p className="mb-1 text-lg font-black text-white">Sair da partida?</p>
               <p className="mb-4 text-sm text-zinc-400">
-                {spectator ? "Você deixa de assistir a esta sala." : "Você sai da videochamada e a sua vez é pulada enquanto estiver fora — a partida fica salva na sala."}
+                {spectator ? "Você deixa de assistir a esta sala." : "Você sai da videochamada e a sua vez é pulada enquanto estiver fora. A partida fica salva na sala."}
               </p>
               <div className="flex gap-2">
                 <Button variant="secondary" className="flex-1" onClick={() => setConfirmLeave(false)}>
@@ -593,7 +593,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
   );
 }
 
-// ── Jogador: quadrinho de vídeo com nome, pontos e selo de quem faz a mímica ──────────────
+// ── Player: video tile with name, points and the badge of whoever does the mime ──────────────
 
 function PlayerVideoTile({
   player,

@@ -5,9 +5,9 @@ import { DECK, cardOf } from "../src/lib/uno/cards";
 import type { UnoState, UnoView } from "../src/lib/uno/engine";
 import { TIMING } from "../src/lib/uno/timing";
 
-// Room server do Uno de ponta a ponta com conexões de mentira: o que importa aqui
-// é o que a base não cobre — cada jogador recebe a SUA visão e a mão dos outros
-// (e o monte) nunca sai do servidor.
+// End-to-end Uno room server with fake connections: what matters here
+// is what the base doesn't cover: each player receives THEIR own view and the others' hands
+// (and the draw pile) never leave the server.
 
 let history: { room_id: string; winner_name: string; players_summary: { name: string; score: number }[] }[] = [];
 
@@ -25,7 +25,7 @@ const secret = (h: ReturnType<typeof makeHarness>) => (h.server as unknown as { 
 const find = (color: "red" | "blue" | "green" | "yellow" | null, kind: string, value: number | null = null, nth = 0) =>
   DECK.filter((c) => c.color === color && c.kind === kind && c.value === value)[nth].id;
 
-/** Alice (host) + Bob, partida iniciada. */
+/** Alice (host) + Bob, game started. */
 async function twoHumans() {
   const h = makeHarness(UnoRoom);
   const alice = await h.connect("Alice");
@@ -76,7 +76,7 @@ describe("cada jogador recebe só a própria visão", () => {
 
   it("nada da mão do Bob chega na conexão da Alice (nem o monte): confere no JSON cru de TODAS as mensagens", async () => {
     const h = await twoHumans();
-    // joga algumas vezes pra gerar várias mensagens
+    // plays a few times to generate several messages
     for (let i = 0; i < 6; i++) {
       const s = secret(h).state;
       const cur = s.players[s.turn];
@@ -90,7 +90,7 @@ describe("cada jogador recebe só a própria visão", () => {
       const raw = JSON.stringify(st);
       expect(raw).not.toContain('"draw":');
       expect(st.players.every((p) => !("hand" in p))).toBe(true);
-      // a mão que a Alice recebe nunca contém uma carta que, naquele momento, era do Bob
+      // the hand Alice receives never contains a card that, at that moment, was Bob's
       expect(Array.isArray(st.hand)).toBe(true);
     }
     const last = view(h.alice)!;
@@ -101,11 +101,11 @@ describe("cada jogador recebe só a própria visão", () => {
   it("espectador (sem assento) recebe visão sem mão", async () => {
     const h = await twoHumans();
     const carol = await h.connect("Carol");
-    await h.say(carol, { type: "join", name: "Carol" }); // partida em andamento: vira espectadora
+    await h.say(carol, { type: "join", name: "Carol" }); // game in progress: becomes a spectator
     expect(carol.sent.pop()).toEqual({ type: "error", error: "game_in_progress" });
     expect(view(carol)!.hand).toEqual([]);
     expect(view(carol)!.legal).toEqual([]);
-    // e continua recebendo as atualizações (sem mão) quando alguém joga
+    // and keeps receiving updates (without a hand) when someone plays
     const s = secret(h).state;
     const cur = s.players[s.turn].id === "Alice" ? h.alice : h.bob;
     await h.say(cur, { type: "draw" });
@@ -165,7 +165,7 @@ describe("partida", () => {
     await h.say(alice, { type: "join", name: "Alice" });
     await h.say(alice, { type: "add_bot", level: "hard" });
     await h.say(alice, { type: "start" });
-    // põe a vez no bot pra não depender do sorteio
+    // puts the turn on the bot so it doesn't depend on the shuffle
     const ctl = secret(h);
     ctl.state = { ...ctl.state, turn: ctl.state.players.findIndex((p) => p.bot) };
     ctl.resume();
@@ -183,7 +183,7 @@ describe("fim de partida", () => {
   it("grava o histórico (prefixo UNO:) com as cartas que sobraram de cada um", async () => {
     const h = await twoHumans();
     const ctl = secret(h);
-    // Alice com uma carta só que combina com o topo
+    // Alice with a single card that matches the top
     const top = find("red", "number", 5);
     const last = find("red", "number", 9);
     ctl.state = {

@@ -8,10 +8,10 @@ import { PlayerAvatar } from "@/components/game/PlayerAvatar";
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
-// Foto + boas-vindas, compartilhado pelo menu de jogos e pelos lobbies de cada
-// jogo. A foto fica "salva na conta": vai pro bucket "avatars" do Supabase
-// Storage (precisa existir e ter as policies certas) sob o path do próprio
-// usuário, e a URL pública vai pro user_metadata.
+// Photo + welcome, shared by the game menu and by each game's
+// lobby. The photo is "saved to the account": it goes to the Supabase "avatars"
+// Storage bucket (must exist and have the right policies) under the user's own
+// path, and the public URL goes to user_metadata.
 export function ProfileHeader({ compact = false }: { compact?: boolean }) {
   const { user } = useAuthUser(true);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -20,13 +20,13 @@ export function ProfileHeader({ compact = false }: { compact?: boolean }) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- copia a foto do usuário carregado pro estado editável
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- copies the loaded user's photo into the editable state
     if (user) setAvatarUrl(user.avatarUrl);
   }, [user]);
 
   const handleChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    e.target.value = ""; // permite escolher o mesmo arquivo de novo depois
+    e.target.value = ""; // lets the same file be chosen again later
     if (!file || !user) return;
 
     setError("");
@@ -51,8 +51,8 @@ export function ProfileHeader({ compact = false }: { compact?: boolean }) {
       }
 
       const { data: publicUrlData } = supabase.storage.from("avatars").getPublicUrl(path);
-      // Cache-bust: o path não muda num re-upload (upsert), então sem isso o
-      // navegador (e outros jogadores) continuariam vendo a imagem antiga em cache.
+      // Cache-bust: the path doesn't change on a re-upload (upsert), so without this the
+      // browser (and other players) would keep seeing the old cached image.
       const publicUrl = `${publicUrlData.publicUrl}?v=${Date.now()}`;
 
       const { error: updateError } = await supabase.auth.updateUser({ data: { avatar_url: publicUrl } });

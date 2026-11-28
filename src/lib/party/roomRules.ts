@@ -1,41 +1,41 @@
 import { AUTH_UNAVAILABLE_CLOSE_CODE, KICKED_CLOSE_CODE, UNAUTHORIZED_CLOSE_CODE } from "../party-codes";
 
-// As decisões do cliente de sala que não dependem de React (e por isso podem
-// ser testadas direto): o que significa cada código de fechamento da conexão e
-// quando uma sala acabou de nascer pra eu montar a partida "contra bots".
+// Client-room decisions that don't depend on React (and so can
+// be tested directly): what each connection close code means and
+// when a room has just been born so I can set up the "against bots" match.
 
 /**
- * connecting = ainda não abriu; open = conectado; reconnecting = caiu e está
- * tentando de novo; kicked = o host expulsou; unauthorized = o servidor não
- * aceitou a sessão (login vencido); auth_unavailable = o servidor de jogo não
- * conseguiu falar com o Supabase pra validar o login (segue tentando).
+ * connecting = not open yet; open = connected; reconnecting = dropped and
+ * trying again; kicked = the host kicked; unauthorized = the server did not
+ * accept the session (expired login); auth_unavailable = the game server
+ * could not reach Supabase to validate the login (keeps trying).
  */
 export type RoomStatus = "connecting" | "open" | "reconnecting" | "kicked" | "unauthorized" | "auth_unavailable";
 
-/** Estado da conexão depois que ela FECHOU com `code`, e se vale continuar tentando reconectar. */
+/** Connection state after it CLOSED with `code`, and whether it's worth trying to reconnect again. */
 export function statusAfterClose(code: number): { status: RoomStatus; stopRetrying: boolean } {
-  // Expulso ou recusado no login: tentar de novo em loop não adianta nada.
+  // Kicked or refused at login: retrying in a loop is pointless.
   if (code === KICKED_CLOSE_CODE) return { status: "kicked", stopRetrying: true };
   if (code === UNAUTHORIZED_CLOSE_CODE) return { status: "unauthorized", stopRetrying: true };
-  // Problema do lado do servidor (Supabase fora): ele segue tentando sozinho.
+  // Server-side problem (Supabase down): it keeps trying by itself.
   if (code === AUTH_UNAVAILABLE_CLOSE_CODE) return { status: "auth_unavailable", stopRetrying: false };
   return { status: "reconnecting", stopRetrying: false };
 }
 
 /**
- * Estado depois que a conexão ABRIU. Se o servidor acabou de dizer que não
- * alcança o Supabase, a conexão abre e fecha de novo: o aviso fica até chegar
- * um estado de verdade (`open` por mensagem "state").
+ * State after the connection OPENED. If the server just said it can't
+ * reach Supabase, the connection opens and closes again: the warning stays until
+ * a real state arrives (`open` via a "state" message).
  */
 export function statusAfterOpen(previous: RoomStatus): RoomStatus {
   return previous === "auth_unavailable" ? previous : "open";
 }
 
 /**
- * Sala recém-criada por mim: no lobby, nenhuma partida jogada ainda e só eu
- * sentado nela. É a hora de o dono montar a partida "contra bots" — uma vez só.
- * Depois de uma revanche (gameNumber > 0), num reload (a partida já está
- * rolando) ou com mais gente na sala, não se repete.
+ * Room freshly created by me: in the lobby, no match played yet and only I
+ * am seated in it. It's time for the owner to set up the "against bots" match, only once.
+ * After a rematch (gameNumber > 0), on a reload (the match is already
+ * running) or with more people in the room, it doesn't repeat.
  */
 export function isFreshRoomOf(room: { phase: string; gameNumber: number; players: { id: string }[] }, me: string): boolean {
   return room.phase === "lobby" && room.gameNumber === 0 && room.players.length === 1 && room.players[0].id === me;

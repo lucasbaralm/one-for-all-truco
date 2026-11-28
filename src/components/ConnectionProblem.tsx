@@ -7,9 +7,9 @@ import { PARTY_DOWN_TITLE, SUPABASE_DOWN_TITLE, useServiceStatus } from "@/compo
 import type { RoomStatus } from "@/lib/party/usePartyRoom";
 
 /**
- * Painel que aparece quando uma sala não conecta: descobre QUAL serviço está
- * fora (servidor de jogo ou Supabase) em vez de deixar a pessoa olhando uma tela de
- * "conectando" sem fim.
+ * Panel that appears when a room doesn't connect: finds out WHICH service is
+ * down (game server or Supabase) instead of leaving the person staring at an endless
+ * "conectando" screen.
  */
 export function ConnectionProblem({
   roomLabel,
@@ -17,7 +17,7 @@ export function ConnectionProblem({
   backHref,
   backLabel,
 }: {
-  /** Ex.: "sala ABCD". */
+  /** E.g.: "sala ABCD". */
   roomLabel: string;
   status: RoomStatus;
   backHref: string;
@@ -36,7 +36,7 @@ export function ConnectionProblem({
     title = PARTY_DOWN_TITLE;
     detail =
       process.env.NODE_ENV !== "production"
-        ? "Não consegui falar com o servidor de jogo. Rode `npm run party:dev` no terminal — esta tela conecta sozinha quando ele voltar."
+        ? "Não consegui falar com o servidor de jogo. Rode `npm run party:dev` no terminal. Esta tela conecta sozinha quando ele voltar."
         : "Não consegui falar com o servidor de jogo. Esta tela conecta sozinha quando ele voltar.";
   } else if (supabase === "down") {
     title = SUPABASE_DOWN_TITLE;
@@ -44,7 +44,7 @@ export function ConnectionProblem({
   } else if (status === "auth_unavailable") {
     title = "O servidor de jogo não consegue falar com o Supabase";
     detail =
-      "O seu navegador alcança o Supabase, mas o servidor de jogo não — confira o SUPABASE_URL dele (secret do Worker; em dev, o .dev.vars). Esta tela tenta de novo sozinha.";
+      "O seu navegador alcança o Supabase, mas o servidor de jogo não. Confira o SUPABASE_URL dele (secret do Worker; em dev, o .dev.vars). Esta tela tenta de novo sozinha.";
   } else if (status === "unauthorized") {
     title = "O servidor de jogo não aceitou o seu login";
     detail = "A sessão pode ter vencido. Entre de novo para continuar.";

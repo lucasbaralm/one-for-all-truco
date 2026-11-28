@@ -5,18 +5,18 @@ import type { GameState } from "../src/lib/game/state-machine";
 import { createTestState } from "../src/lib/game/testHelpers";
 import { mulberry32 } from "../src/lib/random";
 
-// Testes de integração do room server da Fodinha (party/server.ts): mensagens
-// de verdade entrando por conexões de mentira, com o Supabase de mentira
-// (party/test-utils.ts). Os estados "montados à mão" entram pelo mesmo caminho
-// de produção — a linha da sala no banco, lida em onStart — pra a gente
-// controlar quais cartas cada um tem sem depender de sorteio.
+// Integration tests of the Fodinha room server (party/server.ts): real messages
+// coming in through fake connections, with the fake Supabase
+// (party/test-utils.ts). The "hand-built" states enter through the same production
+// path (the room row in the database, read in onStart) so we can
+// control which cards each player has without depending on shuffling.
 
 type Sent = { type?: string; state?: GameState; winnerId?: string; cards?: unknown[]; emoji?: string };
 const allState = (c: FakeConn) => (c.sent as Sent[]).filter((m) => m.type === "state").map((m) => m.state!);
 const lastState = (c: FakeConn) => allState(c).at(-1);
 const tricks = (c: FakeConn) => (c.sent as Sent[]).filter((m) => m.type === "trick_result");
 
-const VIRA = { suit: "diamonds", value: "J" } as const; // manilha = Q (nenhuma nas mãos dos testes)
+const VIRA = { suit: "diamonds", value: "J" } as const; // manilha = Q (none in the tests' hands)
 
 async function setup(roomState?: GameState) {
   vi.useFakeTimers();
@@ -87,7 +87,7 @@ describe("início de partida", () => {
     expect(lastState(bob)!.players.map((p) => p.id)).toEqual(["Alice", "Bob"]);
     expect(writes.at(-1)).toMatchObject({ id: "ABCD", state: { phase: "shuffling" } });
 
-    // Cada cliente manda start_game ao conectar: o segundo não pode pisar numa partida rolando.
+    // Each client sends start_game on connect: the second one must not step on a game in progress.
     const before = allState(bob).length;
     await say(bob, { type: "start_game", players: [{ id: "Bob", name: "Bob" }] });
     expect(allState(bob)).toHaveLength(before);
@@ -112,7 +112,7 @@ describe("início de partida", () => {
     const { connect, say } = await setup(saved);
     const bob = await connect("Bob");
     const before = allState(bob).length;
-    await say(bob, { type: "bet", playerId: "Alice", bet: 1 }); // Bob tentando apostar como Alice
+    await say(bob, { type: "bet", playerId: "Alice", bet: 1 }); // Bob trying to bet as Alice
     expect(allState(bob)).toHaveLength(before);
   });
 
@@ -132,7 +132,7 @@ describe("apostas", () => {
     createTestState({
       phase: "betting",
       vira: VIRA,
-      currentPlayerIndex: 1, // Bob aposta primeiro (dealer é a Alice)
+      currentPlayerIndex: 1, // Bob bets first (the dealer is Alice)
       hands: [
         { id: "Alice", cards: [{ suit: "hearts", value: "5" }, { suit: "spades", value: "4" }] },
         { id: "Bob", cards: [{ suit: "clubs", value: "5" }, { suit: "diamonds", value: "4" }] },
@@ -144,13 +144,13 @@ describe("apostas", () => {
     const alice = await connect("Alice");
     const bob = await connect("Bob");
 
-    await say(alice, { type: "bet", playerId: "Alice", bet: 0 }); // fora da vez
+    await say(alice, { type: "bet", playerId: "Alice", bet: 0 }); // out of turn
     expect(lastState(alice)!.players[0].bet).toBeNull();
 
     await say(bob, { type: "bet", playerId: "Bob", bet: 1 });
     expect(lastState(alice)!.players[1].bet).toBe(1);
 
-    await say(alice, { type: "bet", playerId: "Alice", bet: 1 }); // 1 + 1 = 2 cartas: fecharia a conta
+    await say(alice, { type: "bet", playerId: "Alice", bet: 1 }); // 1 + 1 = 2 cards: it would close the count
     expect(lastState(alice)!.players[0].bet).toBeNull();
 
     await say(alice, { type: "bet", playerId: "Alice", bet: 0 });
@@ -159,11 +159,11 @@ describe("apostas", () => {
 });
 
 describe("vazas e fim de rodada (com 'segurar a vaza' antes de avançar)", () => {
-  // 3 cartas cada: assim existem 2 vazas "no meio" da rodada (a última vaza nunca é segurada).
+  // 3 cards each: so there are 2 tricks "in the middle" of the round (the last trick is never held).
   const playing = () =>
     createTestState({
       vira: VIRA,
-      currentPlayerIndex: 1, // Bob abre
+      currentPlayerIndex: 1, // Bob leads
       hands: [
         { id: "Alice", cards: [{ suit: "hearts", value: "5" }, { suit: "spades", value: "4" }, { suit: "hearts", value: "4" }] },
         { id: "Bob", cards: [{ suit: "clubs", value: "5" }, { suit: "diamonds", value: "4" }, { suit: "clubs", value: "4" }] },
@@ -175,22 +175,22 @@ describe("vazas e fim de rodada (com 'segurar a vaza' antes de avançar)", () =>
     const alice = await connect("Alice");
     const bob = await connect("Bob");
 
-    // Bob (paus 5) abre e Alice (copas 5) joga por último: Bob ganha, não foi o último → 1200ms
+    // Bob (clubs 5) leads and Alice (hearts 5) plays last: Bob wins, it wasn't the last trick → 1200ms
     await say(bob, { type: "play_card", playerId: "Bob", cardIndex: 0 });
     await say(alice, { type: "play_card", playerId: "Alice", cardIndex: 0 });
     expect(tricks(alice)).toHaveLength(1);
     expect(tricks(alice)[0]).toMatchObject({ winnerId: "Bob" });
     const afterPlay = allState(alice).length;
     await vi.advanceTimersByTimeAsync(1199);
-    expect(allState(alice)).toHaveLength(afterPlay); // nada de estado novo durante a revelação
+    expect(allState(alice)).toHaveLength(afterPlay); // no new state during the reveal
     await vi.advanceTimersByTimeAsync(2);
     const s = lastState(alice)!;
     expect(s.tableCards).toEqual([]);
     expect(s.players[1].tricks).toBe(1);
-    expect(s.currentPlayerIndex).toBe(1); // o vencedor abre a próxima vaza
+    expect(s.currentPlayerIndex).toBe(1); // the winner leads the next trick
 
-    // Bob abre de novo (ouros 4) e Alice responde com espadas 4: espadas > ouros, Alice ganha
-    // jogando POR ÚLTIMO → a revelação é mais longa (2000ms).
+    // Bob leads again (diamonds 4) and Alice answers with spades 4: spades > diamonds, Alice wins
+    // playing LAST → the reveal is longer (2000ms).
     await say(bob, { type: "play_card", playerId: "Bob", cardIndex: 0 });
     await say(alice, { type: "play_card", playerId: "Alice", cardIndex: 0 });
     expect(tricks(alice)).toHaveLength(2);
@@ -199,7 +199,7 @@ describe("vazas e fim de rodada (com 'segurar a vaza' antes de avançar)", () =>
     await vi.advanceTimersByTimeAsync(1999);
     expect(allState(alice)).toHaveLength(held);
     await vi.advanceTimersByTimeAsync(2);
-    expect(lastState(alice)).toMatchObject({ currentPlayerIndex: 0 }); // Alice abre a 3ª vaza
+    expect(lastState(alice)).toMatchObject({ currentPlayerIndex: 0 }); // Alice leads the 3rd trick
     expect(lastState(alice)!.players[0].tricks).toBe(1);
   });
 
@@ -209,11 +209,11 @@ describe("vazas e fim de rodada (com 'segurar a vaza' antes de avançar)", () =>
     const bob = await connect("Bob");
     const real = lastState(alice)!;
 
-    // Reenviar o estado autoritativo é o que faz o cliente que PREVIU a jogada
-    // (previsão otimista) voltar pro estado verdadeiro.
-    await say(alice, { type: "play_card", playerId: "Alice", cardIndex: 0 }); // é a vez do Bob
+    // Resending the authoritative state is what makes the client that PREDICTED the play
+    // (optimistic prediction) go back to the true state.
+    await say(alice, { type: "play_card", playerId: "Alice", cardIndex: 0 }); // it's Bob's turn
     expect(lastState(alice)).toEqual(real);
-    await say(bob, { type: "play_card", playerId: "Bob", cardIndex: 9 }); // carta que não existe
+    await say(bob, { type: "play_card", playerId: "Bob", cardIndex: 9 }); // card that doesn't exist
     expect(lastState(alice)).toEqual(real);
     expect(tricks(alice)).toHaveLength(0);
     expect(lastState(alice)!.tableCards).toEqual([]);
@@ -231,7 +231,7 @@ describe("vazas e fim de rodada (com 'segurar a vaza' antes de avançar)", () =>
     await say(bob, { type: "play_card", playerId: "Bob", cardIndex: 0 });
     await say(alice, { type: "play_card", playerId: "Alice", cardIndex: 0 });
 
-    // Bob ganhou a vaza mas tinha apostado 0 → leva 1 de dano; Alice acertou.
+    // Bob won the trick but had bet 0 → takes 1 damage; Alice got it right.
     expect(lastState(alice)).toMatchObject({ phase: "round_end" });
     expect(lastState(alice)!.players.map((p) => p.score)).toEqual([0, 1]);
 
@@ -240,7 +240,7 @@ describe("vazas e fim de rodada (com 'segurar a vaza' antes de avançar)", () =>
     await vi.advanceTimersByTimeAsync(200);
     const next = lastState(alice)!;
     expect(next).toMatchObject({ phase: "shuffling", currentRoundCards: 2, dealerIndex: 1 });
-    expect(writes.at(-1)!.state.phase).toBe("shuffling"); // e foi salvo no banco
+    expect(writes.at(-1)!.state.phase).toBe("shuffling"); // and it was saved in the database
   });
 });
 
@@ -274,7 +274,7 @@ describe("mensagens efêmeras", () => {
     await say(alice, { type: "emoji", emoji: "🎉", fromPlayerId: "Alice" });
     await say(alice, { type: "shuffle_announce", dealerName: "Alice", label: "✂️ Cortar" });
     expect((bob.sent as Sent[]).map((m) => m.type)).toEqual(["emoji", "shuffle_announce"]);
-    expect(alice.sent).toEqual([]); // quem mandou não recebe de volta
+    expect(alice.sent).toEqual([]); // the sender doesn't get it back
   });
 });
 
@@ -284,17 +284,17 @@ describe("bots (Modo Teste)", () => {
     const { connect, say } = await setup();
     const alice = await connect("Alice");
     await say(alice, { type: "start_game", players: [{ id: "Alice", name: "Alice" }, { id: "bot:1", name: "Robô 1" }] });
-    // A Alice (host) é quem embaralha na primeira rodada: nada acontece sem ela.
+    // Alice (host) is who shuffles in the first round: nothing happens without her.
     await vi.advanceTimersByTimeAsync(10_000);
     expect(lastState(alice)!.phase).toBe("shuffling");
 
     await say(alice, { type: "shuffle", playerId: "Alice", style: "random" });
     expect(lastState(alice)!.phase).toBe("betting");
-    // O bot é o primeiro a apostar: ele aposta sozinho, depois do atraso humanizado.
+    // The bot is the first to bet: it bets by itself, after the humanized delay.
     await vi.advanceTimersByTimeAsync(1300);
     const s = lastState(alice)!;
     expect(s.players[1].bet).not.toBeNull();
-    expect(s.players[s.currentPlayerIndex].id).toBe("Alice"); // agora espera a Alice
+    expect(s.players[s.currentPlayerIndex].id).toBe("Alice"); // now it waits for Alice
     await vi.advanceTimersByTimeAsync(10_000);
     expect(lastState(alice)!.players[0].bet).toBeNull();
   });
@@ -311,16 +311,16 @@ describe("bots (Modo Teste)", () => {
     const end = lastState(watcher)!;
     expect(end.phase).toBe("game_over");
 
-    // 4 jogadores: o baralho de 40 sustenta até 9 cartas por jogador
+    // 4 players: the 40-card deck supports up to 9 cards per player
     expect(Math.max(...allState(watcher).map((s) => s.currentRoundCards))).toBe(9);
 
-    // toda foto do jogo é válida: cartas únicas entre mãos, mesa e vira
+    // every snapshot of the game is valid: unique cards across hands, table and vira
     for (const s of allState(watcher)) {
       const cards = [...s.players.flatMap((p) => p.cards), ...s.tableCards.map((t) => t.card), ...(s.vira ? [s.vira] : [])];
       const keys = cards.map((c) => `${c.suit}-${c.value}`);
       expect(new Set(keys).size).toBe(keys.length);
     }
-    // o placar só sobe
+    // the score only goes up
     let prev = [0, 0, 0, 0];
     for (const s of allState(watcher)) {
       const scores = s.players.map((p) => p.score);
@@ -330,7 +330,7 @@ describe("bots (Modo Teste)", () => {
 
     await vi.waitFor(() => expect(history).toHaveLength(1));
     const ranking = history[0].players_summary.map((p) => p.score);
-    expect([...ranking].sort((a, b) => a - b)).toEqual(ranking); // do menor (vencedor) pro maior
+    expect([...ranking].sort((a, b) => a - b)).toEqual(ranking); // from lowest (winner) to highest
     expect(history[0].winner_name).toBe(history[0].players_summary[0].name);
     expect(writes.at(-1)!.state.phase).toBe("game_over");
   });

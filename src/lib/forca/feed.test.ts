@@ -5,7 +5,7 @@ import { mulberry32 } from "@/lib/random";
 import { choosing, game, lobby, must } from "./testKit";
 
 const texts = (items: { text: string }[]) => items.map((i) => i.text);
-/** A visão de `who` (a palavra só aparece pro escolhedor). */
+/** The view of `who` (the word only shows for the chooser). */
 const v = (s: Parameters<typeof toView>[0], who: string) => toView(s, who);
 
 describe("diffForca", () => {
@@ -17,9 +17,9 @@ describe("diffForca", () => {
     const s = choosing({ rounds: 3 });
     const forB = diffForca(null, v(s, "b"), { me: "b" });
     expect(forB.reset).toBe(true);
-    expect(texts(forB.items)).toEqual(["▶️ Partida começou — 3 palavras", "✏️ Palavra 1: A está escolhendo"]);
-    expect(texts(diffForca(null, v(s, "a"), { me: "a" }).items)).toEqual(["▶️ Partida começou — 3 palavras", "✏️ Palavra 1: você escolhe"]);
-    expect(texts(diffForca(null, v(choosing({ rounds: 1 }), "b"), { me: "b" }).items)[0]).toBe("▶️ Partida começou — 1 palavra");
+    expect(texts(forB.items)).toEqual(["▶️ Partida começou: 3 palavras", "✏️ Palavra 1: A está escolhendo"]);
+    expect(texts(diffForca(null, v(s, "a"), { me: "a" }).items)).toEqual(["▶️ Partida começou: 3 palavras", "✏️ Palavra 1: você escolhe"]);
+    expect(texts(diffForca(null, v(choosing({ rounds: 1 }), "b"), { me: "b" }).items)[0]).toBe("▶️ Partida começou: 1 palavra");
   });
 
   it("entrar no meio de uma partida (recarregou) não inventa histórico", () => {
@@ -50,23 +50,23 @@ describe("diffForca", () => {
     const s1 = must(guessLetter(s0, "b", "A", 0)).state;
     const mine = diffForca(v(s0, "b"), v(s1, "b"), { me: "b" });
     expect(mine.reset).toBe(false);
-    expect(texts(mine.items)).toEqual(["✅ Você chutou A — aparece 3 vezes"]);
+    expect(texts(mine.items)).toEqual(["✅ Você chutou A, aparece 3 vezes"]);
     expect(mine.items[0].tone).toBe("good");
 
-    // a vez passou pra c, que erra
+    // the turn passed to c, who misses
     const s2 = must(guessLetter(s1, "c", "Z", 0)).state;
     const theirs = diffForca(v(s1, "b"), v(s2, "b"), { me: "b" });
-    expect(texts(theirs.items)).toEqual(["❌ C chutou Z — não tem"]);
+    expect(texts(theirs.items)).toEqual(["❌ C chutou Z, não tem"]);
     expect(theirs.items[0].tone).toBe("info");
     const mineBad = diffForca(v(s1, "c"), v(s2, "c"), { me: "c" });
-    expect(texts(mineBad.items)).toEqual(["❌ Você chutou Z — não tem"]);
+    expect(texts(mineBad.items)).toEqual(["❌ Você chutou Z, não tem"]);
     expect(mineBad.items[0].tone).toBe("bad");
   });
 
   it("uma letra só aparece '1 vez' quando a ocorrência é única", () => {
     const s0 = game({ word: "GATO" });
     const s1 = must(guessLetter(s0, "b", "G", 0)).state;
-    expect(texts(diffForca(v(s0, "b"), v(s1, "b"), { me: "b" }).items)).toEqual(["✅ Você chutou G — aparece 1 vez"]);
+    expect(texts(diffForca(v(s0, "b"), v(s1, "b"), { me: "b" }).items)).toEqual(["✅ Você chutou G, aparece 1 vez"]);
   });
 
   it("chute automático por tempo esgotado é marcado", () => {
@@ -82,9 +82,9 @@ describe("diffForca", () => {
     const s6 = game({ word: "GATO", lives: 6 });
     const hit = must(guessWord(s6, "b", "gato", 0)).state;
     expect(texts(diffForca(v(s6, "c"), v(hit, "c"), { me: "c" }).items)).toEqual(["🎯 B acertou a palavra!", "🏅 B completou a palavra: +70 pontos", "✏️ A ganhou +40 pela palavra"]);
-    // pra quem escolheu: "Você"
+    // for the chooser: "Você"
     expect(texts(diffForca(v(s6, "a"), v(hit, "a"), { me: "a" }).items)[2]).toBe("✏️ Você ganhou +40 pela palavra");
-    // sem erro nenhum o escolhedor não ganhou nada: sem a linha dele
+    // with no miss at all the chooser earned nothing: no line for them
     const clean = must(guessWord(s0, "b", "gato", 0)).state;
     expect(diffForca(v(s0, "c"), v(clean, "c"), { me: "c" }).items).toHaveLength(2);
   });
@@ -93,8 +93,8 @@ describe("diffForca", () => {
     const s0 = game({ word: "GATO", lives: 1 });
     const s1 = must(guessLetter(s0, "b", "Z", 0)).state;
     const d = diffForca(v(s0, "c"), v(s1, "c"), { me: "c" });
-    expect(texts(d.items)).toContain("☠️ O boneco ficou completo — era GATO");
-    // e nada da palavra na rodada aberta, nem no feed do escolhedor… que já a conhece
+    expect(texts(d.items)).toContain("☠️ O boneco ficou completo, era GATO");
+    // and nothing of the word in the open round, nor in the chooser's feed... who already knows it
     const open = must(guessLetter(game({ word: "GATO" }), "b", "Z", 0)).state;
     expect(JSON.stringify(diffForca(v(game({ word: "GATO" }), "c"), v(open, "c"), { me: "c" }).items)).not.toContain("GATO");
   });
@@ -107,10 +107,10 @@ describe("diffForca", () => {
   it("escolha pulada, vez pulada e a próxima palavra", () => {
     const c = choosing({ rounds: 3 });
     const skipped = must(skipChooser(c, 0)).state;
-    expect(texts(diffForca(v(c, "b"), v(skipped, "b"), { me: "b" }).items)).toEqual(["⏭️ A não escolheu a tempo — rodada pulada", "✏️ Palavra 2: você escolhe"]);
+    expect(texts(diffForca(v(c, "b"), v(skipped, "b"), { me: "b" }).items)).toEqual(["⏭️ A não escolheu a tempo, rodada pulada", "✏️ Palavra 2: você escolhe"]);
     const g = game({ word: "GATO" });
     const away = must(skipTurn(g, 0)).state;
-    expect(texts(diffForca(v(g, "c"), v(away, "c"), { me: "c" }).items)).toEqual(["📡 B está fora — a vez passou"]);
+    expect(texts(diffForca(v(g, "c"), v(away, "c"), { me: "c" }).items)).toEqual(["📡 B está fora, a vez passou"]);
     const end = must(guessWord(game({ word: "GATO", rounds: 3 }), "b", "gato", 0)).state;
     const next = must(advanceRound(end, 0)).state;
     expect(texts(diffForca(v(end, "c"), v(next, "c"), { me: "c" }).items)).toEqual(["✏️ Palavra 2: B está escolhendo"]);
@@ -119,7 +119,7 @@ describe("diffForca", () => {
   it("desconexão e volta de uma pessoa (menos eu)", () => {
     const base = game({ word: "GATO" });
     const gone = setPlayerConnected(base, "b", false);
-    expect(texts(diffForca(v(base, "a"), v(gone, "a"), { me: "a" }).items)).toEqual(["📡 B desconectou — a vez dele é pulada"]);
+    expect(texts(diffForca(v(base, "a"), v(gone, "a"), { me: "a" }).items)).toEqual(["📡 B desconectou, a vez dele é pulada"]);
     expect(texts(diffForca(v(gone, "a"), v(base, "a"), { me: "a" }).items)).toEqual(["📡 B voltou pra partida"]);
     expect(diffForca(v(base, "b"), v(gone, "b"), { me: "b" }).items).toEqual([]);
   });
@@ -136,7 +136,7 @@ describe("describeForcaEvents", () => {
   it("usa os nomes da mesa e a cor de cada jogador", () => {
     const view = v(game({ word: "GATO" }), "c");
     const items = describeForcaEvents(view, null, [{ t: "letter", p: "b", letter: "G", hits: 1 }], { me: "c" });
-    expect(items[0].text).toBe("✅ B chutou G — aparece 1 vez");
+    expect(items[0].text).toBe("✅ B chutou G, aparece 1 vez");
     expect(items[0].color).toBeTruthy();
   });
 });

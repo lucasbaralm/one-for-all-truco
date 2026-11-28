@@ -1,4 +1,4 @@
-# Fodinha, Ludo, Dobble, Uno, Forca, Mímica, Monopoly & Banco Imobiliário
+# Fodinha, Ludo, Dobble, Uno, Forca, Mímica, Monopoly, Banco Imobiliário, Dominó & Adedonha
 
 Jogos de mesa multiplayer em Next.js + PartyServer (Cloudflare Workers/Durable Objects) + Supabase (login). Depois do login,
 `/lobby` é o menu onde se escolhe o jogo:
@@ -13,12 +13,16 @@ Jogos de mesa multiplayer em Next.js + PartyServer (Cloudflare Workers/Durable O
 | Mímica Love Songs | `/lobby/mimica` | `/mimica/[sala]` (binding `Mimica`, `party/mimica.ts`) |
 | Monopoly | `/lobby/monopoly` | `/monopoly/[sala]` (binding `Monopoly`, `party/monopoly.ts`) |
 | Banco Imobiliário | `/lobby/banco` | `/banco/[sala]` (binding `Banco`, `party/monopoly.ts`) |
+| Dominó | `/lobby/domino` | `/domino/[sala]` (binding `Domino`, `party/domino.ts`) |
+| Adedonha (Stop) | `/lobby/adedonha` | `/adedonha/[sala]` (binding `Adedonha`, `party/adedonha.ts`) |
 
 Ludo, Dobble e Uno têm "Contra Bots": é uma sala comum do servidor com a URL
 `?bots=3&level=hard&color=red` (Ludo), `?bots=3&level=hard&mode=tower` (Dobble) ou `?bots=3&level=hard` (Uno) — o dono
 da sala monta e começa a partida sozinho, e o servidor joga pelos bots (como o Modo Teste da Fodinha).
 A **Forca** não tem bots: quem escolhe a palavra da rodada é uma pessoa (digitando), e a dica é falada numa call.
 **Monopoly** e **Banco Imobiliário** também têm "Contra Bots": `?bots=3&level=hard&limit=40` (limit = rodadas; sem ele, até a falência).
+O **Dominó** também: `?bots=3&level=hard&target=6` (com 3 bots são duplas, você e um bot contra dois bots; target = pontos da partida).
+A **Adedonha** não tem bots: é pra jogar com gente, de 2 a 10 pessoas.
 A **Mímica Love Songs** também não tem bots, e a call é do próprio jogo: videochamada WebRTC dentro da sala (ver
 [Videochamada](#videochamada-mímica)).
 
@@ -27,12 +31,12 @@ A **Mímica Love Songs** também não tem bots, e a call é do próprio jogo: vi
 ```bash
 cp .dev.vars.example .dev.vars   # uma vez: SUPABASE_URL e SUPABASE_ANON_KEY do Worker (mesmo projeto do .env.local)
 npm run dev            # Next em :3000
-npm run party:dev      # room servers (Fodinha + Ludo + Dobble + Uno + Forca + Mímica + Monopoly + Banco) em :1999 — `wrangler dev`
+npm run party:dev      # room servers (os dez jogos) em :1999 — `wrangler dev`
 npm test               # vitest
 npm run typecheck:worker   # tipos do Worker (o `tsc` da raiz é o do navegador)
 ```
 
-Os oito jogos rodam no MESMO Worker (`worker/index.ts`, configurado em `wrangler.jsonc`): um Durable Object
+Os dez jogos rodam no MESMO Worker (`worker/index.ts`, configurado em `wrangler.jsonc`): um Durable Object
 por jogo, uma instância por sala. O nome do binding é o segmento da URL (`/parties/ludo/ABCD`), então o código de
 sala de um jogo nunca colide com o de outro. O cliente acha o Worker por `NEXT_PUBLIC_PARTY_HOST`
 (o nome antigo `NEXT_PUBLIC_PARTYKIT_HOST` ainda vale como reserva).
@@ -120,6 +124,43 @@ Quando só sobram bots, a partida acaba por patrimônio. Os bots não propõem t
   (construir/hipotecar), trocas, lobby, regras. `monopoly.css` mede o palco e o tabuleiro vira o maior quadrado que cabe.
 - O servidor aceita `MONOPOLY_SPEED` / `BANCO_SPEED` nos testes ponta a ponta.
 
+## Dominó
+
+Dominó brasileiro "de bar", duplo seis (28 pedras), de 2 a 4 pessoas (`src/lib/domino/`, `party/domino.ts`, `src/components/domino/`).
+
+- **Mesa:** com 4, duplas fixas (o parceiro senta na frente: lugares 0 e 2 contra 1 e 3), 7 pedras pra cada e nenhum monte. Com 2 ou 3, cada um
+  por si, 7 pedras pra cada, e o resto dorme no monte: quem não tem jogada compra até poder jogar ("Comprar" compra até encaixar ou o monte
+  acabar); com o monte vazio, passa. Passar é automático: o servidor passa a vez de quem não tem o que fazer.
+- **Quem começa:** na primeira mão, quem tem a carroça de sena (6|6), jogando ela. Com 2 ou 3, se a sena dorme no monte, começa a maior carroça
+  na mão e, sem carroça, a pedra mais pesada. Nas mãos seguintes começa quem ganhou a anterior, com qualquer pedra.
+- **Batida:** simples vale 1, de carroça 2, lá-e-lô 3 (a última pedra encaixava nas duas pontas) e cruzada 4 (carroça que encaixava nas duas).
+  **Trancou** (ninguém joga e o monte acabou): conta os pontos na mão (por dupla, com 4), a menor soma leva 1; empate, ninguém marca.
+- **Partida:** até 3, 6 (padrão) ou 10 pontos, que o host escolhe. Com 4, o host troca as pessoas de lugar pra montar as duplas.
+- **Bots:** fácil (qualquer pedra que encaixa), médio (solta as pesadas e as carroças cedo) e difícil (conta as pedras que já saíram e os
+  passes, joga pro número do parceiro, tranca o do adversário e procura batida de carroça, lá-e-lô ou cruzada). Quem cai vira bot médio.
+- **Sigilo:** cada pessoa recebe só a própria mão (`perViewer`); dos outros, a contagem; o monte nunca sai do servidor. No fim da mão
+  todas as mãos aparecem viradas.
+- `chainLayout.ts` desenha a linha como uma cobra que dobra nas bordas da mesa (carroças atravessadas), função pura testada pra nunca
+  sobrepor pedra nem sair da mesa com até 28 pedras.
+
+## Adedonha (Stop)
+
+De 2 a 10 pessoas, sem bots (`src/lib/adedonha/`, `party/adedonha.ts`, `src/components/adedonha/`).
+
+- **Lobby:** o host marca as categorias (Nome, CEP, Animal, Fruta/Legume/Verdura, Cor, Objeto, Profissão, Marca, Comida, Parte do corpo,
+  Filme/Série, Minha sogra é…; de 3 a 12) e pode criar até 4 suas; escolhe 3, 5, 8 ou 10 rodadas e 60, 90, 120 ou 180 segundos por
+  rodada. K, W, X e Y ficam fora do sorteio, a não ser que o host ligue "letras difíceis".
+- **Rodada:** o servidor sorteia uma letra que ainda não saiu e todo mundo escreve ao mesmo tempo. As respostas são **secretas** até a
+  conferência (`perViewer`: cada um recebe só as suas; dos outros, quantos campos já preencheram). A tela manda as respostas enquanto a
+  pessoa digita e o servidor guarda, então recarregar a página não perde nada.
+- **STOP:** só dá pra gritar com todos os campos preenchidos. Depois do STOP (ou do tempo acabar) o servidor ainda aceita, por 1,5 s, as
+  respostas que já estavam a caminho. Essa janela é tempo de rede: não acelera com `ADEDONHA_SPEED`.
+- **Conferência:** resposta vazia ou que não começa com a letra (sem contar acento) vale 0 sozinha. Cada pessoa pode marcar "não vale" nas
+  respostas dos outros; a resposta cai quando MAIS da metade dos outros jogadores marca. Todo mundo aperta "Pronto" (ou o tempo acaba, ou o
+  host encerra).
+- **Pontos:** resposta válida e única vale 10; repetida (sem contar maiúscula, acento e pontuação) vale 5 pra cada; o resto, 0. Empate na
+  classificação divide o lugar.
+
 ## Temas
 
 `src/lib/themes.ts` é o registro único (ícone, rótulo, fundo, camada escura, versos de carta, bordas, grupo). 23 temas em 3 grupos: Clássicos (os 11 de
@@ -199,12 +240,12 @@ Um novo jogo com salas herda de `GameRoom` (`party/game-room.ts`) e ganha o cont
 
 ## Teste ponta a ponta
 
-Os room servers aceitam `LUDO_SPEED` / `DOBBLE_SPEED` / `UNO_SPEED` / `FORCA_SPEED` / `MIMICA_SPEED` / `MONOPOLY_SPEED` / `BANCO_SPEED` (dividem todas as esperas dos bots e
+Os room servers aceitam `LUDO_SPEED` / `DOBBLE_SPEED` / `UNO_SPEED` / `FORCA_SPEED` / `MIMICA_SPEED` / `MONOPOLY_SPEED` / `BANCO_SPEED` / `DOMINO_SPEED` / `ADEDONHA_SPEED` (dividem todas as esperas dos bots e
 das animações; em produção não existem) pra partidas inteiras rodarem em minutos:
 `npx wrangler dev --port 1999 --var LUDO_SPEED:8 --var DOBBLE_SPEED:8 --var UNO_SPEED:8 --var FORCA_SPEED:8 --var MIMICA_SPEED:8`
 (um Supabase de mentira também entra por aqui: `--var SUPABASE_URL:http://localhost:4010`, que vale mais que o `.dev.vars`).
 
-### Suíte E2E do Monopoly / Banco Imobiliário (`e2e/`)
+### Suítes E2E (`e2e/`): Monopoly, Banco Imobiliário, Dominó e Adedonha
 
 Sobe a pilha de verdade sem credenciais: um Supabase de mentira (`:4010`, reconhece o token `user:<nome>`), o `wrangler dev` (`:1999`),
 o `next dev` (`:3000`) e navegadores de verdade (Puppeteer + o Chrome do sistema — `CHROME_PATH` muda o caminho), um por pessoa, já "logados"
@@ -214,18 +255,21 @@ com uma sessão falsa. Nada de senha, nada de produção.
 npm run e2e                               # tudo (= node e2e/run.cjs) (uns 10 min)
 node e2e/run.cjs menu errors server    # só essas
 node e2e/run.cjs solo multi layout     # as duas edições
+node e2e/run.cjs domino adedonha       # os jogos novos (uns 3 min)
 SPEED=12 node e2e/run.cjs solo-banco   # esperas dos bots ÷12
 node e2e/stack.cjs                     # só sobe a pilha (pra abrir o jogo à mão / investigar uma falha)
 ```
 
 | Suíte | O que prova |
 | --- | --- |
-| `menu` | o menu tem os 8 jogos; lobby de cada edição (bots, dificuldade, duração, criar/entrar por código, regras); o seletor de 23 temas troca o fundo e guarda a escolha |
+| `menu` | o menu tem os 10 jogos; lobby de cada edição (bots, dificuldade, duração, criar/entrar por código, regras); o seletor de 23 temas troca o fundo e guarda a escolha |
 | `server` | WebSocket cru: login (4001), as duas edições separadas, permissões (host, vez, etapa), entradas lixo, expulsão, espectador e uma **maratona** de 6 salas jogando partidas inteiras sem uma ação recusada |
 | `solo-*` | uma pessoa jogando PELA TELA contra bots do primeiro lance ao fim e à revanche; a tela concorda com o servidor (dinheiro, peças, donos, casas, dados, vez) a cada conferência; histórico gravado |
 | `multi-*` | duas pessoas + bot: lobby/host/expulsar, trocas (propor, recusar, cancelar, aceitar), hipoteca, leilão (ou "não comprar" no Banco), espectador, recarregar, reação, cair da conexão (bot assume) e voltar, desistir, fim de jogo e voltar pra sala |
 | `layout-*` | 8 tamanhos de tela (monitor, meia tela, celular em pé/deitado, "site desktop"): nada vaza, o tabuleiro é um quadrado inteiro, peças dentro dele, botão principal visível e clicável (`elementFromPoint`); PNGs em `e2e/out/` |
 | `errors` | sem login, portão do site, login recusado pelo servidor de jogo, código em minúsculas |
+| `domino` | eu + 3 bots em duplas jogando PELA TELA até a meta, com a tela conferida contra o servidor antes de cada jogada (mão, pedras jogáveis, linha, placar) e a escolha da ponta; as mãos dos outros nunca chegam; layout em 6 tamanhos com a linha comprida (pedras dentro da mesa e sem sobrepor); depois duas pessoas com monte (Comprar, meta escolhida só pelo host); histórico com a dupla vencedora |
+| `adedonha` | três pessoas, três rodadas: ajustes do lobby, respostas secretas (dos outros e de quem assiste), STOP só com tudo preenchido, resposta digitada no instante do STOP de outra pessoa valendo, repetida 5, letra errada 0, anulação por maioria (1 voto de 2 não anula), rodada que acaba no tempo, recarregar no meio sem perder nada, pontos da tela iguais aos do servidor, fim de jogo e histórico; layout escrevendo e conferindo em 5 tamanhos |
 
 Pré-requisitos: Chrome instalado e as portas 3000/1999/4010 livres (a suíte mata o que estiver nelas e **apaga `.next`** — o Next guarda em cache o que
 embutiu de `NEXT_PUBLIC_*`). O Puppeteer vem como dependência transitiva (versão antiga: nada de recursos novos nos scripts). Uma falha de
@@ -247,7 +291,7 @@ Depois, na Vercel, defina `NEXT_PUBLIC_PARTY_HOST=fodinha-party.<subdominio>.wor
 um novo deploy do Next (variáveis `NEXT_PUBLIC_*` são embutidas no build). O PartyKit antigo continua de pé até
 você apagá-lo, então voltar atrás é só restaurar a variável. Nada de dados a migrar: as salas são efêmeras e o
 histórico fica no Supabase. Ao adicionar um jogo novo: classe em `worker/index.ts`, binding em `wrangler.jsonc` e uma
-migração NOVA (`v2`...) listando a classe — nunca edite a `v1` depois do deploy. A `Mimica` está na `v2` e `Monopoly` + `Banco` na `v3`; o próximo jogo vai na `v4`.
+migração NOVA (`v2`...) listando a classe — nunca edite a `v1` depois do deploy. A `Mimica` está na `v2`, `Monopoly` + `Banco` na `v3` e `Domino` + `Adedonha` na `v4`; o próximo jogo vai na `v5`.
 
 **Supabase acordado.** O plano gratuito do Supabase pausa o projeto depois de uma semana sem atividade, e nada no site
 acessa o Supabase enquanto ninguém joga. Por isso o Worker tem um Cron Trigger diário (`triggers.crons` em

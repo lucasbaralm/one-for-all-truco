@@ -5,31 +5,31 @@ import { motion } from "framer-motion";
 import { SYMBOLS } from "@/lib/dobble/cards";
 import { layoutCard } from "./symbolLayout";
 
-// Todos os símbolos usam O MESMO tamanho de fonte — o do maior possível. O "tamanho variado" que
-// faz o Dobble ser desafiador sai de um scale() (que só mexe na composição). Se cada símbolo tivesse
-// um font-size próprio, o navegador teria que criar uma fonte nova e refazer o layout do texto pra
-// cada símbolo de cada carta nova: eram os travadinhos de 40–80ms a cada rodada.
-export const GLYPH_FULL_SIZE = 32; // % do diâmetro da carta (o maior símbolo sorteado tem ~31,9)
+// All symbols use THE SAME font size, the largest possible one. The "varied size"
+// that makes Dobble challenging comes from a scale() (which only changes the composition). If each symbol had
+// its own font-size, the browser would have to create a new font and redo the text layout for
+// every symbol of every new card: those were the 40 to 80ms hiccups every round.
+export const GLYPH_FULL_SIZE = 32; // % of the card diameter (the largest drawn symbol is ~31.9)
 
 interface DobbleCardProps {
-  /** Id da carta (null = virada pra baixo). */
+  /** Card id (null = face down). */
   card: number | null;
-  /** Diâmetro: qualquer medida CSS (ex.: "var(--c)", "3rem"). */
+  /** Diameter: any CSS measure (e.g. "var(--c)", "3rem"). */
   size: string;
-  /** Qual carta é (pra testes e leitores de tela). */
+  /** Which card it is (for tests and screen readers). */
   role: "mine" | "center" | "mini";
-  /** Símbolo a destacar (o que foi achado). */
+  /** Symbol to highlight (the one that was found). */
   highlight?: number | null;
-  /** Símbolo marcado como errado (a carta treme). */
+  /** Symbol marked as wrong (the card shakes). */
   wrong?: number | null;
-  /** Presente = os símbolos são clicáveis. */
+  /** Present = the symbols are clickable. */
   onSymbol?: (symbol: number) => void;
   disabled?: boolean;
 }
 
-// Uma carta do Dobble: círculo branco com 8 emojis. Clicável quando `onSymbol`
-// existe. Cada símbolo carrega data-symbol — é como o teste ponta a ponta
-// (e qualquer automação) acha o símbolo igual nas duas cartas.
+// A Dobble card: white circle with 8 emojis. Clickable when `onSymbol`
+// exists. Each symbol carries data-symbol, which is how the end-to-end test
+// (and any automation) finds the matching symbol on both cards.
 export const DobbleCard = memo(function DobbleCard({ card, size, role, highlight = null, wrong = null, onSymbol, disabled }: DobbleCardProps) {
   const interactive = !!onSymbol && !disabled;
   return (
@@ -39,7 +39,7 @@ export const DobbleCard = memo(function DobbleCard({ card, size, role, highlight
       className="relative shrink-0 rounded-full"
       style={{ width: size, height: size, ["--card" as string]: size }}
     >
-      {/* carta */}
+      {/* card */}
       <div
         className={`absolute inset-0 rounded-full border-[0.35rem] shadow-[0_10px_30px_rgba(0,0,0,0.5),inset_0_0_30px_rgba(0,0,0,0.08)] ${
           card === null ? "border-indigo-300 bg-gradient-to-br from-indigo-500 to-fuchsia-600" : "border-white bg-gradient-to-br from-white to-zinc-100"

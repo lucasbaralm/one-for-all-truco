@@ -46,10 +46,10 @@ const SHUFFLE_TYPE_LABELS: Record<string, string> = {
 };
 
 const DISCONNECT_WAIT_MS = 5 * 60 * 1000;
-// Quanto tempo a última vaza da rodada fica parada na mesa (sem voar pro
-// vencedor) antes do placar aparecer — dá tempo de ver o que foi jogado.
-// (O hold de vazas NO MEIO da rodada é decidido pelo servidor — party/server.ts
-// — e o cliente só reage ao que ele manda, sem precisar de um timer próprio.)
+// How long the last trick of the round stays still on the table (without flying to the
+// winner) before the scoreboard shows up, giving time to see what was played.
+// (The hold of tricks IN THE MIDDLE of the round is decided by the server, party/server.ts,
+// and the client only reacts to what it sends, with no need for its own timer.)
 const LAST_TRICK_REVEAL_MS = 3000;
 
 interface GameBoardProps {
@@ -61,18 +61,18 @@ interface GameBoardProps {
 interface TrickResult {
   winnerId: string;
   cards: { playerId: string; card: GameCard }[];
-  // Trajeto da vaza voando (px, relativo à mesa): centro da mesa → caixa de
-  // quem ganhou. Medido na hora em que a vaza fecha, não durante o render.
+  // Path of the flying trick (px, relative to the table): table center -> box of
+  // whoever won. Measured at the moment the trick closes, not during render.
   path: { from: { x: number; y: number }; to: { x: number; y: number } } | null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// GameBoard — o room server (party/server.ts) é a única
-// autoridade: aplica cada ação, persiste em Postgres (rooms.state) e
-// transmite o resultado pra todo mundo. Todo cliente aqui (sem distinção de
-// "host") prevê sua própria ação localmente (mesma função pura que o
-// servidor roda) pra sentir resposta instantânea, e recebe a confirmação
-// autoritativa do servidor logo em seguida.
+// GameBoard: the room server (party/server.ts) is the only
+// authority: it applies every action, persists to Postgres (rooms.state) and
+// broadcasts the result to everyone. Every client here (with no distinction of
+// "host") predicts its own action locally (same pure function the
+// server runs) to feel instant response, and receives the authoritative
+// confirmation from the server right after.
 // ─────────────────────────────────────────────────────────────────────────────
 export default function GameBoard({
   roomId,
@@ -85,19 +85,19 @@ export default function GameBoard({
   const [trickResult, setTrickResult] = useState<TrickResult | null>(null);
   const { feed, roundStats } = useFodinhaFeed(gameState, playerName);
   const [soundOn, setSoundOn] = useState(true);
-  // localStorage só existe no navegador: lê depois de montar pra não divergir do HTML do servidor.
+  // localStorage only exists in the browser: read after mount so it doesn't diverge from the server HTML.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setSoundOn(sfx.isEnabled()), []);
-  // Ordem em que EU escolhi organizar minha própria mão (arrastando) — puramente
-  // visual/local, não é regra de jogo. Guarda "naipe+valor" (só existe uma
-  // cópia de cada carta no baralho, então isso já é uma chave única e estável
-  // mesmo quando o índice real da carta muda por causa de outras jogadas).
+  // Order in which I chose to arrange my own hand (by dragging), purely
+  // visual/local, not a game rule. Stores "suit+value" (there is only one
+  // copy of each card in the deck, so this is already a unique and stable key
+  // even when the card's real index changes because of other plays).
   const [handOrderKeys, setHandOrderKeys] = useState<string[]>([]);
-  // Onde soltar uma carta arrastada pra jogar ela (a mesa) — medido via ref
-  // pra comparar com a posição do dedo/mouse no fim do arraste.
+  // Where to drop a dragged card to play it (the table), measured via ref
+  // to compare with the finger/mouse position at the end of the drag.
   const tableDropRef = useRef<HTMLDivElement>(null);
-  // Mesa inteira (oponentes + célula da mesa) e caixas de cada jogador — a vaza
-  // voando pro vencedor mira a posição MEDIDA do assento dele, não uma conta.
+  // Whole table (opponents + table cell) and each player's boxes: the trick
+  // flying to the winner aims at the MEASURED position of their seat, not a calculation.
   const mesaRef = useRef<HTMLDivElement>(null);
   const myBoxRef = useRef<HTMLDivElement>(null);
   const seatElRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -107,8 +107,8 @@ export default function GameBoard({
     if (el) handCardElRefs.current.set(key, el);
     else handCardElRefs.current.delete(key);
   }, []);
-  // Solta uma carta arrastada fora da mesa: reordena a mão pra posição mais
-  // próxima de onde ela foi largada (compara com o centro das outras cartas).
+  // Drops a dragged card outside the table: reorders the hand to the position
+  // closest to where it was dropped (compares with the center of the other cards).
   const handleHandReorder = useCallback((key: string, dropClientX: number) => {
     setHandOrderKeys((prev) => {
       const others = prev.filter((k) => k !== key);
@@ -127,10 +127,10 @@ export default function GameBoard({
     });
   }, []);
 
-  // Sincroniza handOrderKeys com as cartas atuais da minha mão: mantém a
-  // ordem que eu escolhi pras cartas que continuam lá, tira as que já joguei,
-  // e põe cartas novas (de um deal novo) no fim — nunca reseta a ordem toda
-  // só porque uma carta foi jogada.
+  // Syncs handOrderKeys with the current cards in my hand: keeps the
+  // order I chose for the cards that are still there, drops the ones I already played,
+  // and puts new cards (from a new deal) at the end, never resetting the whole order
+  // just because one card was played.
   useEffect(() => {
     const myCards = gameState?.players.find((p) => p.name === playerName)?.cards ?? [];
     const keys = myCards.map((c) => `${c.suit}-${c.value}`);
@@ -149,14 +149,14 @@ export default function GameBoard({
     pausedAt: number | null;
     pausedMsTotal: number;
   } | null>(null);
-  const [now, setNow] = useState(() => Date.now()); // atualizado 1x/seg pelo contador da desconexão
+  const [now, setNow] = useState(() => Date.now()); // updated once per second by the disconnection counter
   const [shuffleAnnouncement, setShuffleAnnouncement] = useState<{ dealerName: string; label: string } | null>(null);
   const { theme } = useTheme();
 
-  // Largura real da viewport, só pra decidir o raio da elipse dos oponentes
-  // (ver abaixo) — em telas estreitas um raio X grande empurra os assentos da
-  // esquerda/direita pra fora da tela, já que a caixa do avatar tem uma
-  // largura mínima que não encolhe com a tela.
+  // Real viewport width, only to decide the radius of the opponents' ellipse
+  // (see below): on narrow screens a large X radius pushes the left/right seats
+  // off the screen, since the avatar box has a minimum
+  // width that does not shrink with the screen.
   const [viewportWidth, setViewportWidth] = useState(0);
   useEffect(() => {
     const update = () => setViewportWidth(window.innerWidth);
@@ -165,16 +165,16 @@ export default function GameBoard({
     return () => window.removeEventListener("resize", update);
   }, []);
 
-  // Sempre a versão mais atual de initialPlayers, pra usar dentro de callbacks
-  // de broadcast (cujo closure foi criado há um tempo) sem precisar re-registrar
-  // os listeners do channel toda vez que a presença muda.
+  // Always the latest version of initialPlayers, to use inside broadcast
+  // callbacks (whose closure was created a while ago) without having to re-register
+  // the channel listeners every time presence changes.
   const initialPlayersRef = useRef(initialPlayers);
   useEffect(() => {
     initialPlayersRef.current = initialPlayers;
   }, [initialPlayers]);
 
-  // Quantos dos jogadores passados estão conectados agora (presença ao vivo).
-  // Usado pra decidir a maioria da votação de encerrar a partida.
+  // How many of the given players are connected now (live presence).
+  // Used to decide the majority for the vote to end the match.
   const countConnected = useCallback((players: { id: string }[]) => {
     const connectedIds = new Set(initialPlayersRef.current.map((p) => p.id));
     return players.filter((p) => connectedIds.has(p.id)).length;
@@ -183,9 +183,9 @@ export default function GameBoard({
   // Unique key per round so layoutId doesn't conflict across rounds
   const roundKey = gameState?.currentRoundCards ?? 0;
 
-  // Ao entrar em 'round_end', segura a mesa (mostrando a última vaza, parada)
-  // por LAST_TRICK_REVEAL_MS antes de liberar o placar — em todo cliente,
-  // não só no host, já que todo mundo recebe a mesma vaza final via sync.
+  // When entering 'round_end', holds the table (showing the last trick, still)
+  // for LAST_TRICK_REVEAL_MS before releasing the scoreboard, on every client,
+  // not just the host, since everyone receives the same final trick via sync.
   const [scoreboardReady, setScoreboardReady] = useState(false);
   useEffect(() => {
     if (gameState?.phase !== "round_end") {
@@ -198,16 +198,16 @@ export default function GameBoard({
 
   const myId = playerName;
 
-  // Aplica handlePlayCard localmente e, se isso fechar uma vaza, monta o
-  // trickResult (segura a vaza na tela / bloqueia cliques via o guard
-  // `!trickResult` em isMyTurn, mais abaixo) — usado tanto pela previsão
-  // otimista de quem jogou (abaixo) quanto pela mensagem "trick_result" que
-  // o servidor manda pra todo mundo (inclusive quem já previu — se bateu,
-  // não muda nada visualmente). trickResult é limpo quando o "state"
-  // autoritativo do servidor chega (ver onMessage), não por um timer local
-  // — assim nunca desalinha do hold de verdade que o servidor está fazendo.
-  // Centro da mesa → centro da caixa de quem ganhou a vaza, em px relativos à
-  // mesa. Oponentes têm entrada em seatElRefs; eu não, então cai na minha caixa.
+  // Applies handlePlayCard locally and, if that closes a trick, builds the
+  // trickResult (holds the trick on screen / blocks clicks via the guard
+  // `!trickResult` in isMyTurn, further below), used both by the optimistic
+  // prediction of whoever played (below) and by the "trick_result" message that
+  // the server sends to everyone (including whoever already predicted; if it matched,
+  // nothing changes visually). trickResult is cleared when the authoritative
+  // "state" from the server arrives (see onMessage), not by a local timer,
+  // so it never gets out of sync with the real hold the server is doing.
+  // Table center -> center of the box of whoever won the trick, in px relative to the
+  // table. Opponents have an entry in seatElRefs; I don't, so it falls back to my box.
   const measureTrickPath = useCallback((winnerId: string): TrickResult["path"] => {
     const mesa = mesaRef.current;
     const table = tableDropRef.current;
@@ -247,14 +247,14 @@ export default function GameBoard({
     setTimeout(() => setEmojis((prev) => prev.filter((e) => e.id !== id)), 1800);
   }, []);
 
-  // ── Conexão com o room server (party/server.ts) — única autoridade ─────
-  // Cada cliente (sem distinção de "host") manda sua ação e recebe de volta
-  // o resultado autoritativo por essa mesma conexão. O token de acesso do
-  // Supabase vai como query param pro servidor verificar quem é de verdade
-  // antes de aceitar qualquer mensagem (ver onConnect em party/server.ts).
+  // ── Connection to the room server (party/server.ts), the only authority ─────
+  // Each client (with no distinction of "host") sends its action and gets back
+  // the authoritative result through that same connection. The Supabase
+  // access token goes as a query param so the server can verify who you really are
+  // before accepting any message (see onConnect in party/server.ts).
   const socket = usePartySocket({
     host: partyHost(),
-    // A Fodinha é o binding "Main" do Worker (/parties/main/<sala>).
+    // Fodinha is the Worker's "Main" binding (/parties/main/<room>).
     party: "main",
     room: roomId,
     query: async () => {
@@ -262,9 +262,9 @@ export default function GameBoard({
       return { token: data.session?.access_token ?? "", playerId: myId };
     },
     onOpen: () => {
-      // Sempre tenta criar a partida ao conectar — se a sala já tiver uma
-      // rolando, o servidor simplesmente ignora (idempotente); é assim que
-      // qualquer jogador consegue "começar" sem precisar de host eleito.
+      // Always tries to create the match on connecting; if the room already has one
+      // running, the server simply ignores it (idempotent); this is how
+      // any player can "start" without needing an elected host.
       socket.send(
         JSON.stringify({
           type: "start_game",
@@ -285,7 +285,7 @@ export default function GameBoard({
       } else if (message.type === "trick_result") {
         setTrickResult({ winnerId: message.winnerId, cards: message.cards, path: measureTrickPath(message.winnerId) });
       } else if (message.type === "emoji") {
-        // Já foi adicionado otimisticamente na hora do clique, no meu próprio cliente.
+        // Already added optimistically at click time, on my own client.
         if (message.fromPlayerId === playerName) return;
         addFloatingEmoji(message.emoji, message.fromPlayerId);
       } else if (message.type === "shuffle_announce") {
@@ -300,7 +300,7 @@ export default function GameBoard({
 
   const send = useCallback((message: ClientMessage) => socket.send(JSON.stringify(message)), [socket]);
 
-  // ── Disconnect detection: quem está no jogo mas sumiu da presença ao vivo ──
+  // ── Disconnect detection: who is in the game but vanished from live presence ──
   const connectedIds = new Set(initialPlayers.map((p) => p.id));
   const missingPlayers = gameState ? gameState.players.filter((p) => !connectedIds.has(p.id)) : [];
   const missingKey = missingPlayers.map((p) => p.id).sort().join(",");
@@ -323,7 +323,7 @@ export default function GameBoard({
     setDisconnectTimer((prev) => {
       if (!prev) return prev;
       if (prev.paused) {
-        // Retoma: soma o tempo que passou pausado ao total já acumulado.
+        // Resumes: adds the time spent paused to the total already accumulated.
         return {
           ...prev,
           paused: false,
@@ -347,7 +347,7 @@ export default function GameBoard({
     disconnectMsRemaining > 0 &&
     ["shuffling", "betting", "playing"].includes(gameState.phase);
 
-  // ── "Sua vez" (embaralhar, apostar ou jogar): som e, com a aba escondida, o título da aba pisca ──
+  // ── "Sua vez" (shuffle, bet or play): sound and, with the tab hidden, the tab title blinks ──
   const meNow = gameState?.players.find((p) => p.name === playerName);
   const meActiveNow =
     !!gameState &&
@@ -375,9 +375,9 @@ export default function GameBoard({
   }
 
   // ── Round end scoreboard (shown 3s, then auto-advances) ──────────────────
-  // Antes disso, gameState.phase já é "round_end" mas scoreboardReady ainda não
-  // — nesse intervalo cai pro render principal, que mostra a última vaza parada
-  // na mesa (ver LAST_TRICK_REVEAL_MS acima).
+  // Before that, gameState.phase is already "round_end" but scoreboardReady is not yet;
+  // in that interval it falls to the main render, which shows the last trick still
+  // on the table (see LAST_TRICK_REVEAL_MS above).
   if (gameState.phase === "round_end" && scoreboardReady) {
     const sorted = [...gameState.players].sort((a, b) => a.score - b.score);
     return (
@@ -421,7 +421,7 @@ export default function GameBoard({
   if (gameState.phase === "game_over") {
     const sorted = [...gameState.players].sort((a, b) => a.score - b.score);
     const meOver = sorted.find((p) => p.name === playerName);
-    // Só mostra taxa de acerto se este cliente viu (quase) todas as rodadas — quem recarregou no meio tem números pela metade.
+    // Only shows the hit rate if this client saw (almost) all the rounds; whoever reloaded midway has half numbers.
     const sawAllRounds = roundStats.rounds > 0 && roundStats.rounds >= gameState.currentRoundCards - 1;
     const hitsLine = (name: string) => (sawAllRounds ? `✅ acertou ${roundStats.hits[name] ?? 0} de ${roundStats.rounds} rodadas` : "");
     return (
@@ -457,25 +457,25 @@ export default function GameBoard({
   // ── Derived state ────────────────────────────────────────────────────────
   const me = gameState.players.find((p) => p.name === playerName);
   const others = gameState.players.filter((p) => p.name !== playerName);
-  // Com 4+ adversários encolhe mais os avatares/gap, pra caber mais gente por
-  // linha e precisar de menos (ou nenhuma) quebra de linha — em mobile e desktop.
+  // With 4+ opponents the avatars/gap shrink more, to fit more people per
+  // row and need fewer (or no) line breaks, on both mobile and desktop.
   const manyOpponents = others.length >= 4;
   const isBlindRound = gameState.currentRoundCards === 1;
-  // Quórum da votação de encerrar: metade de quem está CONECTADO agora, não da mesa toda.
-  // (usa a prop initialPlayers direto, não a ref — isso aqui é render, não callback assíncrono)
+  // Quorum of the vote to end: half of whoever is CONNECTED right now, not of the whole table.
+  // (uses the initialPlayers prop directly, not the ref: this is render, not an async callback)
   const connectedIdsForQuorum = new Set(initialPlayers.map((p) => p.id));
   const endVoteQuorum = Math.ceil(gameState.players.filter((p) => connectedIdsForQuorum.has(p.id)).length / 2);
   const isMyTurn =
     gameState.phase === "playing" &&
     gameState.players[gameState.currentPlayerIndex]?.name === playerName &&
-    // Enquanto a animação da vaza anterior ainda está na tela (só existe no
-    // cliente do host, que é quem atualiza o estado localmente na hora, sem
-    // esperar o broadcast), não libera clicar em outra carta ainda.
+    // While the animation of the previous trick is still on screen (it only exists on the
+    // host's client, which is the one that updates the state locally right away, without
+    // waiting for the broadcast), don't allow clicking another card yet.
     !trickResult;
 
-  // Quem está ativo agora e o que essa pessoa está fazendo — cobre as 3 fases
-  // com jogador da vez (embaralhar/apostar/jogar), pra dar um destaque igual
-  // pra todo mundo (inclusive eu mesmo apostando, que antes não tinha marca).
+  // Who is active now and what that person is doing: covers the 3 phases
+  // with a player whose turn it is (shuffle/bet/play), to give the same highlight
+  // to everyone (including myself betting, who used to have no marker).
   const activePlayerId =
     gameState.phase === "shuffling" ? gameState.players[gameState.dealerIndex]?.id
     : gameState.phase === "betting" || gameState.phase === "playing" ? gameState.players[gameState.currentPlayerIndex]?.id
@@ -498,13 +498,13 @@ export default function GameBoard({
   const isNarrowScreen = viewportWidth > 0 && viewportWidth < 640;
   const TABLE_CARD_SCALE = isNarrowScreen ? 0.75 : 0.6;
 
-  // Assentos em GRADE, não numa elipse com posição absoluta: fileira de cima +
-  // coluna esquerda/direita ao lado da mesa. Cada coisa ganha a própria
-  // célula, então nada consegue sobrepor nada (a elipse jogava a caixa do
-  // assento de cima bem em cima do círculo da mesa). Ordem de jogo continua
-  // horária na tela: eu (embaixo) → esquerda (de baixo pra cima) → topo (da
-  // esquerda pra direita) → direita (de cima pra baixo). No celular não cabe
-  // ninguém do lado da mesa, então todo mundo vai pra fileira de cima.
+  // Seats in a GRID, not in an ellipse with absolute positioning: top row +
+  // left/right column beside the table. Each thing gets its own
+  // cell, so nothing can overlap anything (the ellipse used to throw the top
+  // seat's box right on top of the table circle). Play order is still
+  // clockwise on screen: me (bottom) → left (bottom to top) → top (from
+  // left to right) → right (top to bottom). On a phone nobody fits beside the table,
+  // so everyone goes to the top row.
   const myIndex = gameState.players.findIndex((pl) => pl.name === playerName);
   const othersInPlayOrder = gameState.players
     .map((_, i) => gameState.players[(myIndex + 1 + i) % gameState.players.length])
@@ -515,10 +515,10 @@ export default function GameBoard({
   const rightSeats = othersInPlayOrder.slice(othersInPlayOrder.length - sideSeatCount);
 
 
-  // Tamanhos (rem) do leque de versos / carta espiada nas caixas dos oponentes.
-  // Cada verso é posicionado na mão (left = i * passo), dentro de um wrapper do
-  // tamanho JÁ reduzido — `scale` sozinho não encolhe o espaço reservado no
-  // layout, e o leque antigo reservava ~350px de largura no desktop.
+  // Sizes (rem) of the fan of card backs / peeked card in the opponents' boxes.
+  // Each back is positioned in the hand (left = i * step), inside a wrapper of
+  // the ALREADY reduced size: `scale` alone does not shrink the space reserved in the
+  // layout, and the old fan reserved ~350px of width on desktop.
   const seatCardW = isNarrowScreen ? 4.32 : 7.2;
   const seatCardH = isNarrowScreen ? 5.76 : 10.08;
   const fanScale = isNarrowScreen ? 0.4 : 0.45;
@@ -529,8 +529,8 @@ export default function GameBoard({
   const renderSeat = (p: GameState["players"][number]) => {
     const isActive = activePlayerId === p.id;
     const backCount = Math.min(p.cards.length, fanMax);
-    // Altura da área de cartas SEMPRE reservada (mesmo com 0 cartas), pra caixa
-    // não encolher no fim da rodada e a mesa não pular de tamanho.
+    // Height of the cards area ALWAYS reserved (even with 0 cards), so the box
+    // does not shrink at the end of the round and the table does not jump in size.
     const areaScale = isBlindRound ? peekScale : fanScale;
     const areaW = seatCardW * areaScale + (isBlindRound ? 0 : Math.max(0, backCount - 1) * fanStep);
     const areaH = seatCardH * areaScale;
@@ -538,9 +538,9 @@ export default function GameBoard({
       <div key={p.id}
         ref={(el) => { if (el) seatElRefs.current.set(p.id, el); else seatElRefs.current.delete(p.id); }}
         className="flex flex-col items-center min-w-0">
-        {/* Faixa acima da caixa (seta "é a vez dele" + montinhos de vazas
-            ganhas) com altura fixa, sempre reservada — assim a caixa não pula
-            quando a vez muda ou alguém ganha uma vaza. */}
+        {/* Strip above the box ("it's their turn" arrow + little piles of won
+            tricks) with a fixed height, always reserved, so the box does not jump
+            when the turn changes or someone wins a trick. */}
         <div className="relative h-9 sm:h-12 w-full">
           {isActive && (
             <div className="absolute bottom-0 left-1/2 -translate-x-1/2"><ActiveArrow direction="down" /></div>
@@ -565,11 +565,11 @@ export default function GameBoard({
         <div className={`relative bg-zinc-900 border rounded-lg sm:rounded-xl px-1.5 pt-2 pb-1 sm:px-3 sm:pt-3 sm:pb-2 text-center shadow-lg transition-colors w-fit max-w-full ${
           manyOpponents ? "min-w-[5rem] sm:min-w-32" : "min-w-[5.5rem] sm:min-w-40"
         } ${isActive ? "border-yellow-400 shadow-yellow-400/30" : "border-zinc-800"}`}>
-          {/* Selo "APOSTANDO/ESCOLHENDO" em cima da borda — fora do fluxo, não
-              muda a altura da caixa. */}
+          {/* "APOSTANDO/ESCOLHENDO" seal on top of the border, out of the flow, does not
+              change the box height. */}
           {isActive && activeActionLabel && (
-            // Fundo sólido atrás do selo: o dele é translúcido e deixava a borda
-            // amarela da caixa aparecer "riscando" o texto.
+            // Solid background behind the seal: its own is translucent and let the box's yellow
+            // border show through "striking" the text.
             <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 z-10 rounded-full bg-zinc-900">
               <ActiveBadge label={activeActionLabel} className="" />
             </div>
@@ -586,7 +586,7 @@ export default function GameBoard({
           <div className="relative mx-auto mt-1" style={{ width: `${areaW}rem`, height: `${areaH}rem` }}>
             {isBlindRound
               ? p.cards.length > 0 && (
-                  // Rodada cega: você vê a carta dos outros, só não a sua.
+                  // Blind round: you see the others' card, just not your own.
                   <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `scale(${peekScale})` }}>
                     <PlayingCard card={p.cards[0]} theme={theme} />
                   </div>
@@ -604,25 +604,25 @@ export default function GameBoard({
     );
   };
 
-  // Minha mão, na ordem que EU escolhi (handOrderKeys) — não a ordem do
-  // servidor. originalIndex é o que precisa ir pro state machine ao jogar.
+  // My hand, in the order I chose (handOrderKeys), not the server's
+  // order. originalIndex is what must go to the state machine when playing.
   const orderedHandCards = me
     ? handOrderKeys.flatMap((key) => {
         const originalIndex = me.cards.findIndex((c) => `${c.suit}-${c.value}` === key);
         return originalIndex === -1 ? [] : [{ key, card: me.cards[originalIndex], originalIndex }];
       })
     : [];
-  // Sobreposição entre cartas da mão escala com a quantidade, pra até ~13
-  // caberem numa linha só sem cortar (o baralho de 40 cartas / 3 jogadores dá
-  // no máximo 13 rodadas) — quanto mais cartas, mais elas se sobrepõem.
+  // Overlap between cards in the hand scales with the quantity, so up to ~13
+  // fit in a single row without clipping (the 40-card deck / 3 players gives
+  // at most 13 rounds): the more cards, the more they overlap.
   const handCardWRem = isNarrowScreen ? 4.32 : 7.2;
-  // Reduzido um pouco (era 22/50): o leque girado precisa de uma margem
-  // extra além da largura "reta" das cartas, senão as pontas do leque
-  // furam pra fora da viewport (o giro empurra os cantos de cima pra fora,
-  // não só a sobreposição horizontal calculada aqui).
-  // Largura útil = viewport - padding da página - folga pro giro do leque (as
-  // cartas das pontas giram pra fora). Fixo em 18.5rem cortava a 1ª carta
-  // num celular de 360px com 9 cartas na mão.
+  // Reduced a little (was 22/50): the rotated fan needs an extra margin
+  // beyond the "straight" width of the cards, otherwise the fan's tips
+  // poke out of the viewport (the rotation pushes the top corners outward,
+  // not just the horizontal overlap computed here).
+  // Usable width = viewport - page padding - slack for the fan's rotation (the
+  // cards at the tips rotate outward). Fixed at 18.5rem clipped the 1st card
+  // on a 360px phone with 9 cards in hand.
   const handAvailableRem = Math.max(
     12,
     isNarrowScreen ? Math.min(18.5, (viewportWidth - 96) / 16) : Math.min(44, (viewportWidth - 160) / 16)
@@ -634,16 +634,16 @@ export default function GameBoard({
           handCardWRem * 0.72,
           Math.max(handCardWRem * 0.22, handCardWRem - (handAvailableRem - handCardWRem) / (orderedHandCards.length - 1))
         );
-  // Leque de verdade (cada carta gira um pouco em torno de um pivô abaixo da
-  // mão — ver transformOrigin no HandCard), não só cartas retas sobrepostas:
-  // ângulo por carta encolhe com a quantidade pra nunca passar de ~26° de
-  // ponta a ponta. Mantido moderado de propósito: o giro empurra as pontas
-  // do leque pra fora da largura "reta" calculada acima, então um leque
-  // largo demais fura a viewport mesmo com handAvailableRem reduzido.
+  // A real fan (each card rotates a bit around a pivot below the
+  // hand, see transformOrigin in HandCard), not just straight overlapping cards:
+  // the angle per card shrinks with the quantity to never exceed ~26° from
+  // tip to tip. Kept moderate on purpose: the rotation pushes the fan's tips
+  // outside the "straight" width computed above, so a fan that is
+  // too wide pokes out of the viewport even with handAvailableRem reduced.
   const handFanStepDeg = orderedHandCards.length > 1 ? Math.min(5, 26 / (orderedHandCards.length - 1)) : 0;
 
-  // Regra do "fechamento": quem faz a última aposta da rodada não pode deixar
-  // a soma das apostas igual à quantidade de cartas — um valor fica bloqueado.
+  // "Closing" rule: whoever makes the last bet of the round cannot make
+  // the sum of bets equal to the number of cards: one value gets blocked.
   const isClosingBet = gameState.players.filter((p) => p.bet === null).length === 1;
   const forbiddenBet =
     gameState.phase === "betting" && isClosingBet
@@ -652,13 +652,13 @@ export default function GameBoard({
       : null;
 
   // ── Action helpers ────────────────────────────────────────────────────────
-  // Manda a ação pro room server processar de verdade E aplica a mesma
-  // função pura no estado LOCAL na hora — é a mesma lógica que o servidor
-  // vai rodar, então o resultado já sai certo na tela sem esperar a
-  // ida-e-volta pela rede. Quando o "state" autoritativo chegar (onMessage,
-  // acima), ele só substitui o estado local — nada é persistido a partir
-  // dessa previsão, então não tem risco de dado nenhum: se bateu não muda
-  // nada visualmente, se não bateu só corrige.
+  // Sends the action to the room server to be really processed AND applies the same
+  // pure function to the LOCAL state right away; it is the same logic the server
+  // will run, so the result is already right on screen without waiting for the
+  // network round trip. When the authoritative "state" arrives (onMessage,
+  // above), it just replaces the local state; nothing is persisted from
+  // this prediction, so there is no data risk at all: if it matched nothing changes
+  // visually, if it did not match it just corrects.
   const sendBet = (bet: number) => {
     if (!me) return;
     send({ type: "bet", playerId: me.id, bet });
@@ -673,7 +673,7 @@ export default function GameBoard({
 
   const sendEmoji = (emoji: string) => {
     if (!me) return;
-    addFloatingEmoji(emoji, me.id); // otimista: aparece pra mim na hora, sem esperar o broadcast
+    addFloatingEmoji(emoji, me.id); // optimistic: shows up for me right away, without waiting for the broadcast
     send({ type: "emoji", emoji, fromPlayerId: me.id });
   };
 
@@ -692,16 +692,16 @@ export default function GameBoard({
   // ─────────────────────────────────────────────────────────────────────────
   return (
     <LayoutGroup>
-      {/* min-h-0: sem isso um flex-1 nunca encolhe abaixo do tamanho do seu
-          conteúdo, e o board vazava pra fora da tela em vez de caber nela.
-          overflow-hidden nos dois eixos: a página inteira (page.tsx) já é
-          h-dvh + overflow-hidden — isso aqui é a segunda camada, garantindo
-          que nada aqui dentro force scroll mesmo se algo ficar um pouco alto
-          demais (nesse caso só recorta, não estoura a tela). */}
+      {/* min-h-0: without this a flex-1 never shrinks below the size of its
+          content, and the board spilled off the screen instead of fitting in it.
+          overflow-hidden on both axes: the whole page (page.tsx) is already
+          h-dvh + overflow-hidden; this is the second layer, ensuring
+          that nothing in here forces scroll even if something ends up a bit too
+          tall (in that case it only clips, it does not overflow the screen). */}
       <div className="flex flex-col flex-1 min-h-0 justify-between relative overflow-hidden">
 
         {/* ── FLOATING EMOJIS: fly from whoever sent it, in to the table center ── */}
-        {/* z-[60]: acima do popup do emoji picker (z-50), senão fica escondido atrás dele */}
+        {/* z-[60]: above the emoji picker popup (z-50), otherwise it stays hidden behind it */}
         <div className="absolute inset-0 pointer-events-none z-[60] overflow-hidden">
           {emojis.map((e) => {
             const senderIsMe = e.fromPlayerId === me?.id;
@@ -726,12 +726,12 @@ export default function GameBoard({
           })}
         </div>
 
-        {/* ── TOOLBAR: voltar ao menu + votar para encerrar ── */}
-        {/* fixed (não absolute): o seletor de tema (ThemeSelector, montado no
-            layout raiz) é posicionado direto contra a viewport, sem herdar
-            padding de nenhum ancestral. Pra ficar na mesma linha que ele (em
-            vez de mais pra baixo, empurrado pelo padding da página/board),
-            isso aqui também precisa ser fixed contra a viewport. */}
+        {/* ── TOOLBAR: back to menu + vote to end ── */}
+        {/* fixed (not absolute): the theme selector (ThemeSelector, mounted in the
+            root layout) is positioned directly against the viewport, without inheriting
+            padding from any ancestor. To stay on the same line as it (instead of
+            lower down, pushed by the page/board padding),
+            this one also needs to be fixed against the viewport. */}
         <div className="fixed top-1 left-1 sm:top-2 sm:left-2 z-30 flex items-center gap-1 sm:gap-2 max-w-[70vw] sm:max-w-none">
           <button
             onClick={() => setShowLeaveConfirm(true)}
@@ -827,13 +827,13 @@ export default function GameBoard({
           )}
         </AnimatePresence>
 
-        {/* ── MESA — grade, não posição absoluta: fileira de cima com
-             oponentes e, embaixo dela, [esquerda | mesa | direita]. Cada coisa
-             tem a própria célula, então nenhuma caixa de jogador consegue cobrir
-             a mesa (a elipse antiga jogava o assento de cima bem em cima do
-             círculo). A mesa é a única peça elástica: ocupa o que sobrar da
-             célula do meio. pt-7 no celular: a toolbar fixa (Menu / Votar)
-             fica por cima do topo da página ali. ── */}
+        {/* ── TABLE: grid, not absolute positioning: top row with
+             opponents and, below it, [left | table | right]. Each thing
+             has its own cell, so no player box can cover
+             the table (the old ellipse threw the top seat right on top of the
+             circle). The table is the only elastic piece: it takes whatever is left of the
+             middle cell. pt-7 on mobile: the fixed toolbar (Menu / Votar)
+             sits on top of the page's top there. ── */}
         <div ref={mesaRef} className="flex-1 min-h-0 relative flex flex-col pt-7 sm:pt-0">
           {topSeats.length > 0 && (
             <div className="shrink-0 flex justify-center items-end gap-1.5 sm:gap-6 px-1">
@@ -848,11 +848,11 @@ export default function GameBoard({
               </div>
             )}
 
-            {/* Célula da mesa. Também é onde soltar uma carta arrastada pra
-                jogar (tableDropRef) — a célula inteira, não só o círculo, pra o
-                alvo ser generoso. [container-type:size] dá ao círculo unidades
-                cqh/cqw que medem ESTA célula: ele cresce até o teto
-                (--table-cap) ou até encostar na borda dela, o que vier antes. */}
+            {/* Table cell. It is also where to drop a dragged card to
+                play (tableDropRef), the whole cell, not just the circle, so the
+                target is generous. [container-type:size] gives the circle cqh/cqw
+                units that measure THIS cell: it grows up to the cap
+                (--table-cap) or until it touches the cell's edge, whichever comes first. */}
             <div ref={tableDropRef}
               className={`${sideSeatCount > 0 ? "flex-[2]" : "flex-1"} min-w-0 relative [container-type:size]`}>
               <div
@@ -862,8 +862,8 @@ export default function GameBoard({
                   aspectRatio: "1",
                   backgroundImage: `linear-gradient(rgba(0,0,0,0.55),rgba(0,0,0,0.55)), url(${TABLE_BG[theme] ?? TABLE_BG.aquarium})`,
                 }}>
-                {/* Sem overflow-hidden de propósito: cartas jogadas em cima da
-                    mesa não podem ser cortadas pelo formato redondo. */}
+                {/* No overflow-hidden on purpose: cards played on top of the
+                    table must not be clipped by the round shape. */}
                 {gameState.tableCards.length === 0 && gameState.phase !== "shuffling" && (
                   <span className="text-zinc-600 font-bold opacity-50 text-sm">MESA VAZIA</span>
                 )}
@@ -896,7 +896,7 @@ export default function GameBoard({
                 })}
               </div>
 
-              {/* Última vaza da rodada, parada na mesa antes do placar aparecer */}
+              {/* Last trick of the round, still on the table before the scoreboard shows up */}
               {gameState.phase === "round_end" && !scoreboardReady && (
                 <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
                   className="absolute top-1 left-1/2 -translate-x-1/2 z-20 text-yellow-300 text-xs font-bold uppercase tracking-wide whitespace-nowrap">
@@ -904,9 +904,9 @@ export default function GameBoard({
                 </motion.div>
               )}
 
-              {/* Anúncio público de como o dealer embaralhou — no topo da célula
-                  da mesa (antes ficava no topo da tela, cobrindo a seta de vez
-                  do jogador de cima). */}
+              {/* Public announcement of how the dealer shuffled, at the top of the table
+                  cell (it used to sit at the top of the screen, covering the turn arrow
+                  of the player on top). */}
               <AnimatePresence>
                 {shuffleAnnouncement && (
                   <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
@@ -916,7 +916,7 @@ export default function GameBoard({
                 )}
               </AnimatePresence>
 
-              {/* Soma das apostas x vazas da rodada (só enquanto se aposta) */}
+              {/* Sum of bets x tricks of the round (only while betting) */}
               {gameState.phase === "betting" && (
                 <div className="absolute bottom-1 left-1/2 z-20 -translate-x-1/2">
                   <BetMeter
@@ -927,9 +927,9 @@ export default function GameBoard({
                 </div>
               )}
 
-              {/* Painéis de embaralhar / apostar: por cima da mesa (que está
-                  vazia nessas fases), centralizados na célula — não empurram
-                  mais o layout nem roubam altura da mesa. */}
+              {/* Shuffle / bet panels: on top of the table (which is
+                  empty in these phases), centered in the cell; they no longer push
+                  the layout nor steal height from the table. */}
               <div className="absolute inset-0 z-30 flex items-center justify-center p-1 pointer-events-none">
                 {gameState.phase === "shuffling" && (
                   <div className="pointer-events-auto max-w-full">
@@ -939,15 +939,15 @@ export default function GameBoard({
                       onShuffle={(type) => {
                         if (!me) return;
                         const style: ShuffleStyle = type === "lucas" ? "lucas_supreme" : "random";
-                        // Torna público pra mesa toda qual método foi escolhido (só informativo).
+                        // Makes public to the whole table which method was chosen (informational only).
                         const announcePayload = { dealerName: me.name, label: SHUFFLE_TYPE_LABELS[type] ?? type };
                         setShuffleAnnouncement(announcePayload);
                         setTimeout(() => setShuffleAnnouncement((cur) => (cur?.dealerName === announcePayload.dealerName ? null : cur)), 4000);
                         send({ type: "shuffle_announce", ...announcePayload });
-                        // Sem previsão otimista aqui de propósito: embaralhar/distribuir
-                        // envolve sorteio (shuffleDeck), então o resultado local seria
-                        // diferente do que o servidor vai calcular de verdade — mostrar
-                        // uma mão "adivinhada" só pra trocar de novo pareceria um bug.
+                        // No optimistic prediction here on purpose: shuffling/dealing
+                        // involves a draw (shuffleDeck), so the local result would be
+                        // different from what the server will actually compute; showing
+                        // a "guessed" hand just to swap it again would look like a bug.
                         send({ type: "shuffle", playerId: me.id, style });
                       }}
                     />
@@ -982,8 +982,8 @@ export default function GameBoard({
             )}
           </div>
 
-          {/* Vaza voando pro vencedor: sai do centro da mesa e vai até a caixa
-              MEDIDA de quem ganhou (ou a minha, embaixo). z-40, por cima de tudo. */}
+          {/* Trick flying to the winner: leaves the table center and goes to the
+              MEASURED box of whoever won (or mine, at the bottom). z-40, on top of everything. */}
           <AnimatePresence>
             {trickResult?.path && (() => {
               const { from, to } = trickResult.path;
@@ -1005,20 +1005,20 @@ export default function GameBoard({
           </AnimatePresence>
         </div>
 
-        {/* ── MY AREA ── Celular/tablet: [vira + vazas + eu] numa linha e a mão
-             embaixo. Tela larga (xl): tudo numa linha só, [vira + vazas | mão |
-             eu] — sobra muito mais altura pra mesa, que era o que faltava em
-             notebooks (ex: 1536x730). `xl:contents` faz os filhos da linha de
-             cima virarem itens da grade direto. */}
+        {/* ── MY AREA ── Phone/tablet: [vira + tricks + me] on one row and the hand
+             below. Wide screen (xl): everything on a single row, [vira + tricks | hand |
+             me]; leaves much more height for the table, which was what was missing on
+             laptops (e.g. 1536x730). `xl:contents` makes the children of the row
+             above become direct grid items. */}
         {me && (
-          // pb-4/pb-5: as cartas das pontas do leque giram em volta de um pivô
-          // ABAIXO da mão, então os cantos de baixo delas descem ~10-15px além
-          // da linha da mão — sem essa folga o overflow-hidden do board cortava.
+          // pb-4/pb-5: the cards at the fan's tips rotate around a pivot
+          // BELOW the hand, so their bottom corners drop ~10-15px past
+          // the hand line; without this slack the board's overflow-hidden clipped them.
           <div className="shrink-0 flex flex-col items-center gap-1 sm:gap-2 pb-4 sm:pb-5 xl:grid xl:grid-cols-[1fr_auto_1fr] xl:items-end xl:gap-6">
             <div className="flex items-end gap-1 sm:gap-4 justify-center px-1 sm:px-4 xl:contents">
-              {/* Célula da esquerda (tela larga): histórico à esquerda, vira + vazas à direita. O histórico
-                  ocupa o que sobrar ao lado das vazas (encolhe quando elas crescem e some se ficar estreito
-                  demais — ver .fodinha-feed), então nunca fica por cima de nada. */}
+              {/* Left cell (wide screen): history on the left, vira + tricks on the right. The history
+                  takes whatever is left beside the tricks (shrinks when they grow and disappears if it gets too
+                  narrow, see .fodinha-feed), so it never sits on top of anything. */}
               <div className="flex items-end gap-1 sm:gap-4 xl:col-start-1 xl:row-start-1 xl:w-full xl:min-w-0 xl:justify-between">
                 <div className="fodinha-feed relative hidden h-0 min-w-0 max-w-[16rem] flex-1 self-end xl:block">
                   <div className="fodinha-feed-inner absolute inset-x-0 bottom-0">
@@ -1026,9 +1026,9 @@ export default function GameBoard({
                   </div>
                 </div>
               <div className="flex shrink-0 items-end gap-1 sm:gap-4">
-                {/* Vira. `scale-[]` sozinho não reduz o espaço reservado no
-                    layout (só a pintura), então o wrapper fixa o tamanho já
-                    reduzido. */}
+                {/* Vira. `scale-[]` alone does not reduce the space reserved in the
+                    layout (only the paint), so the wrapper fixes the already
+                    reduced size. */}
                 {gameState.vira && (
                   <div className="flex flex-col items-center gap-0.5 shrink-0">
                     <span className="text-zinc-400 font-bold uppercase tracking-widest text-[9px] whitespace-nowrap">Vira</span>
@@ -1040,8 +1040,8 @@ export default function GameBoard({
                   </div>
                 )}
 
-                {/* Won-cards pile — wrapper com o tamanho JÁ reduzido, pelo
-                    mesmo motivo da vira acima. */}
+                {/* Won-cards pile: wrapper with the ALREADY reduced size, for the
+                    same reason as the vira above. */}
                 <div className="flex gap-0.5 sm:gap-1 items-end min-w-[36px] sm:min-w-[60px]">
                   <AnimatePresence>
                     {me.wonCards && me.wonCards.map((trick, trickIdx) => (
@@ -1102,9 +1102,9 @@ export default function GameBoard({
               </div>
             </div>
 
-            {/* Minha mão — arraste uma carta pra reorganizar, ou solte ela em
-                cima da mesa pra jogar. Um toque simples (sem arrastar) não joga
-                nada, de propósito: dá pra reorganizar sem jogar sem querer. */}
+            {/* My hand: drag a card to reorganize, or drop it
+                on the table to play. A simple tap (without dragging) plays
+                nothing, on purpose: you can reorganize without playing by accident. */}
             <div ref={handRowRef} className="flex items-end justify-center w-full px-1 sm:px-4 relative z-30 xl:col-start-2 xl:row-start-1 xl:w-auto">
               {orderedHandCards.map(({ key, card, originalIndex }, i) => (
                 <HandCard

@@ -1,14 +1,14 @@
 import { Server, type Connection, type ConnectionContext, type WSMessage } from "partyserver";
 import type { Conn, RoomFactory, RoomHandler, RoomPort } from "../party/room-types";
 
-// Liga um servidor de sala (GameRoom, FodinhaRoom — party/*.ts, que só conhecem as interfaces de
-// party/room-types.ts) a um Durable Object do PartyServer. É a ÚNICA ponta do projeto que
-// conhece o PartyServer; trocar de framework de novo é trocar este arquivo.
+// Plugs a room server (GameRoom, FodinhaRoom: party/*.ts, which only know the interfaces of
+// party/room-types.ts) into a PartyServer Durable Object. It is the ONLY place in the project that
+// knows PartyServer; switching framework again means replacing this file.
 //
-// Sem hibernação (o padrão): os bots e o prazo de graça do lobby usam setTimeout, que não
-// sobrevive a um Durable Object hibernado — enquanto há conexões aberta, ele fica vivo em
-// memória; sem ninguém conectado o jogo já pausa sozinho (GameRoom.setPaused) e o estado
-// volta do storage no próximo onStart.
+// No hibernation (the default): the bots and the lobby grace period use setTimeout, which does not
+// survive a hibernated Durable Object. While there are open connections it stays alive in
+// memory; with nobody connected the game already pauses by itself (GameRoom.setPaused) and the state
+// comes back from storage on the next onStart.
 
 export function partyServer(Room: RoomFactory) {
   return class PartyRoom extends Server<Cloudflare.Env> {
@@ -33,7 +33,7 @@ export function partyServer(Room: RoomFactory) {
       return this.handler.onConnect?.(connection as unknown as Conn, ctx);
     }
 
-    // PartyServer entrega (conexão, mensagem); o servidor do jogo recebe (mensagem, conexão).
+    // PartyServer delivers (connection, message); the game server receives (message, connection).
     onMessage(connection: Connection, message: WSMessage) {
       return this.handler.onMessage?.(message, connection as unknown as Conn);
     }

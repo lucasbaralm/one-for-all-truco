@@ -23,8 +23,8 @@ import {
 import { must } from "./testKit";
 import { TIMING } from "./timing";
 
-// Partidas INTEIRAS jogadas ao acaso (2 a 8 pessoas, 1 a 5 voltas, chutes errados e certos, aceitar na mão,
-// desistir, dica, tempo esgotado, mimer que cai) conferindo as invariantes a cada passo.
+// WHOLE matches played at random (2 to 8 people, 1 to 5 rounds, wrong and right guesses, accept by hand,
+// give up, hint, time up, mimer who drops), checking the invariants at every step.
 
 function ensure(cond: boolean, msg: () => string) {
   if (!cond) throw new Error(msg());
@@ -56,14 +56,14 @@ function checkInvariants(s: MimicaState, step: number) {
   }
   if (s.phase === "turn_end") ensure(s.deadline === 0 && s.hintAt === 0, () => `passo ${step}: turno encerrado com relógio`);
 
-  // sigilo: nenhuma visão de quem não faz a mímica contém o título nem a carta antes do fim do turno
+  // secrecy: no view of someone not doing the mime contains the title or the card before the turn ends
   if (s.phase === "picking" || s.phase === "miming") {
     const secrets = (s.phase === "picking" ? t.card : [t.songId!]).map((id) => SONGS[id]);
     for (const p of s.players) {
       const raw = JSON.stringify(toView(s, p.id));
       if (p.id === t.mimerId) continue;
       for (const song of secrets) {
-        // procura o título (e o artista) como VALOR de texto: "Numb" também existe dentro de "gameNumber".
+        // look for the title (and the artist) as a text VALUE: "Numb" also exists inside "gameNumber".
         ensure(!raw.includes(JSON.stringify(song.title)), () => `passo ${step}: ${p.id} viu "${song.title}"`);
         ensure(!raw.includes(JSON.stringify(song.artist)), () => `passo ${step}: ${p.id} viu o artista de "${song.title}"`);
       }

@@ -1,23 +1,23 @@
-// Regras do Uno como funções puras sobre um UnoState — mesmo molde da Fodinha,
-// do Ludo e do Dobble: o room server (party/uno.ts) é a autoridade e roda este
-// código; o cliente só desenha o que recebe.
+// Uno rules as pure functions over an UnoState, same mold as Fodinha,
+// Ludo and Dobble: the room server (party/uno.ts) is the authority and runs this
+// code; the client only draws what it receives.
 //
-// Regras:
-//  • 7 cartas pra cada um; vira uma carta no centro. Joga carta da mesma cor,
-//    do mesmo número ou do mesmo símbolo; Coringa serve em qualquer hora.
-//  • Pular: o próximo perde a vez. Inverter: muda o sentido (com 2 jogadores
-//    vale como Pular). +2: o próximo compra 2 e perde a vez. Coringa: escolhe a cor.
-//  • Coringa +4: escolhe a cor, o próximo compra 4 e perde a vez — e só pode ser
-//    jogado por quem NÃO tem carta da cor atual na mão (o servidor confere, então
-//    não precisa de "desafio").
-//  • Sem carta que sirva (ou se quiser), compra uma: se der pra jogar ela, pode;
-//    se não, passa. Sem empilhar +2/+4.
-//  • UNO: ficou com UMA carta sem ter gritado UNO? Qualquer outro jogador pode
-//    "pegar" antes de a próxima pessoa jogar: você compra 2. Dá pra gritar UNO
-//    junto com a jogada (a última antes de ficar com uma) ou logo depois.
-//  • Ganha quem esvaziar a mão primeiro.
+// Rules:
+//  • 7 cards for each; one card is turned over in the center. Play a card of the same color,
+//    the same number or the same symbol; a Wild can be played any time.
+//  • Skip: the next loses the turn. Reverse: changes direction (with 2 players
+//    it counts as Skip). +2: the next draws 2 and loses the turn. Wild: picks the color.
+//  • Wild +4: picks the color, the next draws 4 and loses the turn, and it can only be
+//    played by whoever has NO card of the current color in hand (the server checks it, so
+//    there is no need for a "challenge").
+//  • No card that fits (or if you want), draw one: if it can be played, you may;
+//    if not, pass. No stacking +2/+4.
+//  • UNO: left with ONE card without having shouted UNO? Any other player can
+//    "catch" before the next person plays: you draw 2. You can shout UNO
+//    along with the play (the last one before being left with one) or right after.
+//  • Whoever empties their hand first wins.
 //
-// A mão de cada jogador é segredo: o que vai pros clientes é toView(state, quem).
+// A player's hand is secret: what goes to the clients is toView(state, who).
 
 import { UNO_COLORS, UnoCard, UnoColor, cardOf, cardPoints, DECK, isWild, matches, shuffle } from "./cards";
 
@@ -34,9 +34,9 @@ type Rng = () => number;
 export interface UnoStats {
   played: number;
   drawn: number;
-  /** Vezes que EU peguei alguém sem UNO. */
+  /** Times I caught someone without UNO. */
   caught: number;
-  /** Vezes que esqueci o UNO e fui pego. */
+  /** Times I forgot UNO and got caught. */
   forgot: number;
 }
 export const emptyStats = (): UnoStats => ({ played: 0, drawn: 0, caught: 0, forgot: 0 });
@@ -48,11 +48,11 @@ export interface UnoPlayer {
   bot?: BotLevel;
   connected: boolean;
   hand: number[];
-  /** Já gritou UNO (vale enquanto sobrarem 1–2 cartas). */
+  /** Already shouted UNO (holds while 1 to 2 cards remain). */
   unoCalled: boolean;
 }
 
-/** O que aconteceu na última ação — vira linha do histórico e animação na tela. */
+/** What happened in the last action: becomes a history line and an animation on screen. */
 export type UnoEvent =
   | { t: "play"; p: string; card: number; color: UnoColor }
   | { t: "draw"; p: string; n: number; penalty?: boolean }
@@ -66,9 +66,9 @@ export type UnoEvent =
 export interface Standing extends UnoStats {
   playerId: string;
   name: string;
-  /** Cartas que sobraram na mão (0 = quem ganhou). */
+  /** Cards left in hand (0 = the winner). */
   cards: number;
-  /** Pontos das cartas que sobraram. */
+  /** Points of the cards left. */
   handPoints: number;
 }
 
@@ -76,25 +76,25 @@ export interface UnoState {
   phase: UnoPhase;
   players: UnoPlayer[];
   hostId: string | null;
-  /** Índice (em players) de quem joga. */
+  /** Index (in players) of who plays. */
   turn: number;
   direction: 1 | -1;
-  /** Monte de compra (segredo do servidor): a próxima carta é a última do array. */
+  /** Draw pile (server secret): the next card is the last of the array. */
   draw: number[];
-  /** Pilha de descarte: o topo é a última. */
+  /** Discard pile: the top is the last. */
   discard: number[];
-  /** Cor valendo agora (a do topo, ou a escolhida num coringa). */
+  /** Color in effect now (the top's, or the one chosen on a wild). */
   color: UnoColor;
-  /** Carta que o jogador da vez acabou de comprar e PODE jogar (ou passar). */
+  /** Card the current player just drew and CAN play (or pass). */
   pendingDrawn: number | null;
-  /** Quem ficou com 1 carta sem gritar UNO e ainda pode ser pego. */
+  /** Who was left with 1 card without shouting UNO and can still be caught. */
   exposed: string | null;
   events: UnoEvent[];
-  /** Sobe a cada ação que mudou o jogo — a tela usa pra saber o que é novo. */
+  /** Goes up with every action that changed the game; the screen uses it to know what is new. */
   eventSeq: number;
   winnerId: string | null;
   standings: Standing[] | null;
-  /** Sobe a cada partida iniciada. */
+  /** Goes up with every game started. */
   gameNumber: number;
   stats?: Record<string, UnoStats>;
 }
@@ -146,7 +146,7 @@ const newPlayer = (id: string, name: string, avatarUrl: string | null | undefine
 export function joinLobby(state: UnoState, who: { id: string; name: string; avatarUrl?: string | null }): Result {
   const existing = state.players.find((p) => p.id === who.id);
   if (existing) {
-    // Reconexão (ou refresh): só atualiza nome/foto e marca como conectado.
+    // Reconnection (or refresh): only updates name/photo and marks as connected.
     return ok({
       ...state,
       players: state.players.map((p) => (p.id === who.id ? { ...p, name: who.name, avatarUrl: who.avatarUrl ?? null, connected: true } : p)),
@@ -164,7 +164,7 @@ export function setPlayerConnected(state: UnoState, id: string, connected: boole
   return { ...state, players: state.players.map((p) => (p.id === id && !p.bot ? { ...p, connected } : p)) };
 }
 
-/** Tira do lobby; numa partida rolando só marca como desconectado (um bot joga por ele). */
+/** Removes from the lobby; in a running game it only marks as disconnected (a bot plays for them). */
 export function removePlayer(state: UnoState, id: string): UnoState {
   if (state.phase !== "lobby") return setPlayerConnected(state, id, false);
   const players = state.players.filter((p) => p.id !== id);
@@ -190,14 +190,14 @@ export function canStart(state: UnoState): boolean {
   return state.phase === "lobby" && state.players.length >= MIN_PLAYERS;
 }
 
-// ── Peças do jogo ───────────────────────────────────────────────────────────
+// ── Game pieces ───────────────────────────────────────────────────────────
 
 const wrap = (n: number, i: number) => ((i % n) + n) % n;
 
 export const currentPlayer = (state: UnoState): UnoPlayer | undefined => state.players[state.turn];
 export const topCard = (state: UnoState): UnoCard => cardOf(state.discard[state.discard.length - 1]);
 
-/** Tira `n` cartas do monte; acabou, embaralha o descarte (menos o topo) de volta. */
+/** Takes `n` cards from the draw pile; if it runs out, shuffles the discard (except the top) back in. */
 function takeCards(draw: number[], discard: number[], n: number, rng: Rng) {
   let d = [...draw];
   let pile = [...discard];
@@ -205,7 +205,7 @@ function takeCards(draw: number[], discard: number[], n: number, rng: Rng) {
   const cards: number[] = [];
   for (let i = 0; i < n; i++) {
     if (d.length === 0) {
-      if (pile.length <= 1) break; // não sobrou nada pra comprar
+      if (pile.length <= 1) break; // nothing left to draw
       const top = pile[pile.length - 1];
       d = shuffle(pile.slice(0, -1), rng);
       pile = [top];
@@ -221,29 +221,29 @@ const bump = (stats: Record<string, UnoStats> | undefined, id: string, field: ke
   [id]: { ...(stats?.[id] ?? emptyStats()), [field]: (stats?.[id]?.[field] ?? 0) + by },
 });
 
-/** A carta cabe agora na mão dessa pessoa (inclui a regra do +4)? */
+/** The card fits in this person's hand now (includes the +4 rule)? */
 function playable(state: UnoState, player: UnoPlayer, cardId: number): boolean {
   const card = cardOf(cardId);
   if (!matches(card, topCard(state), state.color)) return false;
-  // +4 só pra quem não tem carta da cor atual.
+  // +4 only for whoever has no card of the current color.
   if (card.kind === "wild4" && player.hand.some((h) => cardOf(h).color === state.color)) return false;
   return true;
 }
 
-/** Ids das cartas que a pessoa pode jogar agora (vazio se não é a vez dela). */
+/** Ids of the cards the person can play now (empty if it is not their turn). */
 export function legalCards(state: UnoState, playerId: string): number[] {
   if (state.phase !== "playing") return [];
   const p = currentPlayer(state);
   if (!p || p.id !== playerId) return [];
-  // Comprou uma carta jogável: só ela (ou passar).
+  // Drew a playable card: only that one (or pass).
   if (state.pendingDrawn !== null) return p.hand.includes(state.pendingDrawn) && playable(state, p, state.pendingDrawn) ? [state.pendingDrawn] : [];
   return p.hand.filter((id) => playable(state, p, id));
 }
 
-/** Pontos das cartas que a pessoa ainda tem na mão. */
+/** Points of the cards the person still holds in hand. */
 export const handPoints = (p: UnoPlayer) => p.hand.reduce((n, id) => n + cardPoints(cardOf(id)), 0);
 
-// ── Começo ─────────────────────────────────────────────────────────────────
+// ── Start ─────────────────────────────────────────────────────────────────
 
 export function startGame(state: UnoState, rng: Rng = Math.random): Result {
   if (state.phase !== "lobby") return fail("not_in_lobby");
@@ -256,7 +256,7 @@ export function startGame(state: UnoState, rng: Rng = Math.random): Result {
   const hands: number[][] = state.players.map(() => []);
   for (let r = 0; r < HAND_SIZE; r++) for (const h of hands) h.push(deck.pop()!);
 
-  // A primeira carta do centro nunca é Coringa +4 (volta pro fundo do monte).
+  // The first center card is never a Wild +4 (it goes back to the bottom of the pile).
   let starter = deck.pop()!;
   while (cardOf(starter).kind === "wild4") {
     deck = [starter, ...deck];
@@ -270,7 +270,7 @@ export function startGame(state: UnoState, rng: Rng = Math.random): Result {
   const events: UnoEvent[] = [];
   let discard = [starter];
 
-  // O efeito da carta inicial vale pra quem joga primeiro.
+  // The starting card's effect applies to whoever plays first.
   if (sc.kind === "skip" || (sc.kind === "reverse" && n === 2)) {
     events.push({ t: "skip", p: state.players[turn].id });
     turn = wrap(n, turn + 1);
@@ -306,7 +306,7 @@ export function startGame(state: UnoState, rng: Rng = Math.random): Result {
   });
 }
 
-/** Volta pro lobby depois da partida (revanche), mantendo bots e quem segue conectado. */
+/** Goes back to the lobby after the game (rematch), keeping bots and whoever is still connected. */
 export function returnToLobby(state: UnoState): UnoState {
   const players = state.players.filter((p) => p.bot || p.connected).map((p) => ({ ...p, hand: [], unoCalled: false }));
   return {
@@ -326,7 +326,7 @@ export function returnToLobby(state: UnoState): UnoState {
   };
 }
 
-// ── Jogo ───────────────────────────────────────────────────────────────────
+// ── Game ───────────────────────────────────────────────────────────────────
 
 function buildStandings(state: UnoState, winnerId: string): Standing[] {
   return state.players
@@ -345,7 +345,7 @@ function buildStandings(state: UnoState, winnerId: string): Standing[] {
     });
 }
 
-/** Quem age (de quem é a vez) acabou de agir: o UNO esquecido de quem jogou antes já não pode ser pego. */
+/** Whoever acts (whose turn it is) just acted: the forgotten UNO of whoever played before can no longer be caught. */
 const settle = (state: UnoState, extra: Partial<UnoState>): UnoState => ({
   ...state,
   ...extra,
@@ -359,7 +359,7 @@ export function playCard(state: UnoState, playerId: string, cardId: number, colo
   if (!me.hand.includes(cardId)) return fail("not_in_hand");
   const card = cardOf(cardId);
   if (state.pendingDrawn !== null && cardId !== state.pendingDrawn) return fail("must_play_drawn");
-  // Coringa sempre combina com o topo: se não pode ser jogado, é a regra do +4 (tem carta da cor atual).
+  // A Wild always matches the top: if it cannot be played, it is the +4 rule (has a card of the current color).
   if (!legalCards(state, playerId).includes(cardId)) return fail(card.kind === "wild4" ? "wild4_blocked" : "illegal_card");
   if (isWild(card) && (!color || !UNO_COLORS.includes(color))) return fail("need_color");
 
@@ -378,7 +378,7 @@ export function playCard(state: UnoState, playerId: string, cardId: number, colo
   let stats = bump(state.stats, me.id, "played");
 
   const hitNext = (count: number) => {
-    const target = turn; // o próximo, antes de pular
+    const target = turn; // the next one, before skipping
     const took = takeCards(draw, discard, count, rng);
     draw = took.draw;
     discard = took.discard;
@@ -398,7 +398,7 @@ export function playCard(state: UnoState, playerId: string, cardId: number, colo
     }
     case "reverse": {
       if (n === 2) {
-        // Com 2 jogadores, inverter vale como pular: quem jogou joga de novo.
+        // With 2 players, reverse counts as skip: whoever played plays again.
         events.push({ t: "skip", p: players[turn].id });
         turn = wrap(n, turn + direction);
       } else {
@@ -424,7 +424,7 @@ export function playCard(state: UnoState, playerId: string, cardId: number, colo
     const finished = { ...state, ...base, phase: "game_over" as const, winnerId: me.id, exposed: null };
     return ok(settle(finished as UnoState, { standings: buildStandings(finished as UnoState, me.id) }));
   }
-  // Ficou com uma carta sem ter gritado UNO: vulnerável até a próxima pessoa agir.
+  // Left with one card without having shouted UNO: vulnerable until the next person acts.
   return ok(settle(state, { ...base, exposed: hand.length === 1 && !called ? me.id : null }));
 }
 
@@ -440,7 +440,7 @@ export function drawCard(state: UnoState, playerId: string, rng: Rng = Math.rand
   if (took.reshuffled) events.push({ t: "reshuffle" });
   const next = wrap(n, state.turn + state.direction);
 
-  // Nada pra comprar (todas as cartas estão nas mãos): só passa.
+  // Nothing to draw (all cards are in hands): just pass.
   if (took.cards.length === 0) {
     events.push({ t: "pass", p: me.id });
     return ok(settle(state, { turn: next, pendingDrawn: null, exposed: null, events }));
@@ -452,14 +452,14 @@ export function drawCard(state: UnoState, playerId: string, rng: Rng = Math.rand
   const stats = bump(state.stats, me.id, "drawn");
   const after: UnoState = { ...state, players, draw: took.draw, discard: took.discard };
   if (playable(after, players[state.turn], drawn)) {
-    // Dá pra jogar a carta comprada: a vez continua com ela na mão.
+    // The drawn card can be played: the turn continues with it in hand.
     return ok(settle(state, { players, draw: took.draw, discard: took.discard, pendingDrawn: drawn, exposed: null, events, stats }));
   }
   events.push({ t: "pass", p: me.id });
   return ok(settle(state, { players, draw: took.draw, discard: took.discard, turn: next, pendingDrawn: null, exposed: null, events, stats }));
 }
 
-/** Comprou uma carta que dava pra jogar e preferiu não jogar. */
+/** Drew a card that could be played and preferred not to play it. */
 export function passTurn(state: UnoState, playerId: string): Result {
   if (state.phase !== "playing") return fail("not_playing");
   const me = currentPlayer(state);
@@ -468,7 +468,7 @@ export function passTurn(state: UnoState, playerId: string): Result {
   return ok(settle(state, { turn: wrap(state.players.length, state.turn + state.direction), pendingDrawn: null, exposed: null, events: [{ t: "pass", p: me.id }] }));
 }
 
-/** Pode gritar UNO agora? Com 1 carta (a qualquer hora) ou com 2 na sua vez (antes de jogar a penúltima). */
+/** Can shout UNO now? With 1 card (any time) or with 2 on your turn (before playing the second to last). */
 export function canCallUno(state: UnoState, playerId: string): boolean {
   if (state.phase !== "playing") return false;
   const p = state.players.find((x) => x.id === playerId);
@@ -489,7 +489,7 @@ export function callUno(state: UnoState, playerId: string): Result {
   );
 }
 
-/** Pega quem ficou com 1 carta sem gritar UNO: ele compra 2. */
+/** Catches whoever was left with 1 card without shouting UNO: they draw 2. */
 export function catchUno(state: UnoState, catcherId: string, rng: Rng = Math.random): Result {
   if (state.phase !== "playing") return fail("not_playing");
   if (!state.players.some((p) => p.id === catcherId)) return fail("not_in_room");
@@ -515,7 +515,7 @@ export function catchUno(state: UnoState, catcherId: string, rng: Rng = Math.ran
   );
 }
 
-// ── O que cada cliente enxerga ─────────────────────────────────────────────
+// ── What each client sees ─────────────────────────────────────────────
 
 export interface UnoPlayerView {
   id: string;
@@ -523,7 +523,7 @@ export interface UnoPlayerView {
   avatarUrl?: string | null;
   bot?: BotLevel;
   connected: boolean;
-  /** Quantas cartas tem (a mão dos outros nunca sai do servidor). */
+  /** How many cards they have (other people's hands never leave the server). */
   cards: number;
   unoCalled: boolean;
 }
@@ -534,17 +534,17 @@ export interface UnoView {
   hostId: string | null;
   turn: number;
   direction: 1 | -1;
-  /** A MINHA mão (vazia pra quem só assiste). */
+  /** MY hand (empty for whoever is only watching). */
   hand: number[];
-  /** O que posso jogar agora. */
+  /** What I can play now. */
   legal: number[];
   top: number | null;
   color: UnoColor | null;
   drawCount: number;
   discardCount: number;
-  /** As últimas cartas do descarte (a do topo por último), pro desenho da pilha. */
+  /** The last cards of the discard (top one last), for drawing the pile. */
   recent: number[];
-  /** Comprei uma carta jogável: posso jogá-la ou passar. */
+  /** I drew a playable card: I can play it or pass. */
   drawnCard: number | null;
   canDraw: boolean;
   canPass: boolean;

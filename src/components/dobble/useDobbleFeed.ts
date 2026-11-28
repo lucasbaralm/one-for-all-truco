@@ -5,7 +5,7 @@ import { useEventFeed } from "@/components/feed/EventFeed";
 import type { DobbleView } from "@/lib/dobble/engine";
 import { diffDobble } from "@/lib/dobble/feed";
 
-/** Histórico do Dobble: a cada visão nova do servidor, registra o que mudou. */
+/** Dobble history: for each new server view, records what changed. */
 export function useDobbleFeed(view: DobbleView | null, me: string) {
   const feed = useEventFeed();
   const prev = useRef<DobbleView | null>(null);

@@ -48,13 +48,13 @@ describe("lobby", () => {
     const full = lobby(ids(MAX_PLAYERS));
     expect(MAX_PLAYERS).toBe(4);
     expect(joinLobby(full, { id: "z", name: "Z" })).toEqual({ ok: false, error: "room_full" });
-    // quem já está na sala só atualiza o nome
+    // whoever is already in the room only updates the name
     const renamed = must(joinLobby(full, { id: "a", name: "Novo nome" })).state;
     expect(renamed.players).toHaveLength(MAX_PLAYERS);
     expect(renamed.players[0].name).toBe("Novo nome");
     const playing = game({ word: "GATO" });
     expect(joinLobby(playing, { id: "z", name: "Z" })).toEqual({ ok: false, error: "game_in_progress" });
-    // mas quem já estava na mesa volta
+    // but whoever was already at the table comes back
     expect(joinLobby(setPlayerConnected(playing, "b", false), { id: "b", name: "B" }).ok).toBe(true);
   });
 
@@ -129,7 +129,7 @@ describe("escolher a palavra", () => {
     expect(currentPlayer(g2)!.id).toBe("c");
     const g3 = must(chooseWord(choosing({ roundNo: 3 }), "c", "gato", 0)).state;
     expect(currentPlayer(g3)!.id).toBe("a");
-    // com 2 pessoas, alternam
+    // with 2 people, they alternate
     expect(choosing({ players: ids(2), roundNo: 3 }).chooserId).toBe("a");
     expect(choosing({ players: ids(2), roundNo: 4 }).chooserId).toBe("b");
   });
@@ -237,11 +237,11 @@ describe("chutar letra", () => {
 
   it("o escolhedor ganha 10 por parte do boneco que a mesa precisou desenhar pra acertar (palavra difícil paga)", () => {
     const easy = must(guessLetter(game({ word: "GATO", guessed: ["G", "A", "T"] }), "b", "O", 0)).state;
-    expect(score(easy, "a")).toBe(0); // acertaram sem errar nada
+    expect(score(easy, "a")).toBe(0); // they guessed without missing anything
     const hard = must(guessLetter(game({ word: "GATO", guessed: ["G", "A", "T"], lives: MAX_LIVES - 4 }), "b", "O", 0)).state;
     expect(score(hard, "a")).toBe(4 * CHOOSER_POINTS_PER_ERROR);
     expect(hard.events[1]).toEqual({ t: "won", p: "b", points: LETTER_POINTS + FINISH_BONUS, chooser: 40 });
-    // quem completou não é o escolhedor: cada um fica com o seu
+    // whoever completed is not the chooser: each one keeps their own
     expect(score(hard, "b")).toBe(LETTER_POINTS + FINISH_BONUS);
   });
 
@@ -385,7 +385,7 @@ describe("próxima palavra e fim", () => {
     const r = must(advanceRound(end, 0)).state;
     expect(r.phase).toBe("game_over");
     expect(r.chooserId).toBeNull();
-    // na 3ª palavra o escolhedor é o c, então quem chuta primeiro é o a: ele chutou a palavra e levou 4×10 + 30
+    // on the 3rd word the chooser is c, so whoever guesses first is a: they guessed the word and got 4×10 + 30
     expect(r.winnerId).toBe("a");
     expect(r.standings!.map((s) => s.playerId)).toEqual(["a", "c", "b"]);
     expect(r.standings![0]).toMatchObject({ solved: 1, score: 4 * LETTER_POINTS + FINISH_BONUS });

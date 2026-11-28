@@ -1,17 +1,17 @@
-// Textos do Uno que mostram os números da partida.
+// Uno texts that show the game's numbers.
 
 import type { Standing } from "./engine";
 
 const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 const num = (x: number | undefined) => x ?? 0;
 
-/** Resultado de cada jogador na tela de fim de jogo: "venceu" ou quantas cartas sobraram. */
+/** Result of each player on the end-of-game screen: "venceu" or how many cards were left. */
 export function resultLabel(s: Standing, rank: number): string {
   if (rank === 0) return "zerou a mão";
   return `${n(s.cards, "carta", "cartas")} (${s.handPoints} pts)`;
 }
 
-/** Linha pequena de cada jogador ("jogou 12 · comprou 5 · pegou 1"). */
+/** Small line for each player ("jogou 12 · comprou 5 · pegou 1"). */
 export function standingLine(s: Standing): string {
   const parts = [`jogou ${num(s.played)}`, `comprou ${num(s.drawn)}`];
   if (num(s.caught) > 0) parts.push(`pegou ${num(s.caught)}`);
@@ -19,7 +19,7 @@ export function standingLine(s: Standing): string {
   return parts.join(" · ");
 }
 
-/** Fichinhas do SEU desempenho. */
+/** Chips for YOUR performance. */
 export function myChips(s: Standing | undefined): string[] {
   if (!s) return [];
   const chips = [`🃏 ${n(num(s.played), "carta jogada", "cartas jogadas")}`, `📥 ${n(num(s.drawn), "carta comprada", "cartas compradas")}`];

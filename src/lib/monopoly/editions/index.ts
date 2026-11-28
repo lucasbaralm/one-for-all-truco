@@ -13,10 +13,10 @@ export const getEdition = (id: EditionId): Edition => EDITIONS[id];
 
 export const SQUARE_COUNT = 40;
 
-/** A casa dá dono (rua, ferrovia, companhia)? */
+/** Can the square be owned (street, railroad, utility)? */
 export const isOwnable = (sq: Square): sq is OwnableSquare => "price" in sq;
 
-/** Posições de todas as casas do mesmo grupo de cor (inclui a própria). */
+/** Positions of all squares of the same color group (includes itself). */
 export function groupSquares(edition: Edition, group: string): number[] {
   const out: number[] = [];
   edition.squares.forEach((sq, i) => {
@@ -25,10 +25,10 @@ export function groupSquares(edition: Edition, group: string): number[] {
   return out;
 }
 
-/** Valor da hipoteca de uma casa (metade do preço). */
+/** Mortgage value of a square (half the price). */
 export const mortgageValue = (sq: OwnableSquare) => Math.floor(sq.price / 2);
 
-/** Custo de tirar a hipoteca: o valor mais 10% de juros (em inteiros: 50 × 1,1 em ponto flutuante dá 56). */
+/** Cost of lifting the mortgage: the value plus 10% interest (in integers: 50 × 1.1 in floating point gives 56). */
 export const unmortgageCost = (sq: OwnableSquare) => {
   const value = mortgageValue(sq);
   return value + Math.ceil(value / 10);

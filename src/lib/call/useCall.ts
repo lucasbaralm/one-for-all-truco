@@ -9,12 +9,12 @@ import type { CallSignal } from "./signaling";
 
 export type { CallPeer };
 
-// A videochamada da sala, como um hook: câmera e microfone, a conexão direta com cada pessoa da mesa
-// (motor em engine.ts) e a sinalização pelo WebSocket da sala. Quem usa só liga as pontas:
-//  • `sendSignal` / `subscribe`: como mandar e como ouvir as mensagens "rtc" da sala;
-//  • `peers`: quem está na mesa (a chamada só conecta com eles);
-//  • `highQuality`: sou quem faz a mímica (vídeo melhor);
-//  • `micLocked`: o microfone fica cortado (quem faz a mímica não faz som).
+// The room's videocall, as a hook: camera and microphone, the direct connection with each person at the table
+// (engine in engine.ts) and the signaling over the room's WebSocket. Whoever uses it only wires the ends:
+//  • `sendSignal` / `subscribe`: how to send and how to listen to the room's "rtc" messages;
+//  • `peers`: who is at the table (the call only connects with them);
+//  • `highQuality`: I am the one doing the mime (better video);
+//  • `micLocked`: the microphone stays cut (whoever does the mime makes no sound).
 
 export interface UseCallOptions {
   me: string;
@@ -28,18 +28,18 @@ export interface UseCallOptions {
 export interface CallApi {
   joined: boolean;
   joining: boolean;
-  /** Aviso em português pra mostrar (câmera bloqueada, sem câmera...). A chamada pode seguir mesmo assim, só assistindo. */
+  /** Message in Portuguese to show (camera blocked, no camera...). The call can continue anyway, just watching. */
   error: string | null;
-  /** Tem servidor TURN (null = ainda não sei). Sem ele, uma minoria de redes não conecta. */
+  /** Has a TURN server (null = I do not know yet). Without it, a minority of networks do not connect. */
   relay: boolean | null;
   localStream: MediaStream | null;
   hasMic: boolean;
   hasCam: boolean;
   micOn: boolean;
   camOn: boolean;
-  /** O microfone está de fato aberto (ligado, sem trava e existente). */
+  /** The microphone is actually open (on, unlocked and existing). */
   micActive: boolean;
-  /** Quem está na chamada comigo (só os da mesa). */
+  /** Who is in the call with me (only those at the table). */
   peers: Record<string, CallPeer>;
   join: () => Promise<void>;
   leave: () => void;
@@ -68,19 +68,19 @@ async function loadIceServers(): Promise<IceResult> {
   }
 }
 
-/** Texto em português pro motivo de a câmera/microfone não abrirem. */
+/** Portuguese text for why the camera/microphone did not open. */
 export function mediaErrorMessage(error: unknown): string {
   const name = error instanceof DOMException ? error.name : "";
-  if (name === "NotAllowedError" || name === "SecurityError") return "O navegador bloqueou a câmera e o microfone. Libere a permissão no cadeado da barra de endereço e entre de novo — por enquanto você só assiste.";
-  if (name === "NotFoundError" || name === "OverconstrainedError") return "Não encontrei câmera nem microfone neste aparelho — você só assiste.";
-  if (name === "NotReadableError" || name === "AbortError") return "A câmera ou o microfone estão em uso por outro programa — você só assiste.";
-  return "Não consegui abrir a câmera e o microfone — você só assiste.";
+  if (name === "NotAllowedError" || name === "SecurityError") return "O navegador bloqueou a câmera e o microfone. Libere a permissão no cadeado da barra de endereço e entre de novo. Por enquanto você só assiste.";
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "Não encontrei câmera nem microfone neste aparelho. Você só assiste.";
+  if (name === "NotReadableError" || name === "AbortError") return "A câmera ou o microfone estão em uso por outro programa. Você só assiste.";
+  return "Não consegui abrir a câmera e o microfone. Você só assiste.";
 }
 
-/** Abre câmera + microfone; se faltar um dos dois, tenta só o que existe; se faltar tudo, devolve null (só assiste). */
+/** Opens camera + microphone; if one of the two is missing, tries only what exists; if everything is missing, returns null (just watches). */
 async function openMedia(): Promise<{ stream: MediaStream | null; error: string | null }> {
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-    return { stream: null, error: "Este navegador só libera câmera e microfone em páginas seguras (https) — você só assiste." };
+    return { stream: null, error: "Este navegador só libera câmera e microfone em páginas seguras (https). Você só assiste." };
   }
   const attempts: MediaStreamConstraints[] = [
     { audio: AUDIO_CONSTRAINTS, video: VIDEO_CONSTRAINTS },
@@ -93,7 +93,7 @@ async function openMedia(): Promise<{ stream: MediaStream | null; error: string 
       return { stream: await navigator.mediaDevices.getUserMedia(constraints), error: null };
     } catch (e) {
       firstError ??= e;
-      // Permissão negada vale pros dois: não adianta tentar de novo só com o áudio.
+      // Permission denied applies to both: there is no point trying again with audio only.
       if (e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "SecurityError")) break;
     }
   }
@@ -108,7 +108,7 @@ export function useCall(options: UseCallOptions): CallApi {
 
   const [peers, setPeers] = useState<Record<string, CallPeer>>({});
   const [engine] = useState(() => new CallEngine({ me: () => "", send: () => undefined, onPeers: setPeers }));
-  // Quem sou eu e como mando um sinal: ligado depois que as props existem (antes de qualquer sinal chegar).
+  // Who I am and how I send a signal: wired after the props exist (before any signal arrives).
   const { me, sendSignal, subscribe } = options;
   useEffect(() => {
     engine.bind(() => me, sendSignal);
@@ -154,7 +154,7 @@ export function useCall(options: UseCallOptions): CallApi {
     setError(null);
   }, [engine]);
 
-  // Microfone e câmera: o interruptor de cada um + a trava do microfone (quem faz a mímica não faz som).
+  // Microphone and camera: each one's switch + the microphone lock (whoever does the mime makes no sound).
   useEffect(() => {
     if (!localStream) return;
     const mic = micOn && !options.micLocked;
@@ -167,7 +167,7 @@ export function useCall(options: UseCallOptions): CallApi {
     engine.setQuality(options.highQuality);
   }, [engine, options.highQuality]);
 
-  // Quem saiu da mesa perde a conexão.
+  // Whoever left the table loses the connection.
   const peerKey = options.peers.join("|");
   useEffect(() => {
     engine.syncPeers(peerKey ? peerKey.split("|") : []);
@@ -175,7 +175,7 @@ export function useCall(options: UseCallOptions): CallApi {
 
   useEffect(() => subscribe((from, signal) => void engine.handle(from, signal)), [engine, subscribe]);
 
-  // Fechou a aba / saiu da sala: libera a câmera e avisa a mesa.
+  // Closed the tab / left the room: releases the camera and tells the table.
   useEffect(() => {
     const bye = () => {
       engine.leave(optsRef.current.peers);

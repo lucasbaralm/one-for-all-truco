@@ -3,18 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import { sfx } from "./sfx";
 
-// Barra com o tempo que falta. O prazo vem do servidor (relógio do servidor; `serverNow()` converte o relógio do
-// aparelho): assim a barra bate com o fim do tempo mesmo com o relógio do aparelho adiantado ou atrasado.
+// Bar with the time left. The deadline comes from the server (server clock; `serverNow()` converts the device
+// clock): this way the bar matches the end of time even with the device clock fast or slow.
 
 interface CountdownBarProps {
-  /** Quando acaba (relógio do servidor, ms). */
+  /** When it ends (server clock, ms). */
   deadline: number;
   serverNow: () => number;
-  /** Duração total da contagem. */
+  /** Total duration of the countdown. */
   totalMs: number;
-  /** Muda a cada fase/turno: reinicia a contagem. */
+  /** Changes every phase/turn: restarts the countdown. */
   turnKey: string;
-  /** Nos últimos segundos faz "tic" (só pra quem está na vez). */
+  /** In the last seconds it ticks (only for whoever's turn it is). */
   ticking?: boolean;
 }
 

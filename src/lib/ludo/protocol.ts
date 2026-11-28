@@ -1,7 +1,7 @@
-// Formato das mensagens trocadas com o room server do Ludo (party/ludo.ts).
-// Compartilhado entre cliente e servidor. Repare que NENHUMA mensagem carrega
-// "quem sou eu": o servidor usa a identidade verificada da conexão, então
-// ninguém consegue jogar pelo outro.
+// Format of the messages exchanged with the Ludo room server (party/ludo.ts).
+// Shared between client and server. Note that NO message carries
+// "who am I": the server uses the connection's verified identity, so
+// nobody can play for someone else.
 
 import type { BotLevel, LudoState } from "./engine";
 import type { LudoColor } from "./board";
@@ -29,12 +29,12 @@ import { REACTION_EMOJIS } from "../party-codes";
 
 export const LUDO_EMOJIS = REACTION_EMOJIS;
 
-// Códigos de fechamento da conexão: definidos em party-codes.ts (valem pra todos os jogos).
+// Connection close codes: defined in party-codes.ts (valid for all games).
 export { AUTH_UNAVAILABLE_CLOSE_CODE, KICKED_CLOSE_CODE, UNAUTHORIZED_CLOSE_CODE } from "../party-codes";
 
 export const LUDO_ERROR_LABEL: Record<string, string> = {
   room_full: "A sala está cheia.",
-  game_in_progress: "A partida já começou — você está assistindo.",
+  game_in_progress: "A partida já começou. Você está assistindo.",
   not_your_turn: "Não é a sua vez.",
   not_host: "Só o host pode fazer isso.",
   not_enough_players: "Precisa de pelo menos 2 jogadores.",

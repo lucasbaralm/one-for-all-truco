@@ -22,8 +22,8 @@ describe("anel do tabuleiro", () => {
     for (let i = 0; i < RING_SIZE; i++) {
       const a = RING[i];
       const b = RING[(i + 1) % RING_SIZE];
-      // Nas quinas internas da cruz o caminho dobra na diagonal (a casa do
-      // canto pertence ao bloco central) — passo de distância 1 em xadrez.
+      // On the inner corners of the cross the path bends diagonally (the corner
+      // square belongs to the central block): a step of distance 1 in chess terms.
       expect(Math.max(Math.abs(a.col - b.col), Math.abs(a.row - b.row))).toBe(1);
       if (a.col !== b.col && a.row !== b.row) diagonals++;
     }

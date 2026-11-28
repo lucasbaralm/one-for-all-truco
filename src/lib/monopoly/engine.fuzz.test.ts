@@ -29,10 +29,10 @@ import { HOTELS_TOTAL, HOUSES_TOTAL, getEdition, groupSquares, isOwnable } from 
 import { mulberry32 } from "../random";
 import { game } from "./testKit";
 
-// Fuzzer do motor: joga partidas inteiras escolhendo, a cada passo, uma ação ALEATÓRIA entre as que
-// `actionsFor` diz que são legais (e de vez em quando uma proposta de troca, uma desistência ou uma
-// ação ilegal de propósito). O que importa não é jogar bem, é que NENHUMA sequência de ações quebre
-// uma invariante do jogo. (Os bots têm a própria simulação em simulation.test.ts.)
+// Engine fuzzer: plays whole matches choosing, at each step, a RANDOM action among those that
+// `actionsFor` says are legal (and now and then a trade proposal, a quit or an
+// intentionally illegal action). What matters is not playing well, it is that NO sequence of actions breaks
+// a game invariant. (The bots have their own simulation in simulation.test.ts.)
 
 function ensure(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -65,7 +65,7 @@ function checkInvariants(s: MonoState, label: string) {
   const sup = supply(s);
   ensure(sup.houses >= 0 && sup.houses <= HOUSES_TOTAL && sup.hotels >= 0 && sup.hotels <= HOTELS_TOTAL, `${label}: estoque do banco ${JSON.stringify(sup)}`);
 
-  // Cartas conservadas: no baralho ou na mão de alguém (de prisão), nunca duplicadas nem sumidas.
+  // Cards conserved: in the deck or in someone's hand (jail), never duplicated or missing.
   for (const deck of ["chance", "chest"] as const) {
     const held = s.players.flatMap((p) => p.jailCards.filter((c) => c.deck === deck).map((c) => c.idx));
     const all = [...s.decks[deck], ...held].sort((a, b) => a - b);
@@ -91,10 +91,10 @@ function checkInvariants(s: MonoState, label: string) {
 }
 
 type Move = () => Result;
-/** legal = o motor TEM que aceitar; illegal = TEM que recusar sem mexer em nada; maybe = tanto faz (entrada aleatória). */
+/** legal = the engine MUST accept; illegal = MUST refuse without changing anything; maybe = either way (random input). */
 type Kind = "legal" | "illegal" | "maybe";
 
-/** Todas as jogadas legais agora (e quem as faz), mais algumas de propósito ilegais ou duvidosas. */
+/** All the legal moves now (and who makes them), plus a few intentionally illegal or dubious ones. */
 function movesFor(s: MonoState, rng: () => number): { who: string; move: Move; kind: Kind }[] {
   const out: { who: string; move: Move; kind: Kind }[] = [];
   const pick = <T,>(xs: T[]) => xs[Math.floor(rng() * xs.length)];
@@ -118,7 +118,7 @@ function movesFor(s: MonoState, rng: () => number): { who: string; move: Move; k
     if (a.cancelTrade) add(() => cancelTrade(s, p.id));
     for (const i of a.build) add(() => build(s, p.id, i));
     for (const i of a.sell) add(() => sellBuilding(s, p.id, i));
-    // hipotecar/tirar hipoteca em loop dominaria o sorteio sem explorar nada: entram só às vezes
+    // mortgaging/lifting the mortgage in a loop would dominate the draw without exploring anything: they only come in sometimes
     for (const i of a.mortgage) if (rng() < 0.25) add(() => mortgage(s, p.id, i));
     for (const i of a.unmortgage) if (rng() < 0.25) add(() => unmortgage(s, p.id, i));
     if (a.propose && rng() < 0.4) {
@@ -137,12 +137,12 @@ function movesFor(s: MonoState, rng: () => number): { who: string; move: Move; k
       );
     }
     if (a.resign && rng() < 0.002) add(() => forfeit(s, p.id));
-    // ilegais de propósito: o motor tem que RECUSAR sem mexer no estado
+    // intentionally illegal: the engine must REFUSE without touching the state
     if (!a.buy) add(() => buyProperty(s, p.id), "illegal");
     if (!a.endTurn) add(() => endTurn(s, p.id), "illegal");
     if (!a.roll) add(() => roll(s, p.id, rng), "illegal");
     if (!a.payDebt) add(() => payDebt(s, p.id, rng), "illegal");
-    // casa qualquer (inclusive fora do tabuleiro): pode ou não valer, mas nunca derruba o motor
+    // any square (including outside the board): may or may not be valid, but never brings the engine down
     const any = Math.floor(rng() * 50) - 5;
     add(() => build(s, p.id, any), "maybe");
     add(() => mortgage(s, p.id, any), "maybe");
@@ -153,13 +153,13 @@ function movesFor(s: MonoState, rng: () => number): { who: string; move: Move; k
 function playRandomGame(seed: number, edition: "monopoly" | "banco", limit: number, players: number, poor = false): { steps: number; over: boolean; bankrupts: number } {
   const rng = mulberry32(seed);
   let s = game({ edition, players: ["a", "b", "c", "d", "e", "f"].slice(0, players), limit });
-  // "poor": todo mundo começa quase sem dinheiro — aluguel, imposto e carta viram dívida e falência de verdade
+  // "poor": everyone starts almost with no money, so rent, tax and cards become real debt and bankruptcy
   if (poor) s = { ...s, players: s.players.map((p) => ({ ...p, cash: 150 + Math.floor(rng() * 150) })) };
   let steps = 0;
   const cap = limit ? 12_000 : 2_500;
   while (s.phase === "playing" && steps < cap) {
     const moves = movesFor(s, rng);
-    // prefere quem JÁ está sendo esperado (senão a partida quase nunca anda): a vez, o leilão, a troca
+    // prefers whoever is ALREADY being waited for (otherwise the match almost never moves): the turn, the auction, the trade
     const actor = s.trade ? s.trade.to : s.step === "auction" ? s.auction!.bidder : s.players[s.turn].id;
     const mine = moves.filter((m) => m.who === actor);
     const pool = rng() < 0.92 && mine.length ? mine : moves;
@@ -173,7 +173,7 @@ function playRandomGame(seed: number, edition: "monopoly" | "banco", limit: numb
       s = r.state;
     } else {
       ensure(m.kind !== "legal", `seed ${seed} passo ${steps}: ação legal recusada (${r.error}) por ${m.who}`);
-      // recusa não muda nada: o estado antigo continua exatamente igual
+      // a refusal changes nothing: the old state stays exactly the same
       ensure(JSON.stringify(before) === snapshot, `seed ${seed}: uma ação recusada alterou o estado`);
     }
     checkInvariants(s, `seed ${seed} passo ${steps}`);

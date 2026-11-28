@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 
 const RULES: { icon: string; title: string; text: string }[] = [
   { icon: "🎲", title: "Objetivo", text: "Leve as 4 peças da sua cor até a casa do centro antes de todo mundo." },
-  { icon: "6️⃣", title: "Sair da base", text: "Só um 6 tira uma peça da base. Tirou 6? Joga de novo — mas três 6 seguidos fazem você perder a vez." },
+  { icon: "6️⃣", title: "Sair da base", text: "Só um 6 tira uma peça da base. Tirou 6? Joga de novo, mas três 6 seguidos fazem você perder a vez." },
   { icon: "👣", title: "Andar", text: "A peça anda o número do dado, no sentido horário, e entra na sua reta colorida depois de dar a volta." },
   { icon: "💥", title: "Capturar", text: "Caiu em cima de uma peça adversária? Ela volta pra base e você joga de novo." },
   { icon: "⭐", title: "Casas seguras", text: "As casas de saída e as estrelas protegem: ninguém é capturado nelas." },

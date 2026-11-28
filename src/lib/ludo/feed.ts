@@ -1,16 +1,16 @@
-// O que vira linha no histórico do Ludo, a partir das mudanças entre dois
-// estados MOSTRADOS (os que a animação já tocou). Peça andando casa a casa não
-// entra — isso a tela já mostra; entra o que se perde fácil: o que cada um
-// rolou, tirar peça da base, capturas, chegadas em casa, quem caiu.
+// What becomes a line in the Ludo history, from the changes between two
+// SHOWN states (the ones the animation already played). A piece walking square by
+// square does not count (the screen already shows that); what counts is what is easy to lose: what each
+// player rolled, taking a piece out of the base, captures, arrivals home, who dropped.
 
 import type { FeedInput } from "@/lib/feed";
 import { FINISHED, IN_BASE, LudoColor } from "./board";
 import { LudoState, legalMoves } from "./engine";
 
 export interface FeedCtx {
-  /** Id de quem está olhando (vira "Você"). */
+  /** Id of whoever is looking (becomes "Você"). */
   me: string | null;
-  /** Cor CSS de cada cor do tabuleiro. */
+  /** CSS color of each board color. */
   hex: (color: LudoColor) => string;
 }
 
@@ -20,7 +20,7 @@ const colorOf = (s: LudoState, id: string, ctx: FeedCtx) => {
   return p ? ctx.hex(p.color) : undefined;
 };
 
-/** A rolada que acabou de ser mostrada (state.lastRoll). */
+/** The roll that was just shown (state.lastRoll). */
 export function describeRoll(state: LudoState, ctx: FeedCtx): FeedInput | null {
   const r = state.lastRoll;
   if (!r) return null;
@@ -28,11 +28,11 @@ export function describeRoll(state: LudoState, ctx: FeedCtx): FeedInput | null {
   const color = colorOf(state, r.playerId, ctx);
   if (r.forfeited) return { text: `🎲 ${name} tirou três 6 seguidos e perdeu a vez`, tone: "bad", color };
   const stuck = legalMoves(state).length === 0;
-  const text = `🎲 ${name} rolou ${r.value}${stuck ? " — sem jogada" : ""}`;
+  const text = `🎲 ${name} rolou ${r.value}${stuck ? ", sem jogada" : ""}`;
   return { text, tone: r.value === 6 ? "special" : "info", color };
 }
 
-/** A jogada que acabou de ser mostrada (state.lastMove): só o que merece registro. */
+/** The move that was just shown (state.lastMove): only what deserves a record. */
 export function describeMove(state: LudoState, ctx: FeedCtx): FeedInput[] {
   const m = state.lastMove;
   if (!m) return [];
@@ -56,7 +56,7 @@ export function describeMove(state: LudoState, ctx: FeedCtx): FeedInput[] {
   return out;
 }
 
-/** Quem caiu e quem voltou (o bot assume enquanto o humano está fora). */
+/** Who dropped and who came back (the bot takes over while the human is away). */
 export function describePresence(prev: LudoState, next: LudoState, ctx: FeedCtx): FeedInput[] {
   const out: FeedInput[] = [];
   for (const p of next.players) {
@@ -64,30 +64,30 @@ export function describePresence(prev: LudoState, next: LudoState, ctx: FeedCtx)
     const before = prev.players.find((x) => x.id === p.id);
     if (!before) continue;
     const color = ctx.hex(p.color);
-    if (before.connected && !p.connected) out.push({ text: `📡 ${p.name} desconectou — um bot assume`, tone: "bad", color });
+    if (before.connected && !p.connected) out.push({ text: `📡 ${p.name} desconectou. Um bot assume`, tone: "bad", color });
     else if (!before.connected && p.connected) out.push({ text: `📡 ${p.name} voltou pra partida`, tone: "good", color });
   }
   return out;
 }
 
 export interface FeedDiff {
-  /** Partida nova (ou lobby): a lista começa do zero. */
+  /** New match (or lobby): the list starts from zero. */
   reset: boolean;
   items: FeedInput[];
 }
 
-/** O que registrar ao passar do estado mostrado `prev` pro `next`. */
+/** What to record when going from the shown state `prev` to `next`. */
 export function diffLudo(prev: LudoState | null, next: LudoState, ctx: FeedCtx): FeedDiff {
   if (next.phase === "lobby") return { reset: true, items: [] };
-  // Primeira tela. Partida que ainda nem teve rolada é NOVA (no "contra bots" a tela já nasce com ela rodando,
-  // sem passar pelo lobby): anuncia. Já no meio (recarregou): não inventa histórico.
+  // First screen. A match that has not even had a roll yet is NEW (in "against bots" the screen is born with it running,
+  // without going through the lobby): announces it. Already in the middle (reloaded): does not invent history.
   const fresh = next.moveSeq === 0 && next.rollSeq === 0;
   if (!prev && !fresh) return { reset: true, items: [] };
   if (!prev || prev.phase === "lobby" || next.gameNumber !== prev.gameNumber) {
     const first = next.players[next.turn];
     return {
       reset: true,
-      items: first ? [{ text: `▶️ Partida começou — ${first.id === ctx.me ? "você começa" : `${first.name} começa`}`, tone: "info", color: ctx.hex(first.color) }] : [],
+      items: first ? [{ text: `▶️ Partida começou: ${first.id === ctx.me ? "você começa" : `${first.name} começa`}`, tone: "info", color: ctx.hex(first.color) }] : [],
     };
   }
   const items: FeedInput[] = [];

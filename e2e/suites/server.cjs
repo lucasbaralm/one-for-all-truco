@@ -1,6 +1,6 @@
-// Suíte "server": só o room server de verdade (WebSocket cru, sem navegador) — autenticação, isolamento entre
-// as duas edições, permissões (host, vez, etapa), entradas malucas e uma "maratona": várias salas de 4
-// pessoas jogando partidas inteiras ao mesmo tempo, sem uma única ação recusada.
+// "server" suite: only the real room server (raw WebSocket, no browser): authentication, isolation between
+// the two editions, permissions (host, turn, step), crazy inputs and a "marathon": several rooms of 4
+// people playing whole games at the same time, without a single refused action.
 
 const WebSocket = require("ws");
 const { PORTS, suite, check, rawPlayer, peek, sleep, waitFor } = require("../kit.cjs");
@@ -9,7 +9,7 @@ const { rawStep } = require("../driver.cjs");
 const rid = (p) => p + Math.random().toString(36).slice(2, 6).toUpperCase();
 const parties = ["monopoly", "banco"];
 
-/** Abre um socket, devolve o código de fechamento (ou "open" se ficou aberto). */
+/** Opens a socket, returns the close code (or "open" if it stayed open). */
 function openRaw(party, room, token, player) {
   return new Promise((resolve) => {
     const ws = new WebSocket(`ws://localhost:${PORTS.party}/parties/${party}/${room}?token=${token}&playerId=${player}`);
@@ -30,7 +30,7 @@ async function seat(room, party, names) {
   for (const n of names) {
     const p = rawPlayer(room, party, n);
     await p.opened;
-    await sleep(120); // o primeiro a entrar é o host: um de cada vez
+    await sleep(120); // the first to join is the host: one at a time
     ps.push(p);
   }
   return ps;
@@ -78,7 +78,7 @@ module.exports = async function server() {
     host.send({ type: "set_limit", limit: 20 });
     await sleep(200);
     check("duração válida passa e chega em todo mundo", p3.view.settings.limit === 20);
-    // lixo na rede: nada derruba a conexão
+    // garbage on the network: nothing brings the connection down
     host.ws.send("isto não é JSON");
     host.ws.send(JSON.stringify({ sem: "tipo" }));
     host.ws.send(JSON.stringify({ type: 42 }));
@@ -123,7 +123,7 @@ module.exports = async function server() {
     check("na minha vez, mas na etapa errada (ou com entrada lixo): tudo recusado sem derrubar nada", got2.length === 14 && cur.ws.readyState === WebSocket.OPEN, got2);
     check("o estado do jogo não mexeu com nenhuma tentativa ruim", cur.view.step === "roll" && cur.view.dice === null && cur.view.players.every((p) => p.cash === (isBR ? 2500 : 1500)));
 
-    // emoji só chega nos OUTROS, e só os da lista
+    // emoji only reaches the OTHERS, and only the ones in the list
     const cntBefore = [p2.messages, p3.messages];
     host.send({ type: "emoji", emoji: "🔥" });
     host.send({ type: "emoji", emoji: "💩" });
@@ -131,7 +131,7 @@ module.exports = async function server() {
     await sleep(300);
     check("reação válida chega nos outros; a inválida não", p2.messages === cntBefore[0] + 1 && p3.messages === cntBefore[1] + 1, [p2.messages - cntBefore[0], p3.messages - cntBefore[1]]);
 
-    // espectador: não senta (partida em andamento) e não consegue agir
+    // spectator: doesn't get a seat (game in progress) and can't act
     const [spec] = await seat(room, party, ["Zelador"]);
     await sleep(300);
     check("quem chega com a partida rolando só assiste (recebe 'partida em andamento')", spec.errors.includes("game_in_progress") && !spec.view.players.some((p) => p.id === "Zelador"));
@@ -142,7 +142,7 @@ module.exports = async function server() {
     check("o espectador não joga, não desiste e não expulsa", spec.errors.filter((e) => e !== "game_in_progress").every((e) => ["not_your_turn", "not_in_game", "not_host"].includes(e)) && host.view.players.every((p) => !p.bankrupt) && host.view.players.length === 3, spec.errors);
     spec.close();
 
-    // expulsar no meio da partida = desistência forçada
+    // kicking in the middle of the game = forced forfeit
     const closed = new Promise((resolve) => p3.ws.once("close", (c) => resolve(c)));
     host.send({ type: "kick", playerId: "Pedro" });
     const code2 = await Promise.race([closed, sleep(3000).then(() => "timeout")]);
@@ -152,7 +152,7 @@ module.exports = async function server() {
     p2.close();
   }
 
-  // ── a maratona
+  // ── the marathon
   suite("Servidor — maratona: salas jogando partidas inteiras ao mesmo tempo");
   const games = [];
   for (const party of parties) for (let i = 0; i < 3; i++) games.push({ party, room: rid("G"), n: 2 + ((i + (party === "banco" ? 1 : 0)) % 4) });
@@ -183,7 +183,7 @@ module.exports = async function server() {
         let acted = false;
         for (const p of ps) {
           if (!p.view || p.view.phase !== "playing") continue;
-          // espera o servidor reagir à última ação antes de mandar outra (senão a 2ª chegaria "velha" e seria recusada)
+          // waits for the server to react to the last action before sending another (otherwise the 2nd would arrive "stale" and be refused)
           if (p.sentSeq === p.view.eventSeq && Date.now() - (p.sentAt || 0) < 2000) continue;
           if (rawStep(p, rng, { acceptTrade: 0.5 })) {
             p.sentSeq = p.view.eventSeq;

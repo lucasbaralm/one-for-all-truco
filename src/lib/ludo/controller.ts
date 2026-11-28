@@ -1,8 +1,8 @@
-// Controlador de uma partida de Ludo: guarda o LudoState, aplica as ações
-// dos jogadores (checando permissões) e dirige tudo que acontece "sozinho" —
-// bots rolando/jogando, passar a vez quando não há jogada, jogar por quem
-// caiu da conexão. Roda tanto no room server (party/ludo.ts) quanto no
-// navegador (modo local contra bots), com os mesmos tempos e as mesmas regras.
+// Controller for a Ludo match: holds the LudoState, applies the players'
+// actions (checking permissions) and drives everything that happens "by itself":
+// bots rolling/playing, passing the turn when there is no move, playing for whoever
+// dropped the connection. It runs both on the room server (party/ludo.ts) and in the
+// browser (local mode against bots), with the same timings and the same rules.
 
 import { chooseBotMove } from "./bot";
 import {
@@ -40,7 +40,7 @@ interface AutoAction {
 
 const between = (rng: Rng, min: number, max: number) => min + rng() * (max - min);
 
-/** O que o jogo faz sozinho a seguir, dado o estado atual (null = espera um humano). */
+/** What the game does by itself next, given the current state (null = waits for a human). */
 export function nextAutoAction(state: LudoState, rng: Rng = Math.random): AutoAction | null {
   const player = currentPlayer(state);
   if (!player) return null;
@@ -78,7 +78,7 @@ export function nextAutoAction(state: LudoState, rng: Rng = Math.random): AutoAc
       if (piece === null) return null;
       return { delayMs: TIMING.DISCONNECTED_MS, actorId: player.id, message: { type: "move", piece } };
     }
-    // Só uma jogada que faça diferença: não há o que decidir, joga direto.
+    // Only a move that makes a difference: there is nothing to decide, plays straight away.
     const distinct = distinctMoves(moves);
     if (distinct.length === 1) {
       return { delayMs: TIMING.AUTO_SINGLE_MS, actorId: player.id, message: { type: "move", piece: distinct[0].piece } };
@@ -89,17 +89,13 @@ export function nextAutoAction(state: LudoState, rng: Rng = Math.random): AutoAc
 
 export interface LudoControllerOptions {
   rng?: Rng;
-  /** Chamado depois de toda mudança de estado (ação de jogador ou automática). */
+  /** Called after every state change (player or automatic action). */
   onChange?: (state: LudoState) => void;
-  /** Chamado quando o host expulsa alguém (o servidor fecha a conexão dele). */
+  /** Called when the host kicks someone (the server closes their connection). */
   onKick?: (playerId: string) => void;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
-  /**
-   * Divide todas as esperas automáticas (bots, passar a vez, animações). Só
-   * pra teste ponta a ponta: uma partida inteira cai de ~15 min pra minutos.
-   * Em produção fica em 1.
-   */
+  /**\n   * Divides all automatic waits (bots, passing the turn, animations). Only\n   * for end-to-end tests: a whole match drops from ~15 min to a few minutes.\n   * In production it stays at 1.\n   */
   speed?: number;
 }
 
@@ -124,14 +120,14 @@ export class LudoController {
     this.speed = opts.speed && opts.speed > 0 ? opts.speed : 1;
   }
 
-  /** Pausa/retoma as jogadas automáticas (o servidor pausa sem ninguém conectado). */
+  /** Pauses/resumes the automatic moves (the server pauses with nobody connected). */
   setPaused(paused: boolean) {
     if (this.paused === paused) return;
     this.paused = paused;
     this.reschedule(0);
   }
 
-  /** Retoma depois de carregar um estado salvo. */
+  /** Resumes after loading a saved state. */
   resume() {
     this.reschedule(0);
   }
@@ -145,12 +141,12 @@ export class LudoController {
     if (next !== this.state) this.commit(next, 0);
   }
 
-  /** Remove da sala (lobby) ou marca desconectado (partida rolando). */
+  /** Removes from the room (lobby) or marks as disconnected (running match). */
   leave(playerId: string) {
     this.commit(removePlayer(this.state, playerId), 0);
   }
 
-  /** Aplica uma mensagem de um jogador já autenticado. */
+  /** Applies a message from an already authenticated player. */
   dispatch(actorId: string, message: LudoClientMessage): Result {
     const s = this.state;
     const isHost = s.hostId === actorId;
@@ -161,8 +157,8 @@ export class LudoController {
 
     switch (message.type) {
       case "join": {
-        // Sala que já acabou e ficou vazia (ninguém humano conectado): quem
-        // chega depois recomeça no lobby em vez de só assistir a um fim de jogo velho.
+        // A room that already ended and was left empty (no human connected): whoever
+        // arrives later restarts in the lobby instead of just watching an old game over.
         const stale =
           s.phase === "game_over" &&
           !s.players.some((p) => p.id === actorId) &&
@@ -230,7 +226,7 @@ export class LudoController {
         }
         break;
       case "emoji":
-        // efêmero: quem repassa é o servidor, o jogo não muda
+        // ephemeral: the server relays it, the game does not change
         return { ok: true, state: s };
       default:
         result = { ok: false, error: "unknown_message" };
@@ -253,10 +249,10 @@ export class LudoController {
     }
   }
 
-  // Toda mudança de estado cancela o timer anterior e agenda a próxima ação
-  // automática (se houver) — então nunca sobra uma jogada "velha" pendente.
-  // `settleMs` dá tempo do cliente terminar a animação da ação que acabou
-  // de acontecer antes de o jogo seguir sozinho.
+  // Every state change cancels the previous timer and schedules the next automatic
+  // action (if any), so a stale pending move never lingers.
+  // `settleMs` gives the client time to finish the animation of the action that
+  // just happened before the game carries on by itself.
   private reschedule(settleMs: number) {
     this.cancelTimer();
     if (this.paused) return;

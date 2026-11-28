@@ -20,7 +20,7 @@ function setup(seed = 1) {
   return { ctl, clock, changes, kicked };
 }
 
-/** Sala com `names` (o 1º é o host e escolhe a 1ª palavra), na fase de escolha. */
+/** Room with `names` (the 1st is the host and chooses the 1st word), in the choosing phase. */
 function started(names = ["ana", "bia", "caio"], rounds = 3) {
   const kit = setup();
   for (const n of names) kit.ctl.dispatch(n, { type: "join", name: n.toUpperCase() });
@@ -29,7 +29,7 @@ function started(names = ["ana", "bia", "caio"], rounds = 3) {
   return kit;
 }
 
-/** Igual a `started`, mas a ana já escolheu a palavra (padrão: GATO) e a vez é da bia. */
+/** Same as `started`, but ana already chose the word (default: GATO) and the turn is bia's. */
 function playing(word = "GATO", names = ["ana", "bia", "caio"], rounds = 3) {
   const kit = started(names, rounds);
   kit.ctl.dispatch(names[0], { type: "choose_word", word });
@@ -92,7 +92,7 @@ describe("mensagens de jogo", () => {
     expect(ctl.state.phase).toBe("playing");
     expect(ctl.state.round!.word).toBe("GATO");
     expect(currentPlayer(ctl.state)!.id).toBe("bia");
-    // o escolhedor não chuta
+    // the chooser does not guess
     expect(ctl.dispatch("ana", { type: "guess", letter: "A" })).toEqual({ ok: false, error: "not_your_turn" });
     expect(ctl.dispatch("bia", { type: "guess", letter: "A" }).ok).toBe(true);
   });
@@ -114,7 +114,7 @@ describe("tempo de escolher a palavra", () => {
     const { ctl, clock } = started();
     clock.advance(5000);
     ctl.dispatch("ana", { type: "choose_word", word: "gato" });
-    clock.advance(TIMING.CHOOSE_MS); // passaria do prazo da escolha — mas já escolheu
+    clock.advance(TIMING.CHOOSE_MS); // would be past the choice deadline, but already chose
     expect(ctl.state.roundNo).toBe(1);
     expect(ctl.state.phase).toBe("playing");
   });
@@ -155,7 +155,7 @@ describe("tempo da vez de chutar", () => {
     clock.advance(2000);
     ctl.dispatch("bia", { type: "guess", letter: "Z" });
     expect(currentPlayer(ctl.state)!.id).toBe("caio");
-    clock.advance(TIMING.TURN_MS - 1000); // antes do prazo do caio (que começou aos 2 s)
+    clock.advance(TIMING.TURN_MS - 1000); // before the deadline of the one who dropped (which started at 2 s)
     expect(ctl.state.round!.guesses.filter((g) => g.auto)).toHaveLength(0);
     clock.advance(1500);
     expect(ctl.state.round!.guesses.filter((g) => g.auto && g.by === "caio")).toHaveLength(1);
@@ -185,7 +185,7 @@ describe("quem caiu da conexão", () => {
     expect(clock.pending()).toBe(0);
     ctl.setConnected("caio", true);
     clock.advance(TIMING.DISCONNECTED_MS + 600);
-    // a vez foi parar numa pessoa conectada
+    // the turn ended up on a connected person
     expect(currentPlayer(ctl.state)!.connected).toBe(true);
     expect(currentPlayer(ctl.state)!.id).toBe("caio");
   });

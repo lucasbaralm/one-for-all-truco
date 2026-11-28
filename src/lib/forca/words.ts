@@ -1,22 +1,22 @@
-// Texto da Forca: as palavras agora são digitadas por quem escolhe a rodada (sem lista nem
-// categoria — a dica é falada na call). Aqui ficam as peças de texto: tirar o acento, aceitar
-// só letras e espaços e montar a palavra/frase da rodada.
+// Forca text: the words are now typed by whoever chooses the round (no list or
+// category; the hint is spoken on the call). Here live the text pieces: removing the accent, accepting
+// only letters and spaces and building the round's word/phrase.
 //
-// O jogo compara as letras SEM acento: chutar "A" revela o "Ã" de AVIÃO.
+// The game compares letters WITHOUT accent: guessing "A" reveals the "Ã" in AVIÃO.
 
 export const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-/** Letras mais comuns em português, da mais pra menos frequente (o chute automático do tempo esgotado). */
+/** Most common letters in Portuguese, from most to least frequent (the automatic guess when time runs out). */
 export const LETTER_ORDER = "AEOSRIDNMTCULPVGQBFHZJXKWY";
 
-/** Mínimo de letras da palavra/frase e máximo de caracteres (contando os espaços). */
+/** Minimum letters of the word/phrase and maximum characters (counting spaces). */
 export const MIN_WORD_LETTERS = 2;
 export const MAX_WORD_CHARS = 30;
 
-/** Os acentos, depois do normalize("NFD"): marcas combinantes U+0300 a U+036F. */
+/** The accents, after normalize("NFD"): combining marks U+0300 to U+036F. */
 const COMBINING_MARKS = new RegExp(`[${String.fromCharCode(0x300)}-${String.fromCharCode(0x36f)}]`, "g");
 
-/** "avião" → "AVIAO": maiúsculas, sem acento, só A–Z (o resto é descartado). */
+/** "avião" → "AVIAO": uppercase, no accent, only A to Z (the rest is discarded). */
 export function normalize(text: string): string {
   return text
     .normalize("NFD")
@@ -26,16 +26,16 @@ export function normalize(text: string): string {
 }
 
 export interface ParsedWord {
-  /** Como aparece na tela: maiúsculas, COM acento, espaços simples entre as palavras. */
+  /** How it shows on screen: uppercase, WITH accent, single spaces between the words. */
   word: string;
-  /** Uma letra A–Z (sem acento) por caractere de `word`, e " " nos espaços — alinhada com `word`. */
+  /** One letter A to Z (no accent) per character of `word`, and " " at spaces, aligned with `word`. */
   norm: string;
 }
 
 /**
- * Lê o que o escolhedor digitou. Só vale letras e espaços (acentos ficam); qualquer outro
- * caractere (número, hífen, símbolo) recusa a palavra, em vez de mudar o que ele quis dizer.
- * Devolve null se não presta (poucas letras, comprida demais, caractere estranho).
+ * Reads what the chooser typed. Only letters and spaces count (accents stay); any other
+ * character (number, hyphen, symbol) rejects the word, instead of changing what they meant.
+ * Returns null if it is no good (too few letters, too long, strange character).
  */
 export function parseWord(raw: string): ParsedWord | null {
   if (typeof raw !== "string") return null;

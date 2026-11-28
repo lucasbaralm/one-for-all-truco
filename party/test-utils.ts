@@ -1,9 +1,9 @@
 import { vi } from "vitest";
 import type { Conn, ConnContext, RoomHandler, RoomPort } from "./room-types";
 
-// Utilidades pros testes dos room servers: uma sala "de mentira" (só o que o
-// GameRoom usa) e um Supabase "de mentira" (token "user:<nome>" vira o usuário
-// <nome>). Não é um arquivo de teste — é importado por party/*.test.ts.
+// Utilities for the room server tests: a "fake" room (only what
+// GameRoom uses) and a "fake" Supabase (token "user:<name>" becomes the user
+// <name>). Not a test file, it is imported by party/*.test.ts.
 
 export class FakeConn {
   state: { username?: string } | null = null;
@@ -19,7 +19,7 @@ export class FakeConn {
   close(code: number, reason: string) {
     this.closed.push([code, reason]);
   }
-  /** A última mensagem de um tipo (ex.: "state") que o servidor mandou pra essa conexão. */
+  /** The last message of a type (e.g. "state") that the server sent to this connection. */
   last<T = unknown>(type: string): T | undefined {
     return this.sent.filter((m) => m.type === type).pop() as T | undefined;
   }
@@ -60,16 +60,16 @@ export function makeHarness<R extends RoomHandler>(
 }
 
 export interface SupabaseStubOptions {
-  /** Linhas da tabela rooms (Fodinha guarda o estado da partida lá): id da sala → state. */
+  /** Rows of the rooms table (Fodinha keeps the game state there): room id → state. */
   roomRows?: Record<string, unknown>;
-  /** Cada upsert em rooms cai aqui. */
+  /** Each upsert into rooms lands here. */
   roomWrites?: unknown[];
 }
 
 /**
- * Troca o fetch global por um Supabase de mentira: token "user:<nome>" vira o
- * usuário <nome>; gravações em match_history caem em `history`; a tabela rooms
- * (só a Fodinha usa) lê de `roomRows` e grava em `roomWrites`.
+ * Replaces the global fetch with a fake Supabase: token "user:<name>" becomes the
+ * user <name>; writes to match_history land in `history`; the rooms table
+ * (only Fodinha uses it) is read from `roomRows` and written to `roomWrites`.
  */
 export function stubSupabase(history: unknown[], opts: SupabaseStubOptions = {}) {
   vi.stubGlobal(

@@ -1,8 +1,8 @@
-// Suíte "layout": a tela do jogo em vários tamanhos REAIS de área útil (monitor com barra do Windows, meia
-// tela, celular com barras do navegador, celular na horizontal), em cada etapa da partida. Em vez de olhar o
-// olho: mede o DOM — nada vaza pro lado, o tabuleiro é quadrado e inteiro na tela, as peças ficam dentro dele,
-// os painéis não se sobrepõem ao tabuleiro, o botão principal está VISÍVEL e ALCANÇÁVEL (elementFromPoint).
-// Salva um PNG de cada combinação em e2e/out/.
+// "layout" suite: the game screen at several REAL usable-area sizes (monitor with the Windows bar, half
+// screen, phone with browser bars, phone in landscape), at each step of the game. Instead of eyeballing it,
+// it measures the DOM: nothing overflows sideways, the board is square and fully on screen, the pieces stay inside it,
+// the panels don't overlap the board, the main button is VISIBLE and REACHABLE (elementFromPoint).
+// Saves a PNG of each combination in e2e/out/.
 
 const { BASE, suite, check, newUser, waitSel, sleep, shot } = require("../kit.cjs");
 const { uiPlayUntil, present, click, screen } = require("../driver.cjs");
@@ -20,7 +20,7 @@ const VIEWPORTS = [
 
 const rid = () => "L" + Math.random().toString(36).slice(2, 6).toUpperCase();
 
-/** Mede tudo de uma vez dentro da página. */
+/** Measures everything at once inside the page. */
 function measure(page) {
   return page.evaluate(() => {
     const rect = (el) => {
@@ -75,13 +75,13 @@ module.exports = async function layout({ browser }, edition = "monopoly") {
   for (const vp of VIEWPORTS) {
     suite(`Layout ${vp.name} (${edition})`);
     await page.setViewport({ width: vp.w, height: vp.h, isMobile: !!vp.mobile, hasTouch: !!vp.mobile, deviceScaleFactor: vp.mobile ? 2 : 1 });
-    // uma sala (partida) nova por tamanho de tela: a anterior pode ter acabado ou falido a pessoa
+    // a new room (game) per screen size: the previous one may have ended or bankrupted the person
     await page.goto(`${BASE}/${edition}/${rid()}?bots=3&level=easy&limit=40`, { waitUntil: "domcontentloaded" });
     await waitSel(page, "[data-mono-game]", 60000);
     await sleep(500);
 
     for (const state of ["roll", "buy"]) {
-      // espera a etapa (jogando pela tela até lá)
+      // waits for the step (playing through the screen until then)
       const r = await uiPlayUntil(page, {
         timeoutMs: 120000,
         every: 30,
@@ -110,7 +110,7 @@ module.exports = async function layout({ browser }, edition = "monopoly") {
       await shot(page, `${edition}-layout-${vp.name}-${state}.png`);
     }
 
-    // diálogo de propriedades e de troca cabem na tela
+    // properties and trade dialogs fit on the screen
     if (await click(page, "[data-mono-open-assets]")) {
       await sleep(400);
       const d = await page.evaluate(() => {

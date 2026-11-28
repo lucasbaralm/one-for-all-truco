@@ -45,7 +45,7 @@ describe("tolerância a erro de digitação", () => {
     expect(editDistance("kitten", "sitting", 5)).toBe(3);
     expect(editDistance("abc", "abc", 2)).toBe(0);
     expect(editDistance("abc", "abd", 2)).toBe(1);
-    expect(editDistance("abc", "abcdef", 2)).toBe(3); // diferença de tamanho já passa do limite
+    expect(editDistance("abc", "abcdef", 2)).toBe(3); // the length difference already exceeds the limit
     expect(editDistance("aaaaaa", "bbbbbb", 2)).toBeGreaterThan(2);
   });
 });
@@ -65,10 +65,10 @@ describe("matchesTitle", () => {
 
   it("perdoa um errinho nos títulos médios e dois nos longos", () => {
     expect(matchesTitle("blinding lights", "Blinding Lights")).toBe(true);
-    expect(matchesTitle("blindin lights", "Blinding Lights")).toBe(true); // 1 letra a menos
-    expect(matchesTitle("blindin lihts", "Blinding Lights")).toBe(true); // 2 erros num título de 14 letras
+    expect(matchesTitle("blindin lights", "Blinding Lights")).toBe(true); // 1 letter fewer
+    expect(matchesTitle("blindin lihts", "Blinding Lights")).toBe(true); // 2 errors in a 14-letter title
     expect(matchesTitle("blindin lihts!!", "Blinding Lights")).toBe(true);
-    expect(matchesTitle("blind lights", "Blinding Lights")).toBe(false); // 3 de diferença
+    expect(matchesTitle("blind lights", "Blinding Lights")).toBe(false); // 3 apart
     expect(matchesTitle("billie jean", "Billie Jean")).toBe(true);
     expect(matchesTitle("bilie jean", "Billie Jean")).toBe(true);
   });

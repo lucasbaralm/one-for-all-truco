@@ -55,7 +55,7 @@ describe("Cloudflare Realtime TURN", () => {
       vi.fn(async () => json({ error: "no" }, 403)),
       vi.fn(async () => { throw new Error("rede"); }),
       vi.fn(async () => json({ iceServers: [] })),
-      vi.fn(async () => json({ iceServers: [{ urls: ["stun:so-stun:3478"] }] })), // sem nenhum turn: não é retransmissão
+      vi.fn(async () => json({ iceServers: [{ urls: ["stun:so-stun:3478"] }] })), // no turn at all: it is not a relay
     ]) {
       expect(await buildIceServers(CF, fetchFn as unknown as typeof fetch)).toEqual({ iceServers: STUN_SERVERS, relay: false });
     }

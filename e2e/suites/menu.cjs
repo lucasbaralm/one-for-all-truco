@@ -1,5 +1,5 @@
-// Suíte "menu": o menu de jogos, o lobby de cada edição (jogar contra bots / criar / entrar / regras)
-// e o seletor de temas. Só precisa do Next e do Supabase de mentira (nenhuma sala é aberta).
+// "menu" suite: the games menu, the lobby of each edition (play against bots / create / join / rules)
+// and the theme picker. Only needs Next and the fake Supabase (no room is opened).
 
 const { BASE, suite, check, newUser, waitSel, clickSel, sleep, shot } = require("../kit.cjs");
 
@@ -14,14 +14,14 @@ module.exports = async function menu({ browser }) {
 
   const cards = await page.$$eval('a[href^="/lobby/"]', (as) => as.map((a) => ({ href: a.getAttribute("href"), text: a.textContent })));
   const hrefs = cards.map((c) => c.href);
-  check("o menu tem os 8 jogos", cards.length >= 8 && ["fodinha", "ludo", "dobble", "uno", "forca", "mimica", "monopoly", "banco"].every((g) => hrefs.includes(`/lobby/${g}`)), hrefs);
+  check("o menu tem os 10 jogos", cards.length >= 10 && ["fodinha", "ludo", "dobble", "uno", "forca", "mimica", "monopoly", "banco", "domino", "adedonha"].every((g) => hrefs.includes(`/lobby/${g}`)), hrefs);
   const mono = cards.find((c) => c.href === "/lobby/monopoly");
   const banco = cards.find((c) => c.href === "/lobby/banco");
-  check("cartão do Monopoly tem título, resumo e chips", /Monopoly/.test(mono.text) && /leilões|falência/i.test(mono.text) && /2–6 jogadores/.test(mono.text) && /Contra bots/.test(mono.text), mono.text);
+  check("cartão do Monopoly tem título, resumo e chips", /Monopoly/.test(mono.text) && /leilões|falência/i.test(mono.text) && /2 a 6 jogadores/.test(mono.text) && /Contra bots/.test(mono.text), mono.text);
   check("cartão do Banco Imobiliário tem título, resumo e chips", /Banco Imobiliário/.test(banco.text) && /Sorte ou Revés/.test(banco.text) && /Online/.test(banco.text), banco.text);
   const arts = await page.$$eval('a[href="/lobby/monopoly"] svg, a[href="/lobby/banco"] svg', (s) => s.length);
   check("os dois cartões têm a arte do tabuleiro", arts >= 2, arts);
-  await sleep(1800); // os cartões entram com animação
+  await sleep(1800); // the cards enter with an animation
   await shot(page, "menu-principal.png", { fullPage: true });
 
   for (const edition of ["monopoly", "banco"]) {
@@ -38,7 +38,7 @@ module.exports = async function menu({ browser }) {
     const durations = await page.$$eval("[data-mono-duration]", (b) => b.map((x) => x.textContent.trim()));
     check("durações: até a falência, 20 e 40 rodadas", durations.length === 3 && /falência/.test(durations[0]) && /20 rodadas/.test(durations[1]) && /40 rodadas/.test(durations[2]), durations);
 
-    // monta o jogo contra bots
+    // sets up the game against bots
     await clickSel(page, '[data-mono-bots="4"]');
     check("o botão mostra quantos bots", /Jogar contra 4 bots/.test(await page.$eval("[data-mono-play-bots]", (b) => b.textContent)));
     await clickSel(page, '[data-mono-bots="1"]');
@@ -49,7 +49,7 @@ module.exports = async function menu({ browser }) {
     await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 30000 }), clickSel(page, "[data-mono-play-bots]")]);
     check("'Jogar contra bots' leva pra sala com ?bots&level&limit", new RegExp(`/${edition}/[A-Z]{6}\\?bots=4&level=hard&limit=20$`).test(page.url()), page.url());
 
-    // padrão: 3 bots, médio, 40 rodadas; escolhendo "até a falência" some o limit
+    // default: 3 bots, medium, 40 rounds; choosing "until bankruptcy" removes the limit
     await page.goto(`${BASE}/lobby/${edition}`, { waitUntil: "domcontentloaded" });
     await waitSel(page, "[data-mono-play-bots]");
     await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 30000 }), clickSel(page, "[data-mono-play-bots]")]);
@@ -60,7 +60,7 @@ module.exports = async function menu({ browser }) {
     await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 30000 }), clickSel(page, "[data-mono-play-bots]")]);
     check("'até a falência' não manda limit", new RegExp(`/${edition}/[A-Z]{6}\\?bots=3&level=medium$`).test(page.url()), page.url());
 
-    // criar e entrar por código
+    // create and join by code
     await page.goto(`${BASE}/lobby/${edition}`, { waitUntil: "domcontentloaded" });
     await waitSel(page, "[data-mono-create-room]");
     await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 30000 }), clickSel(page, "[data-mono-create-room]")]);
@@ -80,12 +80,12 @@ module.exports = async function menu({ browser }) {
   }
   await shot(page, "lobby-banco.png").catch(() => {});
 
-  // parâmetros estranhos na URL não derrubam a sala (viram o padrão)
+  // odd URL parameters don't bring the room down (they become the default)
   suite("Sala: URL com parâmetros ruins");
   await page.goto(`${BASE}/monopoly/ZZZZ?bots=999&level=godlike&limit=7`, { waitUntil: "domcontentloaded" });
   check("a página abre mesmo assim", !(await page.evaluate(() => /Application error|404/.test(document.body.innerText))));
 
-  // ── temas ───────────────────────────────────────────────────────────────
+  // ── themes ──────────────────────────────────────────────────────────────
   suite("Seletor de temas");
   await page.goto(`${BASE}/lobby`, { waitUntil: "domcontentloaded" });
   await waitSel(page, 'a[href="/lobby/monopoly"]');
@@ -117,7 +117,7 @@ module.exports = async function menu({ browser }) {
     await sleep(400);
     const kept = await page.evaluate(() => localStorage.getItem("fodinha_theme"));
     check("o tema escolhido sobrevive ao recarregar", kept === "neon", kept);
-    // volta ao padrão pra não influenciar as outras suítes
+    // goes back to the default so it doesn't influence the other suites
     await page.evaluate(() => localStorage.setItem("fodinha_theme", "aquarium"));
   }
   check("nenhum erro de JavaScript nas telas do menu", u.errors.filter((e) => !/Failed to load resource|favicon|WebSocket|ERR_/.test(e)).length === 0, u.errors.slice(0, 4));

@@ -6,11 +6,11 @@ import type { Card as GameCard } from "@/lib/game/rules";
 import { PlayingCard } from "./PlayingCard";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// HAND CARD — uma carta arrastável na minha mão. Arrastar e soltar em cima da
-// mesa (tableDropRef) joga a carta de verdade; soltar em qualquer outro lugar
-// só reorganiza a mão (reordena pra posição mais próxima de onde caiu). Um
-// toque sem arrastar não faz nada — de propósito, pra não jogar sem querer
-// enquanto só se está tentando reorganizar.
+// HAND CARD: a draggable card in my hand. Dropping it onto the
+// table (tableDropRef) actually plays the card; dropping anywhere else
+// just reorganizes the hand (reorders to the position closest to where it landed). A
+// tap without dragging does nothing, on purpose, so you don't play by accident
+// while just trying to reorganize.
 // ─────────────────────────────────────────────────────────────────────────────
 export function HandCard({
   cardKey,
@@ -54,9 +54,9 @@ export function HandCard({
       dragSnapToOrigin
       dragElastic={0.15}
       dragMomentum={false}
-      // Leque de verdade: cada carta gira em torno de um pivô abaixo da mão
-      // (transformOrigin), não do próprio centro — daí o leque abrir "pra
-      // cima" com as pontas girando pra fora, igual um baralho na mão.
+      // A real fan: each card rotates around a pivot below the hand
+      // (transformOrigin), not its own center, so the fan opens "upwards"
+      // with the tips rotating outward, like a deck held in the hand.
       animate={{ rotate: fanAngle }}
       whileHover={isMyTurn && !dragging ? { y: -24, zIndex: 50 } : {}}
       whileDrag={{ scale: 1.14, zIndex: 100, rotate: 0, boxShadow: "0 22px 36px rgba(0,0,0,0.55)" }}

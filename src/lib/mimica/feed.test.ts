@@ -36,13 +36,13 @@ describe("describeMimicaEvents", () => {
     expect(texts(solved)).toEqual(["🎉 Você acertou “Lapada Dela”: +15 pontos", "🎭 A ganhou +10 pela mímica"]);
     expect(solved[0].tone).toBe("good");
 
-    expect(texts(describeMimicaEvents(scene, [{ t: "timeout", title: "Lapada Dela", artist: "Grupo Menos É Mais" }], { me: "b" }))).toEqual(["⏰ Acabou o tempo — era “Lapada Dela” (Grupo Menos É Mais)"]);
+    expect(texts(describeMimicaEvents(scene, [{ t: "timeout", title: "Lapada Dela", artist: "Grupo Menos É Mais" }], { me: "b" }))).toEqual(["⏰ Acabou o tempo, era “Lapada Dela” (Grupo Menos É Mais)"]);
     expect(texts(describeMimicaEvents(scene, [{ t: "timeout", title: "Lapada Dela", artist: "x", gaveUp: true }], { me: "b" }))[0]).toMatch(/^⏰ Desistiram/);
   });
 
   it("não inventa o título quando o evento chega sem ele", () => {
     expect(texts(describeMimicaEvents(scene, [{ t: "timeout", title: "", artist: "" }], { me: "b" }))).toEqual(["⏰ Acabou o tempo"]);
-    expect(texts(describeMimicaEvents(scene, [{ t: "skipped", p: "a", title: null, artist: null }], { me: "b" }))).toEqual(["📡 A está fora — a mímica foi pulada"]);
+    expect(texts(describeMimicaEvents(scene, [{ t: "skipped", p: "a", title: null, artist: null }], { me: "b" }))).toEqual(["📡 A está fora. A mímica foi pulada"]);
   });
 });
 
@@ -54,7 +54,7 @@ describe("diffMimica", () => {
   it("primeira tela de uma partida nova anuncia; reconexão no meio não inventa histórico", () => {
     const fresh = diffMimica(null, view(picking()), { me: "b" });
     expect(fresh.reset).toBe(true);
-    expect(texts(fresh.items)).toEqual(["▶️ Partida começou — 6 mímicas", "🎭 Mímica 1: A vai fazer"]);
+    expect(texts(fresh.items)).toEqual(["▶️ Partida começou: 6 mímicas", "🎭 Mímica 1: A vai fazer"]);
     expect(diffMimica(null, view(miming()), { me: "b" })).toEqual({ reset: true, items: [] });
   });
 
@@ -80,6 +80,6 @@ describe("diffMimica", () => {
   it("o tempo esgotado entra com o título já revelado", () => {
     const prev = view(miming({ title: "Lapada Dela" }));
     const next = view(must(timeoutMime(miming({ title: "Lapada Dela" }))).state);
-    expect(texts(diffMimica(prev, next, { me: "b" }).items)).toEqual(["⏰ Acabou o tempo — era “Lapada Dela” (Grupo Menos É Mais)"]);
+    expect(texts(diffMimica(prev, next, { me: "b" }).items)).toEqual(["⏰ Acabou o tempo, era “Lapada Dela” (Grupo Menos É Mais)"]);
   });
 });

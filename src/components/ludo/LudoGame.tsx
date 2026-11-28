@@ -24,9 +24,9 @@ import { useLudoAnimator } from "./useLudoAnimator";
 import { useLudoFeed } from "./useLudoFeed";
 import { FloatingEmoji, LudoSession, isSoloVsBots } from "./useLudoSession";
 
-// ── Painel de jogador ───────────────────────────────────────────────────────
+// ── Player panel ───────────────────────────────────────────────────────
 
-// Uma barrinha por peça: enche conforme ela anda (acompanha a animação do tabuleiro) e acende ao chegar em casa.
+// One small bar per piece: it fills as the piece moves (follows the board animation) and lights up on reaching home.
 function PieceBars({ progress, color }: { progress: number[]; color: (typeof LUDO_COLORS)[keyof typeof LUDO_COLORS] }) {
   return (
     <div className="flex items-center gap-1">
@@ -60,7 +60,7 @@ function PlayerPanel({
   children,
 }: {
   player: LudoPlayer;
-  /** Progresso de cada peça como está desenhado agora (acompanha a animação). */
+  /** Progress of each piece as drawn right now (follows the animation). */
   progress: number[];
   area: string;
   active: boolean;
@@ -120,7 +120,7 @@ function PlayerPanel({
             {isMe && <span className="ml-1 font-semibold text-zinc-400">(você)</span>}
           </p>
           <p className="truncate text-[0.65rem] leading-tight text-zinc-400 sm:text-xs">
-            {player.bot ? `Bot ${BOT_LEVEL_LABEL[player.bot]}` : away ? "Desconectado — bot assume" : " "}
+            {player.bot ? `Bot ${BOT_LEVEL_LABEL[player.bot]}` : away ? "Desconectado, bot assume" : " "}
           </p>
           <div className="mt-1 flex items-center gap-1.5" aria-label={`${finished} de 4 peças em casa`}>
             <PieceBars progress={progress} color={t} />
@@ -134,12 +134,12 @@ function PlayerPanel({
   );
 }
 
-// ── Tela do jogo ────────────────────────────────────────────────────────────
+// ── Game screen ────────────────────────────────────────────────────────
 
 interface LudoGameProps {
   session: LudoSession;
   onExit: () => void;
-  /** Texto curto no topo (ex.: "Sala ABCD" / "Contra bots"). */
+  /** Short text at the top (e.g. "Sala ABCD" / "Contra bots"). */
   title: string;
 }
 
@@ -152,16 +152,16 @@ export default function LudoGame({ session, onExit, title }: LudoGameProps) {
   const [showRules, setShowRules] = useState(false);
   const [showEmojis, setShowEmojis] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
-  // Só avisos do servidor ("não é a sua vez"): o que acontece no jogo vai pro histórico.
+  // Only server notices ("não é a sua vez"): what happens in the game goes to the history.
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const sentFor = useRef("");
   const feed = useLudoFeed(shown, me);
 
-  // localStorage só existe no navegador: lê depois de montar pra não divergir do HTML do servidor.
+  // localStorage only exists in the browser: read after mounting so it does not diverge from the server HTML.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setSoundOn(sfx.isEnabled()), []);
 
-  // ── derivados do estado (sempre do estado "mostrado", que acompanha a animação)
+  // ── derived from the state (always from the "shown" state, which follows the animation)
   const players = shown?.players ?? [];
   const current: LudoPlayer | undefined = shown ? shown.players[shown.turn] : undefined;
   const myPlayer = players.find((p) => p.id === me);
@@ -172,16 +172,16 @@ export default function LudoGame({ session, onExit, title }: LudoGameProps) {
     [shown, isMyTurn]
   );
   const canRoll = !!shown && isMyTurn && shown.phase === "rolling" && !view.busy;
-  // Peça na base vs. peça empilhada: se só existe uma jogada que muda algo, o
-  // servidor joga sozinho — aqui o jogador só decide quando há escolha de verdade.
+  // Piece in the base vs. stacked piece: if only one move changes anything, the
+  // server plays by itself, so here the player only decides when there is a real choice.
   const rotation = myPlayer ? (3 - COLORS.indexOf(myPlayer.color) + 4) % 4 : 0;
 
-  // Uma ação por situação: cliques repetidos antes de o servidor responder são ignorados.
+  // One action per situation: repeated clicks before the server answers are ignored.
   const actionKey = shown ? `${shown.moveSeq}:${shown.rollSeq}:${shown.phase}` : "";
   const claimAction = () => {
     if (sentFor.current === actionKey) return false;
     sentFor.current = actionKey;
-    // Se a mensagem se perder (reconexão), libera de novo depois de um tempo.
+    // If the message is lost (reconnection), it is released again after a while.
     const key = actionKey;
     setTimeout(() => {
       if (sentFor.current === key) sentFor.current = "";
@@ -204,7 +204,7 @@ export default function LudoGame({ session, onExit, title }: LudoGameProps) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Aba em segundo plano e a bola está comigo: o título da aba pisca.
+  // Tab in the background and the ball is with me: the tab title blinks.
   useTurnAlert(!gameOver && isMyTurn && (canRoll || moves.length > 0), "Sua vez!");
 
   const turnKey = shown ? `${shown.turn}:${shown.moveSeq}:${shown.phase}` : "";
@@ -221,17 +221,17 @@ export default function LudoGame({ session, onExit, title }: LudoGameProps) {
     else if (myPlayer) sfx.lose();
   }, [shown, gameOver, me, myPlayer]);
 
-  // Erros do servidor viram aviso rápido.
+  // Server errors become a quick notice.
   useEffect(() => {
     if (!session.error) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- converte o erro do servidor em aviso e já o consome
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- converts the server error into a notice and consumes it right away
     setToast({ id: Date.now(), text: LUDO_ERROR_LABEL[session.error] ?? "Ação não permitida." });
     session.clearError();
   }, [session]);
 
   if (!shown) return null;
 
-  // ── texto de status
+  // ── status text
   let statusText: string;
   let statusTone = "text-white";
   if (gameOver) {
@@ -239,7 +239,7 @@ export default function LudoGame({ session, onExit, title }: LudoGameProps) {
   } else if (!current) {
     statusText = "";
   } else if (isMyTurn && shown.phase === "rolling") {
-    statusText = shown.extraTurn ? "Joga de novo!" : "Sua vez — role o dado!";
+    statusText = shown.extraTurn ? "Joga de novo!" : "Sua vez! Role o dado!";
     statusTone = "text-yellow-300";
   } else if (isMyTurn && shown.phase === "moving" && moves.length > 0) {
     statusText = "Escolha uma peça";
@@ -250,7 +250,7 @@ export default function LudoGame({ session, onExit, title }: LudoGameProps) {
   } else {
     statusText = `Vez de ${current.name}`;
   }
-  // Aviso do servidor ocupa a linha de status por uns segundos.
+  // Server notice takes over the status line for a few seconds.
   if (toast) {
     statusText = toast.text;
     statusTone = "text-red-300";
@@ -262,14 +262,14 @@ export default function LudoGame({ session, onExit, title }: LudoGameProps) {
 
   const isSpectator = !myPlayer;
   const soloVsBots = isSoloVsBots(shown, me);
-  // Reações só fazem sentido com mais alguém de verdade na sala.
+  // Reactions only make sense with someone real in the room besides me.
   const hasOtherHumans = players.some((p) => !p.bot && p.id !== me);
   const activeColor = !gameOver && current ? current.color : null;
 
   return (
     <LayoutGroup>
       <div className="relative flex min-h-0 flex-1 flex-col gap-1.5" onPointerDownCapture={() => sfx.unlock()}>
-        {/* topo */}
+        {/* top */}
         <header className="flex shrink-0 items-center gap-2 pr-11 sm:pr-14">
           <Button variant="secondary" size="sm" onClick={() => setConfirmLeave(true)} className="gap-1 bg-black/50 text-white hover:bg-black/70">
             <LogOut className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sair</span>
@@ -339,7 +339,7 @@ export default function LudoGame({ session, onExit, title }: LudoGameProps) {
           )}
         </div>
 
-        {/* palco: painéis + tabuleiro */}
+        {/* stage: panels + board */}
         <div className="ludo-stage">
           <div className="ludo-layout">
             {players.map((p) => {
@@ -387,20 +387,20 @@ export default function LudoGame({ session, onExit, title }: LudoGameProps) {
                 myColor={myPlayer?.color ?? null}
                 onMove={movePiece}
               />
-              {/* o dado no centro: pede o clique na minha vez e rola à vista na dos outros */}
+              {/* the die in the center: asks for the click on my turn and rolls in plain sight on the others' turns */}
               {!gameOver && current && (
                 <LudoCenterDice view={view} canRoll={canRoll} onRoll={roll} color={LUDO_COLORS[current.color]} />
               )}
             </div>
 
-            {/* histórico: ocupa o vão entre os painéis (só em tela larga; no resto, o botão do topo) */}
+            {/* history: fills the gap between the panels (wide screens only; otherwise, the top button) */}
             <div className="ludo-feed">
               <FeedList entries={feed.entries} visible={9} />
             </div>
           </div>
         </div>
 
-        {/* reações */}
+        {/* reactions */}
         <AnimatePresence>
           {showEmojis && (
             <motion.div
@@ -427,7 +427,7 @@ export default function LudoGame({ session, onExit, title }: LudoGameProps) {
         </AnimatePresence>
       </div>
 
-      {/* fim de partida */}
+      {/* end of match */}
       <AnimatePresence>
         {gameOver && !view.busy && shown.standings && (
           <GameOverPanel
@@ -477,7 +477,7 @@ export default function LudoGame({ session, onExit, title }: LudoGameProps) {
               <p className="mb-4 text-sm text-zinc-400">
                 {isSpectator
                   ? "Você deixa de assistir a esta sala."
-                  : "Um bot assume as suas peças até você voltar — a partida fica salva na sala."}
+                  : "Um bot assume as suas peças até você voltar. A partida fica salva na sala."}
               </p>
               <div className="flex gap-2">
                 <Button variant="secondary" className="flex-1" onClick={() => setConfirmLeave(false)}>

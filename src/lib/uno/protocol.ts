@@ -1,6 +1,6 @@
-// Mensagens trocadas com o room server do Uno (party/uno.ts). Nenhuma carrega
-// "quem sou eu": o servidor usa a identidade verificada da conexão. E o estado
-// que volta é a visão de cada jogador (a própria mão; a dos outros nunca sai do servidor).
+// Messages exchanged with the Uno room server (party/uno.ts). None carries
+// "who I am": the server uses the connection's verified identity. And the state
+// that comes back is each player's view (their own hand; the others' never leave the server).
 
 import type { UnoColor } from "./cards";
 import type { BotLevel, UnoView } from "./engine";
@@ -13,13 +13,13 @@ export type UnoClientMessage =
   | { type: "kick"; playerId: string }
   | { type: "leave" }
   | { type: "start" }
-  /** Joga uma carta da mão; Coringa leva a cor escolhida; \`uno\` grita UNO junto (vale quando sobra 1 carta). */
+  /** Plays a card from the hand; a Wild carries the chosen color; \`uno\` shouts UNO along with it (valid when 1 card is left). */
   | { type: "play"; card: number; color?: UnoColor; uno?: boolean }
   | { type: "draw" }
-  /** Comprou uma carta jogável e prefere não jogar. */
+  /** Drew a playable card and prefers not to play it. */
   | { type: "pass" }
   | { type: "uno" }
-  /** Pega quem ficou com 1 carta sem gritar UNO. */
+  /** Catches whoever was left with 1 card without shouting UNO. */
   | { type: "catch" }
   | { type: "rematch" }
   | { type: "emoji"; emoji: string };
@@ -31,7 +31,7 @@ export type UnoServerMessage =
 
 export const UNO_ERROR_LABEL: Record<string, string> = {
   room_full: "A sala está cheia.",
-  game_in_progress: "A partida já começou — você está assistindo.",
+  game_in_progress: "A partida já começou. Você está assistindo.",
   not_host: "Só o host pode fazer isso.",
   not_enough_players: "Precisa de pelo menos 2 jogadores.",
   not_your_turn: "Calma, ainda não é a sua vez.",

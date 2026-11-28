@@ -5,10 +5,10 @@ export const BOT_LEVEL_LABEL: Record<BotLevel, string> = { easy: "Fácil", mediu
 
 export const COLOR_LABEL: Record<UnoColor, string> = { red: "vermelho", yellow: "amarelo", green: "verde", blue: "azul" };
 
-/** Cor de tela de cada cor do Uno (fundo da carta, brilho da pilha). */
+/** Screen color of each Uno color (card background, pile glow). */
 export const COLOR_HEX: Record<UnoColor, string> = { red: "#ef4444", yellow: "#facc15", green: "#22c55e", blue: "#3b82f6" };
 
-/** Nome da carta pra frase ("verde 7", "Pular azul", "Coringa +4"). `chosen` = a cor escolhida num coringa. */
+/** Card name for the sentence ("verde 7", "Pular azul", "Coringa +4"). `chosen` = the color chosen on a wild. */
 export function cardName(card: UnoCard, chosen?: UnoColor | null): string {
   const color = card.color ? COLOR_LABEL[card.color] : null;
   switch (card.kind) {

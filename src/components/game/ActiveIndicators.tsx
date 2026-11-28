@@ -4,8 +4,8 @@ import { motion } from "framer-motion";
 import { ChevronDown, ChevronUp } from "lucide-react";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// ACTIVE-PLAYER BADGE — small pulsing label showing what the active player is
-// doing right now (embaralhando / apostando / escolhendo carta).
+// ACTIVE-PLAYER BADGE: small pulsing label showing what the active player is
+// doing right now (shuffling / betting / choosing a card).
 // ─────────────────────────────────────────────────────────────────────────────
 export function ActiveBadge({ label, className = "mt-1" }: { label: string; className?: string }) {
   return (
@@ -19,9 +19,9 @@ export function ActiveBadge({ label, className = "mt-1" }: { label: string; clas
   );
 }
 
-// Seta que aponta pro portrait de quem está ativo — "direction" é de onde a
-// seta aponta: "down" fica em cima do avatar (oponentes), "up" fica embaixo
-// (minha área, que já está na parte de baixo da tela).
+// Arrow that points at the portrait of whoever is active; "direction" is where the
+// arrow points: "down" sits above the avatar (opponents), "up" sits below
+// (my area, which is already at the bottom of the screen).
 export function ActiveArrow({ direction }: { direction: "down" | "up" }) {
   const Icon = direction === "down" ? ChevronDown : ChevronUp;
   return (

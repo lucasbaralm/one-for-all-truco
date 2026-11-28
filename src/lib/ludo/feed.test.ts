@@ -15,7 +15,7 @@ function room(): LudoState {
   return st.state;
 }
 
-/** Estado "depois de" uma rolada/jogada, sem passar pelo engine (só interessa o que o histórico lê). */
+/** "After" state of a roll/move, without going through the engine (only what the history reads matters). */
 const withRoll = (s: LudoState, playerId: string, value: number, forfeited = false): LudoState => ({
   ...s,
   phase: "moving",
@@ -36,7 +36,7 @@ describe("describeRoll", () => {
   });
 
   it("rolada sem jogada possível avisa; três 6 seguidos perdem a vez", () => {
-    const s = room(); // todas as peças na base: só o 6 tem jogada
+    const s = room(); // all pieces in the base: only a 6 has a move
     expect(describeRoll(withRoll(s, "ana", 3), ctx)!.text).toMatch(/sem jogada/);
     expect(describeRoll(withRoll(s, "ana", 6), ctx)!.text).not.toMatch(/sem jogada/);
     const forfeit = describeRoll(withRoll(s, "bot:1", 6, true), ctx)!;
@@ -101,7 +101,7 @@ describe("describePresence", () => {
     const s = room();
     const other: LudoState = { ...s, players: [...s.players, { id: "bia", name: "Bia", color: "green", connected: true, pieces: [-1, -1, -1, -1] }] };
     const dropped: LudoState = { ...other, players: other.players.map((p) => (p.id === "bia" ? { ...p, connected: false } : p)) };
-    expect(describePresence(other, dropped, ctx).map((e) => e.text)).toEqual(["📡 Bia desconectou — um bot assume"]);
+    expect(describePresence(other, dropped, ctx).map((e) => e.text)).toEqual(["📡 Bia desconectou. Um bot assume"]);
     expect(describePresence(dropped, other, ctx).map((e) => e.text)).toEqual(["📡 Bia voltou pra partida"]);
     const meGone: LudoState = { ...s, players: s.players.map((p) => (p.id === "ana" ? { ...p, connected: false } : p)) };
     expect(describePresence(s, meGone, ctx)).toEqual([]);
@@ -132,7 +132,7 @@ describe("diffLudo", () => {
     const d = diffLudo(null, room(), ctx);
     expect(d.reset).toBe(true);
     expect(d.items).toHaveLength(1);
-    expect(d.items[0].text).toMatch(/Partida começou — (você começa|Robô Zeca começa)/);
+    expect(d.items[0].text).toMatch(/Partida começou: (você começa|Robô Zeca começa)/);
   });
 
   it("rolada nova entra; o mesmo estado de novo não repete", () => {

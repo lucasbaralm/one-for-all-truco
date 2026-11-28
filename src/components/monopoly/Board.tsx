@@ -12,9 +12,9 @@ import { playerColor } from "@/lib/playerColors";
 import { squareIcon } from "./Deed";
 import { EDITION_UI } from "./edition-ui";
 
-// O tabuleiro: grid 11×11 com as 40 casas em volta e o miolo livre (dados, cartas, avisos). As peças
-// ficam numa camada por cima e andam casa a casa. Tudo é dimensionado por `--s` (o lado do tabuleiro,
-// definido pelo layout), então o mesmo componente serve pro celular e pro monitor.
+// The board: an 11×11 grid with the 40 squares around it and the free middle (dice, cards, notices). The pieces
+// sit in a layer on top and walk square by square. Everything is sized by `--s` (the side of the board,
+// defined by the layout), so the same component serves the phone and the monitor.
 
 function Houses({ houses }: { houses: number }) {
   if (houses === 0) return null;
@@ -69,7 +69,7 @@ function Square({
       style={{
         gridColumn: col,
         gridRow: row,
-        // casa de carta: a cor do baralho (laranja = Sorte, azul = Caixa Comunitária, verde = Sorte ou Revés) com texto claro
+        // card square: the deck color (orange = Sorte, blue = Caixa Comunitária, green = Sorte ou Revés) with light text
         background: sq.kind === "card" ? ui.deckColor[sq.deck] : ui.cell,
         color: sq.kind === "card" ? "#fff" : ui.ink,
         boxShadow: ownerColor ? `inset 0 0 0 0.28em ${ownerColor}` : undefined,
@@ -96,17 +96,17 @@ function Square({
   );
 }
 
-/** A peça de um jogador: anda casa a casa quando o deslocamento é curto, e pula direto no resto. */
+/** A player's piece: walks square by square when the displacement is short, and jumps straight otherwise. */
 function Token({ player, seat, view, color, total, slot, delayMs }: { player: MonoPlayer; seat: number; view: MonoView; color: string; total: number; slot: number; delayMs: number }) {
   const ed = getEdition(view.edition);
   const pos = player.pos;
-  // Guarda de onde a peça veio (padrão "estado derivado": ajusta durante a renderização, sem efeito).
+  // Keeps where the piece came from (the "derived state" pattern: adjusts during rendering, without an effect).
   const [track, setTrack] = useState({ pos, path: [pos] });
   if (track.pos !== pos) setTrack({ pos, path: walkPath(track.pos, pos) });
 
   const off = slotOffset(slot, total);
   const jailed = player.jail !== null;
-  // Quem está preso fica "atrás das grades" (canto de dentro da casa); quem só visita, no cantinho de fora.
+  // Whoever is jailed stays "behind bars" (inner corner of the square); whoever is just visiting, in the outer corner.
   const jailShift = pos === ed.jailIndex ? (jailed ? { dx: 1.6, dy: -1.6 } : { dx: -1.8, dy: 1.8 }) : { dx: 0, dy: 0 };
   const xs = track.path.map((i) => `${centerOf(i).x + off.dx + (i === ed.jailIndex ? jailShift.dx : 0)}%`);
   const ys = track.path.map((i) => `${centerOf(i).y + off.dy + (i === ed.jailIndex ? jailShift.dy : 0)}%`);
@@ -146,7 +146,7 @@ export function Board({
 }: {
   view: MonoView;
   onSquare: (idx: number) => void;
-  /** Espera antes de a peça andar (os dados ainda estão rolando). */
+  /** Wait before the piece walks (the dice are still rolling). */
   tokenDelayMs: number;
   children: ReactNode;
 }) {
@@ -155,7 +155,7 @@ export function Board({
   const current = view.players[view.turn];
   const activeSq = view.phase === "playing" && (view.step === "buy" || view.step === "auction") && current ? (view.auction?.sq ?? current.pos) : -1;
 
-  // Peças em jogo, na ordem da mesa (a ficha de cada um vem do lugar dele).
+  // Pieces in play, in table order (each one's token comes from their seat).
   const alive = view.players.map((p, seat) => ({ p, seat })).filter(({ p }) => !p.bankrupt);
 
   return (
@@ -170,7 +170,7 @@ export function Board({
       </div>
       <div className="mono-tokens" aria-hidden={false}>
         {alive.map(({ p, seat }) => {
-          // quem divide a casa com outras peças se espalha nela
+          // whoever shares the square with other pieces spreads out on it
           const mates = alive.filter((x) => x.p.pos === p.pos);
           const slot = mates.findIndex((x) => x.p.id === p.id);
           return <Token key={p.id} player={p} seat={seat} view={view} color={playerColor(view.players, p.id)} total={mates.length} slot={slot} delayMs={tokenDelayMs} />;

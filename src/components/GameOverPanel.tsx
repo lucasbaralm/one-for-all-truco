@@ -7,21 +7,23 @@ import { Button } from "@/components/ui/button";
 import { Confetti } from "@/components/Confetti";
 import type { ResultHeadline } from "@/lib/gameResult";
 
-// Tela de fim de partida dos três jogos: o texto fala com quem está olhando
-// (venceu / ficou em Nº lugar / assistia), a linha da própria pessoa fica em
-// destaque e cada linha pode trazer estatísticas da partida. Sem blur no fundo
-// (um desfoque em tela cheia por trás de confete é caro de pintar).
+// End-of-match screen for the three games: the text speaks to whoever is looking
+// (won / came in Nth place / was watching), the person's own row is
+// highlighted and each row may carry match statistics. No blur on the background
+// (a full-screen blur behind confetti is expensive to paint).
 
 export interface GameOverRow {
   id: string;
   name: string;
-  /** Resultado principal da linha (ex.: "3/4 em casa", "12 cartas"). */
+  /** Main result of the row (e.g. "3/4 em casa", "12 cartas"). */
   detail: string;
-  /** Estatísticas da partida, em letra pequena embaixo do nome. */
+  /** Match statistics, in small print under the name. */
   stats?: string;
-  /** Cor do jogador (bolinha ao lado do nome). */
+  /** Player color (dot beside the name). */
   color?: string;
   isMe?: boolean;
+  /** Position (1 = first) when ties share one; without it the position is the row's place in the list. */
+  rank?: number;
 }
 
 export interface GameOverAction {
@@ -34,7 +36,7 @@ export interface GameOverAction {
 interface GameOverPanelProps {
   headline: ResultHeadline;
   rows: GameOverRow[];
-  /** Resumo do SEU desempenho, em fichinhas (ex.: ["💥 3 capturas", "🎲 5 seis"]). */
+  /** Summary of YOUR performance, in little chips (e.g. ["💥 3 capturas", "🎲 5 seis"]). */
   myStats?: string[];
   actions: GameOverAction[];
 }
@@ -51,7 +53,7 @@ export function GameOverPanel({ headline, rows, myStats = [], actions }: GameOve
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
       >
-        {/* centralizado quando cabe; quando a tela é baixa o painel rola inteiro (os botões nunca ficam fora de alcance) */}
+        {/* centered when it fits; when the screen is short the whole panel scrolls (the buttons never end up out of reach) */}
         <div className="flex min-h-full items-center justify-center">
         <motion.div
           className="w-full max-w-md rounded-3xl border bg-zinc-900 p-6 text-center shadow-2xl"
@@ -91,7 +93,7 @@ export function GameOverPanel({ headline, rows, myStats = [], actions }: GameOve
                 className={`flex items-center gap-3 rounded-xl px-3 py-2 ${r.isMe ? "bg-white/12 ring-1 ring-white/30" : "bg-black/40"}`}
               >
                 <span className="flex w-5 justify-center text-lg font-black text-zinc-500">
-                  {i === 0 ? <Crown className="h-5 w-5 text-yellow-400" /> : i + 1}
+                  {(r.rank ?? i + 1) === 1 ? <Crown className="h-5 w-5 text-yellow-400" /> : (r.rank ?? i + 1)}
                 </span>
                 {r.color && <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: r.color }} />}
                 <div className="min-w-0 flex-1 text-left">

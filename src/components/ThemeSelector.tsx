@@ -36,9 +36,9 @@ function ThemeButton({
   );
 }
 
-// O conteúdo do painel: os temas agrupados (Clássicos, Hora de Aventura, Mais
-// temas), cada grupo com um título pequeno e uma grade de ícones. Separado do
-// popover para poder ser testado sem abrir nada.
+// The panel content: the themes grouped (Clássicos, Hora de Aventura, Mais
+// temas), each group with a small title and a grid of icons. Separated from the
+// popover so it can be tested without opening anything.
 export function ThemeGrid({ theme, onSelect }: { theme: Theme; onSelect: (theme: Theme) => void }) {
   return (
     <div className="flex flex-col gap-2.5 sm:gap-3">
@@ -61,9 +61,9 @@ export function ThemeGrid({ theme, onSelect }: { theme: Theme; onSelect: (theme:
 export function ThemeSelector() {
   const { theme, setTheme } = useTheme();
 
-  // Um único gatilho (brilho ✨) em qualquer tamanho de tela — clicar abre um
-  // painel com todos os temas, em vez de ocupar o topo com uma fileira de ícones.
-  // O painel rola quando não cabe (telas baixas / celular na horizontal).
+  // A single trigger (sparkle ✨) at any screen size: clicking opens a
+  // panel with all the themes, instead of taking up the top with a row of icons.
+  // The panel scrolls when it doesn't fit (short screens / phone in landscape).
   return (
     <div className="absolute top-1 right-1 sm:top-4 sm:right-4 z-50">
       <Popover>

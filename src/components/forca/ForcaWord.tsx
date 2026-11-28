@@ -3,29 +3,29 @@
 import { motion } from "framer-motion";
 import { normalize } from "@/lib/forca/words";
 
-// A palavra (ou frase) da rodada: uma casinha por letra, as palavras de uma frase agrupadas (uma
-// palavra nunca se parte ao meio: se a frase não cabe numa linha, quebra entre as palavras). Letra
-// revelada pula pra dentro; quando a rodada acaba, as que ninguém tinha chutado aparecem destacadas
-// (vermelho se o boneco fechou, verde se alguém chutou a palavra inteira). Quem ESCOLHEU a palavra
-// recebe `secret`: vê as letras que faltam, apagadinhas, no lugar certo.
+// The round's word (or phrase): one box per letter, the words of a phrase grouped (a
+// word is never split in half: if the phrase does not fit on one line, it breaks between words). A revealed
+// letter pops in; when the round ends, the ones nobody had guessed show highlighted
+// (red if the figure closed, green if someone guessed the whole word). Whoever CHOSE the word
+// gets `secret`: sees the missing letters, faded, in the right place.
 
 interface ForcaWordProps {
-  /** Letra (com acento) onde já foi revelada, " " nos espaços, null onde está escondida. */
+  /** Letter (with accent) where it was already revealed, " " at spaces, null where hidden. */
   pattern: (string | null)[];
-  /** Letras já chutadas (sem acento). */
+  /** Letters already guessed (no accent). */
   tried: Set<string>;
   status: "playing" | "won" | "lost" | null;
-  /** A palavra inteira, só pra quem escolheu (as letras escondidas aparecem apagadas). */
+  /** The whole word, only for whoever chose it (the hidden letters show faded). */
   secret?: string | null;
 }
 
 interface Cell {
-  /** Posição na palavra inteira (pra casar com `secret`). */
+  /** Position in the whole word (to match with `secret`). */
   index: number;
   ch: string | null;
 }
 
-/** Quebra o padrão em palavras (os espaços viram só a separação entre os grupos). */
+/** Breaks the pattern into words (spaces become just the separation between the groups). */
 function wordsOf(pattern: (string | null)[]): Cell[][] {
   const groups: Cell[][] = [[]];
   pattern.forEach((ch, index) => {
@@ -38,7 +38,7 @@ function wordsOf(pattern: (string | null)[]): Cell[][] {
 export function ForcaWord({ pattern, tried, status, secret = null }: ForcaWordProps) {
   const groups = wordsOf(pattern);
   const letters = groups.reduce((n, g) => n + g.length, 0);
-  // A casinha é dimensionada pela MAIOR palavra (cada palavra cabe numa linha; as palavras se arrumam em linhas).
+  // The box is sized by the LARGEST word (each word fits on a line; the words arrange themselves in lines).
   const longest = Math.max(1, ...groups.map((g) => g.length));
   const secretChars = secret ? [...secret] : null;
   return (
@@ -49,7 +49,7 @@ export function ForcaWord({ pattern, tried, status, secret = null }: ForcaWordPr
             {group.map(({ index, ch }) => {
               const shown = ch !== null;
               const guessed = shown && tried.has(normalize(ch));
-              // Mostrada sem ter sido chutada = revelada no fim da rodada.
+              // Shown without having been guessed = revealed at the end of the round.
               const revealedAtEnd = shown && !guessed;
               const tone = revealedAtEnd ? (status === "lost" ? "text-red-400" : "text-emerald-300") : "text-white";
               const hiddenLetter = !shown && secretChars ? secretChars[index] : null;

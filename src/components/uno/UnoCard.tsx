@@ -5,11 +5,11 @@ import { UnoCard as Card, cardOf } from "@/lib/uno/cards";
 import { COLOR_HEX } from "@/lib/uno/labels";
 import { cardName } from "@/lib/uno/labels";
 
-// Uma carta do Uno desenhada em CSS (sem imagens): fundo da cor, oval branca
-// inclinada no meio, o número/símbolo grande e pequenininho nos cantos. O
-// tamanho é a LARGURA (`size`: qualquer medida CSS, ex.: "var(--uc)"); a altura
-// segue a proporção 2:3. Cada carta carrega data-uno-card (o id) — é como o
-// teste ponta a ponta acha a carta que quer jogar.
+// An Uno card drawn in CSS (no images): background of the color, white oval
+// tilted in the middle, the number/symbol large and tiny in the corners. The
+// size is the WIDTH (`size`: any CSS measure, e.g. "var(--uc)"); the height
+// follows the 2:3 ratio. Each card carries data-uno-card (the id), which is how the
+// end-to-end test finds the card it wants to play.
 
 const WILD_BG = "conic-gradient(from 45deg, #ef4444 0 25%, #facc15 0 50%, #22c55e 0 75%, #3b82f6 0 100%)";
 
@@ -31,12 +31,12 @@ function symbolOf(card: Card): string {
 }
 
 interface UnoCardViewProps {
-  /** Id da carta (null = virada pra baixo). */
+  /** Card id (null = face down). */
   card: number | null;
   size: string;
-  /** Escurecida: não pode ser jogada agora. */
+  /** Darkened: cannot be played now. */
   dim?: boolean;
-  /** Em destaque (a que posso jogar). */
+  /** Highlighted (the one I can play). */
   glow?: boolean;
   className?: string;
 }
@@ -60,7 +60,7 @@ export const UnoCardView = memo(function UnoCardView({ card, size, dim, glow, cl
   const c = cardOf(card);
   const bg = c.color ? COLOR_HEX[c.color] : WILD_BG;
   const symbol = symbolOf(c);
-  // 6 e 9 se confundem de cabeça pra baixo: sublinhados, como na carta de verdade.
+  // 6 and 9 get confused upside down: underlined, like on the real card.
   const underline = c.kind === "number" && (c.value === 6 || c.value === 9) ? "underline" : "";
   const wild = c.kind === "wild" || c.kind === "wild4";
   return (

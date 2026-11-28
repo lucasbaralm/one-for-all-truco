@@ -1,6 +1,6 @@
-// Montagem de partidas de Monopoly / Banco Imobiliário nos testes: dados, dono das casas, dinheiro e
-// baralhos exatamente como pedido (em vez de depender de sorteio). Não é arquivo de teste — é
-// importado pelos *.test.ts.
+// Assembling Monopoly / Banco Imobiliário matches in tests: dice, square owners, money and
+// decks exactly as requested (instead of depending on a draw). It is not a test file, it is
+// imported by the *.test.ts.
 
 import {
   BOT_PREFIX,
@@ -21,7 +21,7 @@ export function must<T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> 
 
 export const ids = (n: number) => ["a", "b", "c", "d", "e", "f"].slice(0, n);
 
-/** Faces dos dados na ordem em que forem pedidas (cada rng() vira UMA face). */
+/** Faces of the dice in the order they are requested (each rng() becomes ONE face). */
 export function faces(...f: number[]): () => number {
   let i = 0;
   return () => (f[i++ % f.length] - 1) / 6 + 0.01;
@@ -36,15 +36,15 @@ export function lobby(edition: EditionId, players: string[]): MonoState {
 export interface GameSpec {
   edition?: EditionId;
   players?: string[];
-  /** Duração em rodadas (0 = até a falência). */
+  /** Duration in rounds (0 = until bankruptcy). */
   limit?: number;
 }
 
-/** Partida em andamento, a vez é do primeiro jogador e os baralhos estão em ordem (0, 1, 2...). */
+/** Match in progress, it is the first player's turn and the decks are in order (0, 1, 2...). */
 export function game(spec: GameSpec = {}): MonoState {
   const edition = spec.edition ?? "monopoly";
   let s = lobby(edition, spec.players ?? ids(3));
-  // direto no estado: os testes usam limites curtos (1, 2 rodadas) que a sala de verdade não oferece
+  // straight on the state: the tests use short limits (1, 2 rounds) that the real room does not offer
   if (spec.limit) s = { ...s, settings: { limit: spec.limit } };
   s = must(startGame(s, () => 0)).state;
   const ed = getEdition(edition);
@@ -56,7 +56,7 @@ export function game(spec: GameSpec = {}): MonoState {
   };
 }
 
-/** Partida com bots (todos menos o primeiro). */
+/** Match with bots (everyone except the first). */
 export function lobbyWithBots(edition: EditionId, humans: string[], bots: number): MonoState {
   let s = lobby(edition, humans);
   for (let i = 0; i < bots; i++) s = must(addBot(s, "medium")).state;
@@ -65,7 +65,7 @@ export function lobbyWithBots(edition: EditionId, humans: string[], bots: number
 
 export const botIdOf = (n: number) => `${BOT_PREFIX}${n}`;
 
-// ── Edição pontual do estado ───────────────────────────────────────────────
+// ── Targeted state editing ─────────────────────────────────────────────────
 
 export function withPlayer(s: MonoState, id: string, patch: Partial<MonoState["players"][number]>): MonoState {
   return { ...s, players: s.players.map((p) => (p.id === id ? { ...p, ...patch } : p)) };
@@ -73,7 +73,7 @@ export function withPlayer(s: MonoState, id: string, patch: Partial<MonoState["p
 export const withCash = (s: MonoState, id: string, cash: number) => withPlayer(s, id, { cash });
 export const at = (s: MonoState, id: string, pos: number) => withPlayer(s, id, { pos });
 
-/** Dá a casa a alguém (e, opcionalmente, casas/hipoteca). */
+/** Gives the square to someone (and, optionally, houses/mortgage). */
 export function own(s: MonoState, idx: number, owner: string | null, patch: { houses?: number; mortgaged?: boolean } = {}): MonoState {
   return { ...s, props: s.props.map((p, i) => (i === idx ? { ...p!, owner, houses: patch.houses ?? 0, mortgaged: patch.mortgaged ?? false } : p)) };
 }
@@ -83,14 +83,14 @@ export function ownAll(s: MonoState, owner: string, idxs: number[], patch: { hou
 
 export const withDeck = (s: MonoState, deck: DeckId, order: number[]): MonoState => ({ ...s, decks: { ...s.decks, [deck]: order } });
 
-/** Índice da primeira carta do baralho cujo efeito bate com `pred`. */
+/** Index of the first card of the deck whose effect matches `pred`. */
 export function cardIndex(edition: EditionId, deck: DeckId, pred: (fx: ReturnType<typeof getEdition>["decks"][DeckId][number]["fx"]) => boolean): number {
   const i = getEdition(edition).decks[deck].findIndex((c) => pred(c.fx));
   if (i < 0) throw new Error("carta não encontrada");
   return i;
 }
 
-/** Posição de uma casa pelo nome. */
+/** Position of a square by name. */
 export function squareIndex(edition: EditionId, name: string): number {
   const i = getEdition(edition).squares.findIndex((sq) => "name" in sq && sq.name === name);
   if (i < 0) throw new Error(`casa não encontrada: ${name}`);
@@ -99,22 +99,22 @@ export function squareIndex(edition: EditionId, name: string): number {
 
 export const squareOf = (edition: EditionId, i: number): Square => getEdition(edition).squares[i];
 
-/** Dois dados (a, b) que somam `dist`, sem dupla quando dá (2 e 12 só existem como dupla). */
+/** Two dice (a, b) that sum to `dist`, with no double when possible (2 and 12 only exist as a double). */
 export function pairFor(dist: number): [number, number] {
   if (dist < 2 || dist > 12) throw new Error("distância fora de 2–12");
   if (dist === 2) return [1, 1];
   if (dist === 12) return [6, 6];
   const a = Math.floor(dist / 2);
   const b = dist - a;
-  // dist par: a === b (dupla) → 1 a menos, 1 a mais
+  // even dist: a === b (double) → 1 less, 1 more
   return a === b ? [a - 1, b + 1] : [a, b];
 }
 
-/** Rola de modo que a peça ande `dist` casas. */
+/** Rolls so that the piece moves `dist` squares. */
 export function rollBy(s: MonoState, actor: string, dist: number, rng?: () => number): Result {
   const [a, b] = pairFor(dist);
   return roll(s, actor, rng ?? faces(a, b));
 }
 
-/** Rola uma dupla (v, v). */
+/** Rolls a double (v, v). */
 export const rollDouble = (s: MonoState, actor: string, v: number) => roll(s, actor, faces(v, v));

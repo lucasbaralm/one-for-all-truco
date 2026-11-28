@@ -1,8 +1,8 @@
-// Conferências compartilhadas pelas suítes: a TELA tem que dizer exatamente o que o SERVIDOR sabe.
+// Checks shared by the suites: the SCREEN must say exactly what the SERVER knows.
 
 const { peek, sleep } = require("./kit.cjs");
 
-/** Lê da tela tudo o que o servidor também sabe. */
+/** Reads from the screen everything the server also knows. */
 function domState(page) {
   return page.evaluate(() => {
     const game = document.querySelector("[data-mono-game]");
@@ -24,8 +24,8 @@ function domState(page) {
 }
 
 /**
- * Compara a tela com o servidor. A tela e o servidor mudam sozinhos (bots), então só vale quando o estado
- * do servidor não mexeu entre as duas leituras (mesmo eventSeq antes e depois) — tenta de novo se mexeu.
+ * Compares the screen with the server. The screen and the server change on their own (bots), so it only counts when the server's state
+ * didn't move between the two reads (same eventSeq before and after); tries again if it did.
  */
 async function compare(page, party, room, name, tries = 8) {
   let last = [];
@@ -65,12 +65,12 @@ async function compare(page, party, room, name, tries = 8) {
     }
     if (diffs.length === 0) return { ok: true, diffs, server: v };
     last = diffs;
-    await sleep(300); // animação/mensagem a caminho: dá um tempo e tenta de novo
+    await sleep(300); // animation/message on the way: gives it a moment and tries again
   }
   return { ok: false, diffs: last, server: null };
 }
 
-/** Joga em paralelo as páginas dadas até `until()`; cada uma age só na sua vez. */
+/** Plays the given pages in parallel until `until()`; each one acts only on its turn. */
 async function playTogether(pages, { until, timeoutMs = 240000, optsOf = () => ({}), every = 80 } = {}) {
   const { uiStep, present, GAME_OVER } = require("./driver.cjs");
   const t0 = Date.now();
@@ -78,7 +78,7 @@ async function playTogether(pages, { until, timeoutMs = 240000, optsOf = () => (
   while (Date.now() - t0 < timeoutMs) {
     let acted = false;
     for (const p of pages) {
-      // `until` roda antes de CADA jogada (senão a página que acabou de chegar na etapa certa já agiria)
+      // `until` runs before EACH play (otherwise the page that just reached the right step would already act)
       if (until && (await until())) return { counts, stopped: true };
       if (await present(p.page, GAME_OVER)) continue;
       const did = await uiStep(p.page, optsOf(p));

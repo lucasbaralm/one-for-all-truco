@@ -12,9 +12,9 @@ import { Deed } from "./Deed";
 import { EDITION_UI } from "./edition-ui";
 import type { MonopolySession } from "./useMonopolySession";
 
-// O painel de ações: diz de quem é a vez e mostra SÓ o que dá pra fazer agora (o servidor entrega
-// pronto em `view.me`) — rolar, comprar ou recusar, dar lance, pagar a dívida, encerrar a vez — mais
-// os atalhos de propriedades, trocas e desistir.
+// The action panel: says whose turn it is and shows ONLY what can be done now (the server delivers it
+// ready in `view.me`): roll, buy or decline, bid, pay the debt, end the turn, plus
+// the shortcuts for properties, trades and quitting.
 
 type Tone = "primary" | "secondary" | "danger" | "ghost";
 
@@ -77,13 +77,13 @@ export function ActionPanel({
   const [confirmBankrupt, setConfirmBankrupt] = useState(false);
   const [bidText, setBidText] = useState("");
 
-  // ── cabeçalho: de quem é a vez
+  // ── header: whose turn it is
   const roundLabel = view.settings.limit > 0 ? `Rodada ${Math.min(view.round, view.settings.limit)}/${view.settings.limit}` : `Rodada ${view.round}`;
   let body: ReactNode = null;
 
   if (!playing) body = null;
   else if (!mine || mine.bankrupt) {
-    body = <Note>{mine?.bankrupt ? "Você faliu — agora é só assistir 🍿" : "Você está assistindo a partida."}</Note>;
+    body = <Note>{mine?.bankrupt ? "Você faliu. Agora é só assistir 🍿" : "Você está assistindo a partida."}</Note>;
   } else if (view.step === "auction" && view.auction) {
     const au = view.auction;
     const leader = au.leader ? view.players.find((p) => p.id === au.leader) : undefined;
@@ -167,7 +167,7 @@ export function ActionPanel({
         </p>
         <p className="text-xs text-red-100/80">
           {DEBT_REASON[d.reason] ?? "dívida"}
-          {d.sq !== undefined ? ` · ${squareLabel(view.edition, d.sq)}` : ""} — você tem {money(view.edition, mine?.cash ?? 0)}
+          {d.sq !== undefined ? ` · ${squareLabel(view.edition, d.sq)}` : ""}. Você tem {money(view.edition, mine?.cash ?? 0)}
           {missing > 0 ? `, faltam ${money(view.edition, missing)}.` : "."}
         </p>
         <div className="grid grid-cols-2 gap-1.5">
@@ -203,7 +203,7 @@ export function ActionPanel({
     );
   } else if (view.step === "buy" && current) {
     const sq = current.pos;
-    // os botões vêm ANTES da escritura: o que importa (comprar/recusar) nunca fica abaixo da dobra em tela pequena
+    // the buttons come BEFORE the deed: what matters (buy/decline) never ends up below the fold on a small screen
     body = myTurn ? (
       <div className="space-y-2" data-mono-buying={sq}>
         <div className="grid grid-cols-2 gap-1.5">
@@ -214,7 +214,7 @@ export function ActionPanel({
             {ed.auction ? "Leilão" : "Não comprar"}
           </Act>
         </div>
-        {!a.buy && <p className="text-xs text-amber-200">Dinheiro insuficiente — hipoteque algo pra comprar, ou recuse.</p>}
+        {!a.buy && <p className="text-xs text-amber-200">Dinheiro insuficiente. Hipoteque algo pra comprar, ou recuse.</p>}
         {ed.auction && <p className="text-[0.7rem] text-zinc-400">Se você não comprar, a propriedade vai a leilão entre todos.</p>}
         <Deed edition={view.edition} idx={sq} prop={view.props[sq]} players={view.players} className="text-[0.95em]" />
       </div>

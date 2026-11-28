@@ -13,7 +13,7 @@ describe("o que cada pessoa pode fazer (actionsFor)", () => {
   it("antes de rolar: só rolar (e construir/hipotecar/trocar)", () => {
     const s = ownAll(game(), "a", [1, 3]);
     expect(actionsFor(s, "a")).toMatchObject({ roll: true, endTurn: false, buy: false, propose: true, resign: true, build: [1, 3] });
-    // os outros só podem desistir
+    // the others can only quit
     const b = actionsFor(s, "b");
     expect(b).toMatchObject({ roll: false, propose: false, build: [], resign: true, bid: false, respondTrade: false });
   });
@@ -22,7 +22,7 @@ describe("o que cada pessoa pode fazer (actionsFor)", () => {
     const s = must(rollBy(ownAll(game(), "a", [1, 3]), "a", 6)).state;
     expect(s.step).toBe("buy");
     expect(actionsFor(s, "a")).toMatchObject({ buy: true, decline: true, roll: false, endTurn: false, build: [], propose: false });
-    // hipotecar/vender continuam valendo pra levantar dinheiro
+    // mortgaging/selling remain valid to raise money
     expect(actionsFor(s, "a").mortgage).toEqual([1, 3]);
   });
 

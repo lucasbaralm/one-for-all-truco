@@ -18,15 +18,15 @@ describe('Game Integration Tests (End-to-End)', () => {
       { id: '3', name: 'Charlie', isHost: false },
     ];
 
-    // Cria estado inicial
+    // Creates the initial state
     let state = createInitialState(initialPlayers);
     expect(state.phase).toBe('waiting');
 
-    // 2. Inicia primeira rodada (1 carta) -> Vai para shuffling
+    // 2. Starts the first round (1 card) -> Goes to shuffling
     state = startNextRound(state);
     expect(state.phase).toBe('shuffling');
 
-    // A primeira rodada da partida é sempre embaralhada pelo host (Alice, index 0)
+    // The first round of the match is always shuffled by the host (Alice, index 0)
     expect(state.players[state.dealerIndex].name).toBe('Alice');
     state = handleShuffleAndDeal(state, '1');
 
@@ -35,71 +35,71 @@ describe('Game Integration Tests (End-to-End)', () => {
     expect(state.players[0].cards.length).toBe(1);
     expect(state.vira).not.toBeNull();
 
-    // 3. Fase de Apostas
-    // Dealer é Alice (index 0), então quem aposta primeiro é Bob (index 1)
+    // 3. Betting Phase
+    // Dealer is Alice (index 0), so whoever bets first is Bob (index 1)
     expect(state.players[state.currentPlayerIndex].name).toBe('Bob');
-    state = handleBet(state, '2', 0); // Bob pede 0
+    state = handleBet(state, '2', 0); // Bob bets 0
 
     expect(state.players[state.currentPlayerIndex].name).toBe('Charlie');
-    state = handleBet(state, '3', 1); // Charlie pede 1
+    state = handleBet(state, '3', 1); // Charlie bets 1
 
-    // Alice é a dealer e faz a última aposta: soma de Bob+Charlie = 1.
-    // Apostar 0 fecharia a soma em 1 (= currentRoundCards), então é proibido.
+    // Alice is the dealer and makes the last bet: sum of Bob+Charlie = 1.
+    // Betting 0 would close the sum at 1 (= currentRoundCards), so it is forbidden.
     expect(state.players[state.currentPlayerIndex].name).toBe('Alice');
     const rejected = handleBet(state, '1', 0);
-    expect(rejected.players[0].bet).toBeNull(); // aposta recusada, fase não muda
+    expect(rejected.players[0].bet).toBeNull(); // bet refused, phase does not change
     expect(rejected.phase).toBe('betting');
 
-    state = handleBet(state, '1', 1); // Alice pede 1 (único valor permitido)
+    state = handleBet(state, '1', 1); // Alice bets 1 (only allowed value)
 
-    // Fim das apostas, muda para playing
+    // End of betting, switches to playing
     expect(state.phase).toBe('playing');
 
-    // 4. Fase de Jogar Cartas
-    // O primeiro a jogar também é Bob (index 1, primeiro a apostar)
+    // 4. Card-Playing Phase
+    // The first to play is also Bob (index 1, first to bet)
     expect(state.players[state.currentPlayerIndex].name).toBe('Bob');
-    state = handlePlayCard(state, '2', 0); // Bob joga
+    state = handlePlayCard(state, '2', 0); // Bob plays
 
     expect(state.players[state.currentPlayerIndex].name).toBe('Charlie');
-    state = handlePlayCard(state, '3', 0); // Charlie joga
+    state = handlePlayCard(state, '3', 0); // Charlie plays
 
     expect(state.players[state.currentPlayerIndex].name).toBe('Alice');
-    state = handlePlayCard(state, '1', 0); // Alice joga sua única carta
+    state = handlePlayCard(state, '1', 0); // Alice plays her only card
 
-    // Como todos jogaram, a rodada de vaza (trick) termina
-    // Se eles tinham apenas 1 carta, a rodada inteira também termina
+    // Since everyone played, the trick (vaza) round ends
+    // If they had only 1 card, the whole round also ends
     expect(state.phase).toBe('round_end');
 
-    // Vamos forçar as pontuações alterando os placares para simular uma eliminação na próxima rodada
-    state.players[0].score = 15; // Alice tá com 15
-    state.players[1].score = 15; // Bob com 15
-    state.players[2].score = 20; // Charlie morreu (perdeu)
+    // Let's force the scores by changing the scoreboards to simulate an elimination in the next round
+    state.players[0].score = 15; // Alice has 15
+    state.players[1].score = 15; // Bob has 15
+    state.players[2].score = 20; // Charlie died (lost)
 
-    // Inicia a próxima rodada -> shuffling. A partir daqui o dealer roda normalmente
-    // (Alice foi a dealer da rodada 1, então a rodada 2 passa para Bob).
+    // Starts the next round -> shuffling. From here on the dealer rotates normally
+    // (Alice was the dealer of round 1, so round 2 goes to Bob).
     state = startNextRound(state);
     expect(state.phase).toBe('shuffling');
     expect(state.players[state.dealerIndex].name).toBe('Bob');
 
     state = handleShuffleAndDeal(state, '2');
 
-    // O estado pode ir para game_over se apenas 1 ou 2 sobraram e quisermos validar.
-    // Na nossa lógica, o jogo continua até restar apenas 1 jogador vivo (pontos < 20)?
-    // Vamos simular a morte de Bob também.
-    state.players[1].score = 25; // Bob morreu
+    // The state may go to game_over if only 1 or 2 are left and we want to validate.
+    // In our logic, does the game continue until only 1 player is alive (points < 20)?
+    // Let's simulate Bob's death too.
+    state.players[1].score = 25; // Bob died
 
     state = startNextRound(state);
-    // A lógica atual não elimina jogadores por pontuação (ver testes de
-    // state-machine.test.ts): o jogo só termina quando a rodada exigiria mais
-    // cartas do que o baralho de 40 comporta. Para forçar esse fim aqui,
-    // simulamos que já chegamos no teto de cartas.
+    // The current logic does not eliminate players by score (see tests in
+    // state-machine.test.ts): the game only ends when the round would require more
+    // cards than the 40-card deck holds. To force that end here,
+    // we simulate that we have already reached the card cap.
     state.currentRoundCards = 15;
     state = startNextRound(state);
 
-    // Como a rodada seguinte pediria mais cartas do que o baralho aguenta, termina.
+    // Since the next round would ask for more cards than the deck can hold, it ends.
     expect(state.phase).toBe('game_over');
 
-    // Quem ganhou foi a Alice (menor pontuação)
+    // The winner was Alice (lowest score)
     const sorted = [...state.players].sort((a, b) => a.score - b.score);
     expect(sorted[0].name).toBe('Alice');
   });
@@ -107,8 +107,8 @@ describe('Game Integration Tests (End-to-End)', () => {
 
 describe('Full round with multiple tricks', () => {
   it('lets the trick winner lead the next trick, and accumulates tricks/wonCards correctly', () => {
-    // 3 jogadores, 2 cartas cada (2 vazas na rodada). P1 sempre joga a carta mais
-    // forte, então deve vencer as duas vazas e fechar a rodada com 2 tricks.
+    // 3 players, 2 cards each (2 tricks in the round). P1 always plays the strongest
+    // card, so it must win both tricks and close the round with 2 tricks.
     const vira: Card = { suit: 'diamonds', value: '4' }; // manilha = 5
 
     let state: GameState = {
@@ -116,13 +116,13 @@ describe('Full round with multiple tricks', () => {
       currentRoundCards: 2,
       roundDirection: 'up',
       dealerIndex: 2,
-      currentPlayerIndex: 0, // P1 começa jogando a primeira vaza
+      currentPlayerIndex: 0, // P1 starts playing the first trick
       vira,
       tableCards: [],
       players: [
         { id: 'p1', name: 'P1', score: 0, bet: 2, tricks: 0, wonCards: [], cards: [
-          { suit: 'clubs', value: '5' },   // manilha de paus (a mais forte do baralho)
-          { suit: 'hearts', value: '3' },  // carta normal mais alta
+          { suit: 'clubs', value: '5' },   // manilha of paus (the strongest in the deck)
+          { suit: 'hearts', value: '3' },  // highest normal card
         ] },
         { id: 'p2', name: 'P2', score: 0, bet: 0, tricks: 0, wonCards: [], cards: [
           { suit: 'hearts', value: '7' },
@@ -137,40 +137,40 @@ describe('Full round with multiple tricks', () => {
       endVote: null,
     };
 
-    // Vaza 1: P1 joga a manilha (vence de cara), depois P2 e P3.
-    state = handlePlayCard(state, 'p1', 0); // manilha de paus
+    // Trick 1: P1 plays the manilha (wins right away), then P2 and P3.
+    state = handlePlayCard(state, 'p1', 0); // manilha of paus
     expect(state.currentPlayerIndex).toBe(1);
     state = handlePlayCard(state, 'p2', 0);
     expect(state.currentPlayerIndex).toBe(2);
     state = handlePlayCard(state, 'p3', 0);
 
-    // Vaza 1 termina: P1 venceu, mesa limpa, P1 lidera a vaza 2.
+    // Trick 1 ends: P1 won, table cleared, P1 leads trick 2.
     expect(state.tableCards).toHaveLength(0);
     expect(state.currentPlayerIndex).toBe(0);
     expect(state.players[0].tricks).toBe(1);
     expect(state.players[0].wonCards).toHaveLength(1);
-    expect(state.players[0].wonCards[0]).toHaveLength(3); // uma carta de cada jogador
-    expect(state.phase).toBe('playing'); // ainda tem 1 carta na mão de cada
+    expect(state.players[0].wonCards[0]).toHaveLength(3); // one card from each player
+    expect(state.phase).toBe('playing'); // still 1 card left in each hand
 
-    // Vaza 2: P1 de novo com a carta mais forte restante (3 de Copas).
+    // Trick 2: P1 again with the strongest remaining card (3 of Copas).
     state = handlePlayCard(state, 'p1', 0);
     state = handlePlayCard(state, 'p2', 0);
     state = handlePlayCard(state, 'p3', 0);
 
-    // Rodada acabou (mãos vazias). P1 fez 2 vazas e apostou 2 -> acerta, 0 dano.
+    // Round over (empty hands). P1 made 2 tricks and bet 2 -> hits, 0 damage.
     expect(state.phase).toBe('round_end');
     expect(state.players[0].tricks).toBe(2);
     expect(state.players[0].wonCards).toHaveLength(2);
     expect(state.players[0].score).toBe(0);
 
-    // P2 e P3 apostaram 0 e fizeram 0 -> também acertam, 0 dano.
+    // P2 and P3 bet 0 and made 0 -> also hit, 0 damage.
     expect(state.players[1].tricks).toBe(0);
     expect(state.players[1].score).toBe(0);
     expect(state.players[2].tricks).toBe(0);
     expect(state.players[2].score).toBe(0);
 
-    // A última vaza fica visível na mesa em 'round_end' (não é limpa) — dá tempo
-    // da UI mostrar o que o último jogador jogou antes de trocar pro placar.
+    // The last trick stays visible on the table in 'round_end' (it is not cleared), giving
+    // the UI time to show what the last player played before switching to the scoreboard.
     expect(state.tableCards).toHaveLength(3);
     expect(state.tableCards.map(tc => tc.playerId)).toEqual(['p1', 'p2', 'p3']);
   });
@@ -193,7 +193,7 @@ describe('Betting - closing rule holds across different round sizes', () => {
         phase: 'betting',
         currentRoundCards: cards,
         roundDirection: 'up',
-        dealerIndex: 2, // 'c' é o dealer e faz a última aposta
+        dealerIndex: 2, // 'c' is the dealer and makes the last bet
         currentPlayerIndex: 0,
         vira: { suit: 'diamonds', value: 'K' },
         tableCards: [],
@@ -214,7 +214,7 @@ describe('Betting - closing rule holds across different round sizes', () => {
         expect(rejected.phase).toBe('betting');
       }
 
-      // Qualquer outro valor válido no intervalo é aceito e fecha a aposta.
+      // Any other valid value in the range is accepted and closes the betting.
       const allowedValue = forbidden === 0 ? Math.min(1, cards) : 0;
       const accepted = handleBet(state, 'c', allowedValue);
       expect(accepted.players[2].bet).toBe(allowedValue);
@@ -235,7 +235,7 @@ describe('Restarting a match after game_over', () => {
     state.players[1].score = 20;
     state.phase = 'game_over';
 
-    // "Começar Nova Partida" -> mesmo fluxo do primeiro jogo
+    // "Começar Nova Partida" (Start New Match) -> same flow as the first game
     state = startNextRound(createInitialState(players));
 
     expect(state.phase).toBe('shuffling');
@@ -243,7 +243,7 @@ describe('Restarting a match after game_over', () => {
     expect(state.players.every((p) => p.score === 0)).toBe(true);
     expect(state.players.every((p) => p.bet === null)).toBe(true);
     expect(state.players.every((p) => p.cards.length === 0)).toBe(true);
-    // O host (index 0) volta a ser quem embaralha na rodada 1 da nova partida.
+    // The host (index 0) is again the one who shuffles in round 1 of the new match.
     expect(state.dealerIndex).toBe(0);
 
     state = handleShuffleAndDeal(state, '1');

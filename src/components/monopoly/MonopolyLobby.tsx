@@ -19,8 +19,8 @@ import { MAX_BOTS } from "@/lib/monopoly/setup";
 import { EDITION_UI, roomHref } from "./edition-ui";
 import { MonopolyRulesList } from "./Rules";
 
-// O menu de uma edição: jogar contra bots (sala do servidor, montada pela URL), criar sala com amigos,
-// entrar por código e ler as regras. As duas edições usam esta mesma tela — só mudam textos e cores.
+// The menu of an edition: play against bots (server room, set up by the URL), create a room with friends,
+// join by code and read the rules. Both editions use this same screen, only texts and colors change.
 
 const LEVELS: BotLevel[] = ["easy", "medium", "hard"];
 const LEVEL_HINT: Record<BotLevel, string> = {
@@ -45,10 +45,10 @@ export default function MonopolyLobby({ edition }: { edition: EditionId }) {
   const [roomCode, setRoomCode] = useState("");
   const [bots, setBots] = useState(3);
   const [level, setLevel] = useState<BotLevel>("medium");
-  // contra bots o padrão é 40 rodadas: os bots não propõem trocas, então "até a falência" pode demorar demais
+  // against bots the default is 40 rounds: the bots do not propose trades, so "until bankruptcy" may take too long
   const [limit, setLimit] = useState(40);
 
-  // Salas online não precisam ser "criadas": o código é só o nome do room no servidor.
+  // Online rooms do not need to be "created": the code is just the room name on the server.
   const handleCreateRoom = () => router.push(roomHref(edition, generateRoomCode()));
 
   const handleJoinRoom = (e: React.FormEvent) => {
@@ -56,8 +56,8 @@ export default function MonopolyLobby({ edition }: { edition: EditionId }) {
     if (roomCode.trim().length >= 3) router.push(roomHref(edition, roomCode.toUpperCase()));
   };
 
-  // "Contra bots" também é uma sala no servidor: código de 6 letras pra não esbarrar numa sala
-  // de amigos, e a própria sala monta a partida a partir dos parâmetros. Recarregar retoma.
+  // "Against bots" is also a room on the server: a 6-letter code so it does not collide with a friends'
+  // room, and the room itself sets up the match from the parameters. Reloading resumes.
   const handlePlayBots = () => router.push(`${roomHref(edition, generateRoomCode(6))}?bots=${bots}&level=${level}${limit > 0 ? `&limit=${limit}` : ""}`);
 
   return (

@@ -22,7 +22,7 @@ export default function Home() {
 
   useEffect(() => {
     setMounted(true);
-    // Tenta redirecionar se já estiver logado
+    // Tries to redirect if already logged in
     const checkSession = async () => {
       const { data } = await supabase.auth.getSession();
       if (data.session) {
@@ -39,7 +39,7 @@ export default function Home() {
     setLoading(true);
     setErrorMsg("");
     
-    // Email fantasma para burlar a exigência do Supabase
+    // Ghost email to get around Supabase's requirement
     const fakeEmail = `${name.toLowerCase().replace(/[^a-z0-9]/g, '')}@fodinha.local`;
     
     try {
@@ -59,7 +59,7 @@ export default function Home() {
           email: fakeEmail,
           password: password,
           options: {
-            data: { username: name.trim() } // Salva o nome real (com maiúsculas) no metadata
+            data: { username: name.trim() } // Saves the real name (with capitals) in the metadata
           }
         });
         
@@ -89,7 +89,7 @@ export default function Home() {
     <div className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden">
       <ServiceStatusBanner />
 
-      {/* Elementos visuais de fundo */}
+      {/* Background visuals */}
       <div className="absolute inset-0 pointer-events-none opacity-20">
         <motion.div animate={{ y: [0, -20, 0], rotate: [0, 10, 0] }} transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }} className="absolute top-1/4 left-1/4 text-red-500">
           <Heart size={120} />

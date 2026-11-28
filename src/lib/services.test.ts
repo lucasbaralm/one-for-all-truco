@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkParty, checkSupabase, partyBaseUrl, partyHost } from "./services";
 
-// Os testes de "o serviço está no ar?" que alimentam o aviso do menu e o painel
-// das salas. O fetch é de mentira: respondendo, falhando ou nunca respondendo.
+// The "is the service up?" tests that feed the menu warning and the
+// rooms' panel. The fetch is fake: answering, failing or never answering.
 
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_PARTY_HOST", "localhost:1999");
@@ -84,7 +84,7 @@ describe("checkParty", () => {
     let settled = false;
     void result.then(() => (settled = true));
     await vi.advanceTimersByTimeAsync(0);
-    expect(settled).toBe(false); // ainda esperando
+    expect(settled).toBe(false); // still waiting
     await vi.advanceTimersByTimeAsync(200);
     expect(await result).toBe(false);
   });
@@ -102,7 +102,7 @@ describe("checkSupabase", () => {
 
   it("qualquer coisa abaixo de 500 conta como no ar (até 401: o serviço respondeu)", async () => {
     for (const status of [200, 204, 401, 404]) {
-      vi.stubGlobal("fetch", vi.fn(async () => new Response(status === 204 ? null : "", { status }))); // 204 não pode ter corpo
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(status === 204 ? null : "", { status }))); // 204 can't have a body
       expect(await checkSupabase(), `status ${status}`).toBe(true);
     }
   });

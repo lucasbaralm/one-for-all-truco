@@ -38,8 +38,8 @@ export default function LudoLobby() {
   const [level, setLevel] = useState<BotLevel>("medium");
   const [color, setColor] = useState<LudoColor>("red");
 
-  // Salas online não precisam ser "criadas": o código é só o nome do room no
-  // servidor, que nasce na primeira conexão.
+  // Online rooms don't need to be "created": the code is just the name of the room on the
+  // server, which is born on the first connection.
   const handleCreateRoom = () => router.push(`/ludo/${generateRoomCode()}`);
 
   const handleJoinRoom = (e: React.FormEvent) => {
@@ -47,9 +47,9 @@ export default function LudoLobby() {
     if (roomCode.trim().length >= 3) router.push(`/ludo/${roomCode.toUpperCase()}`);
   };
 
-  // "Contra bots" também é uma sala no servidor (como o Modo Teste da Fodinha):
-  // código de 6 letras pra não esbarrar numa sala de amigos, e a própria sala
-  // monta a partida a partir dos parâmetros. Recarregar a página retoma de onde parou.
+  // "Contra bots" is also a room on the server (like Fodinha's Modo Teste):
+  // 6-letter code so it doesn't collide with a room of friends, and the room itself
+  // sets up the match from the parameters. Reloading the page resumes where it left off.
   const handlePlayBots = () => {
     router.push(`/ludo/${generateRoomCode(6)}?bots=${bots}&level=${level}&color=${color}`);
   };

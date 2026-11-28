@@ -1,4 +1,4 @@
-// Os bindings e variáveis que o wrangler.jsonc entrega ao Worker (e o `this.env` dos servidores de sala).
+// The bindings and variables that wrangler.jsonc hands to the Worker (and the `this.env` of the room servers).
 declare namespace Cloudflare {
   interface Env {
     Main: DurableObjectNamespace;
@@ -9,16 +9,20 @@ declare namespace Cloudflare {
     Mimica: DurableObjectNamespace;
     Monopoly: DurableObjectNamespace;
     Banco: DurableObjectNamespace;
+    Domino: DurableObjectNamespace;
+    Adedonha: DurableObjectNamespace;
     SUPABASE_URL: string;
     SUPABASE_ANON_KEY: string;
-    // Só os testes ponta a ponta definem estas (wrangler dev --var UNO_SPEED:8): dividem as esperas dos bots.
+    // Only the end-to-end tests define these (wrangler dev --var UNO_SPEED:8): they divide the bots' waits.
     LUDO_SPEED?: string;
     DOBBLE_SPEED?: string;
     UNO_SPEED?: string;
     FORCA_SPEED?: string;
     MIMICA_SPEED?: string;
-    // O Banco Imobiliário lê BANCO_SPEED e, sem ele, MONOPOLY_SPEED (é o mesmo jogo).
+    // Banco Imobiliário reads BANCO_SPEED and, without it, MONOPOLY_SPEED (it is the same game).
     MONOPOLY_SPEED?: string;
     BANCO_SPEED?: string;
+    DOMINO_SPEED?: string;
+    ADEDONHA_SPEED?: string;
   }
 }

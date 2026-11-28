@@ -257,11 +257,11 @@ describe("prisão", () => {
   });
 
   it("tirar dupla solta e anda o que tirou — mas não joga de novo", () => {
-    const s = must(rollDouble(jailed(), "a", 2)).state; // 10 + 4 = 14 (Virginia, livre)
+    const s = must(rollDouble(jailed(), "a", 2)).state; // 10 + 4 = 14 (Virginia, free)
     expect(me(s)).toMatchObject({ jail: null, pos: 14 });
     expect(s.events).toContainEqual({ t: "bail", p: "a", how: "doubles" });
     expect(s.doubles).toBe(0);
-    // saiu por dupla: decide a compra e a vez acaba (nada de jogar de novo)
+    // left by rolling doubles: decides the purchase and the turn ends (no rolling again)
     expect(s.step).toBe("buy");
     expect(must(buyProperty(s, "a")).state.step).toBe("manage");
   });
@@ -274,7 +274,7 @@ describe("prisão", () => {
     s = must(roll({ ...s, step: "roll" }, "a", faces(1, 2))).state;
     expect(me(s).jail).toBe(2);
     s = must(roll({ ...s, step: "roll" }, "a", faces(1, 2))).state;
-    // terceira: paga $50 e anda 3
+    // third: pays $50 and moves 3
     expect(me(s)).toMatchObject({ jail: null, pos: 13, cash: 1450 });
     expect(s.events).toContainEqual({ t: "bail", p: "a", how: "forced" });
     expect(s.step).toBe("buy");
@@ -282,7 +282,7 @@ describe("prisão", () => {
 
   it("terceira tentativa sem dinheiro: dívida; paga depois de levantar e só então anda", () => {
     let s = withCash(withPlayer(jailed(), "a", { jail: 2 }), "a", 20);
-    s = own(s, 1, "a"); // algo pra hipotecar
+    s = own(s, 1, "a"); // something to mortgage
     s = must(roll(s, "a", faces(1, 2))).state;
     expect(s.step).toBe("debt");
     expect(s.debt).toMatchObject({ amount: 50, reason: "bail", next: "move" });

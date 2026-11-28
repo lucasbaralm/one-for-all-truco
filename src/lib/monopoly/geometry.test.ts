@@ -67,9 +67,9 @@ describe("grid do tabuleiro", () => {
       expect(r.y + r.h).toBeLessThanOrEqual(100 + 1e-9);
       area += r.w * r.h;
     }
-    // as 40 casas formam o anel: tudo menos o miolo 9×9 (81 de 144 unidades²)
+    // the 40 squares form the ring: everything but the 9×9 middle (81 of 144 units²)
     expect(area).toBeCloseTo(100 * 100 * (1 - 81 / 144), 5);
-    // casas vizinhas se encostam (sem vão): o fim de uma é o começo da próxima
+    // neighboring squares touch (no gap): the end of one is the start of the next
     const a = rectOf(3);
     const b = rectOf(4);
     expect(b.x + b.w).toBeCloseTo(a.x, 5);
@@ -120,7 +120,7 @@ describe("peças na mesma casa", () => {
       const keys = new Set(spots.map((s) => `${s.dx.toFixed(3)},${s.dy.toFixed(3)}`));
       expect(keys.size).toBe(total);
     }
-    // centradas: a média dos deslocamentos é ~0
+    // centered: the average of the displacements is ~0
     const six = Array.from({ length: 6 }, (_, i) => slotOffset(i, 6));
     expect(six.reduce((a, s) => a + s.dx, 0)).toBeCloseTo(0, 5);
     expect(six.reduce((a, s) => a + s.dy, 0)).toBeCloseTo(0, 5);

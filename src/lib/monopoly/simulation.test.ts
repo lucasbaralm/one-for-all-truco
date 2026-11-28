@@ -6,11 +6,11 @@ import type { EditionId } from "./editions";
 import { BotLevel, MonoEvent, MonoState, addBot, createLobby, setSettings, startGame, supply } from "./engine";
 import { must } from "./testKit";
 
-// Partidas INTEIRAS só de bots, síncronas (sem esperar timer: o laço pergunta "o que acontece agora?"
-// a `nextAutoAction` e despacha), nas duas edições e nos três níveis, com várias sementes. O que se
-// confere: TODA ação do bot é aceita pelo motor, a partida termina dentro de um teto de ações e as
-// invariantes do jogo valem a cada passo. `ensure` em vez de `expect` no laço quente: milhões de
-// expects deixam o teste lento.
+// WHOLE matches with only bots, synchronous (no waiting for a timer: the loop asks "what happens now?"
+// to `nextAutoAction` and dispatches), in both editions and the three levels, with several seeds. What is
+// checked: EVERY bot action is accepted by the engine, the match ends within a ceiling of actions and the
+// game invariants hold at every step. `ensure` instead of `expect` in the hot loop: millions of
+// expects make the test slow.
 
 function ensure(cond: unknown, msg: () => string): asserts cond {
   if (!cond) throw new Error(msg());
@@ -38,7 +38,7 @@ function checkInvariants(s: MonoState, label: string) {
   });
   const sup = supply(s);
   ensure(sup.houses >= 0 && sup.houses <= HOUSES_TOTAL && sup.hotels >= 0 && sup.hotels <= HOTELS_TOTAL, () => `${label}: estoque do banco ${JSON.stringify(sup)}`);
-  // Cartas conservadas: no baralho ou na mão de alguém (de prisão), nunca duplicadas nem sumidas.
+  // Cards conserved: in the deck or in someone's hand (jail), never duplicated or missing.
   for (const deck of ["chance", "chest"] as const) {
     const held = s.players.flatMap((p) => p.jailCards.filter((c) => c.deck === deck).map((c) => c.idx));
     const all = [...s.decks[deck], ...held].sort((a, b) => a - b);
@@ -50,21 +50,21 @@ function checkInvariants(s: MonoState, label: string) {
 interface Played {
   final: MonoState;
   actions: number;
-  /** Quantas vezes cada tipo de evento apareceu na partida. */
+  /** How many times each event type appeared in the match. */
   seen: Partial<Record<MonoEvent["t"], number>>;
 }
 
-/** `cap`: para quietamente nessa quantidade de ações (partida sem limite de rodadas pode não acabar: os bots não negociam). */
+/** `cap`: stops quietly at that number of actions (a match with no round limit may not end: the bots do not trade). */
 function playOut(edition: EditionId, levels: BotLevel[], seed: number, opts: { poor?: boolean; limit?: number; cap?: number } = {}): Played {
   const rng = mulberry32(seed);
   let lobby = createLobby(edition);
   for (const level of levels) lobby = must(addBot(lobby, level)).state;
   lobby = must(setSettings(lobby, { limit: opts.limit ?? 20 })).state;
   let start = must(startGame(lobby, rng)).state;
-  // "poor": todo mundo começa quase sem dinheiro — aluguel, imposto e carta viram dívida e falência de verdade.
+  // "poor": everyone starts almost with no money, so rent, tax and cards become real debt and bankruptcy.
   if (opts.poor) start = { ...start, players: start.players.map((p) => ({ ...p, cash: 150 + Math.floor(rng() * 150) })) };
   const ctl = new MonoController(start, { rng, setTimer: () => 0, clearTimer: () => {} });
-  ctl.setPaused(true); // sem timers: quem anda a partida é este laço
+  ctl.setPaused(true); // no timers: this loop is what advances the match
 
   const label = `${edition} ${levels.join("/")} seed ${seed}`;
   const seen: Played["seen"] = {};

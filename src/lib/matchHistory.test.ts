@@ -11,8 +11,10 @@ describe("histórico de partidas: de que jogo é cada linha", () => {
     expect(gameOf("MIMICA:ZZ99")).toBe("mimica");
     expect(gameOf("MONOPOLY:K3K3")).toBe("monopoly");
     expect(gameOf("BANCO:K3K3")).toBe("banco");
+    expect(gameOf("DOMINO:K3K3")).toBe("domino");
+    expect(gameOf("ADEDONHA:K3K3")).toBe("adedonha");
     expect(gameOf("ABCD")).toBe("fodinha");
-    // "LUDO" sem os dois pontos não é Ludo (um código de sala de Fodinha pode ser LUDO)
+    // "LUDO" without the colon is not Ludo (a Fodinha room code can be LUDO)
     expect(gameOf("LUDO")).toBe("fodinha");
     expect(gameOf("BANCO")).toBe("fodinha");
   });
@@ -25,6 +27,8 @@ describe("histórico de partidas: de que jogo é cada linha", () => {
     expect(roomCodeOf("MIMICA:ABCD")).toBe("ABCD");
     expect(roomCodeOf("MONOPOLY:ABCD")).toBe("ABCD");
     expect(roomCodeOf("BANCO:ABCD")).toBe("ABCD");
+    expect(roomCodeOf("DOMINO:ABCD")).toBe("ABCD");
+    expect(roomCodeOf("ADEDONHA:ABCD")).toBe("ABCD");
     expect(roomCodeOf("ABCD")).toBe("ABCD");
   });
 });
@@ -41,7 +45,7 @@ describe("describeResult — cada jogo conta pontos do seu jeito", () => {
   it("Dobble Torre: cartas na pilha, com singular", () => {
     expect(describeResult("dobble", { name: "Cris", score: 30, mode: "tower" })).toBe("Cris (30 cartas)");
     expect(describeResult("dobble", { name: "Cris", score: 1, mode: "tower" })).toBe("Cris (1 carta)");
-    expect(describeResult("dobble", { name: "Cris", score: 5 })).toBe("Cris (5 cartas)"); // sem modo = Torre
+    expect(describeResult("dobble", { name: "Cris", score: 5 })).toBe("Cris (5 cartas)"); // no mode = Torre
   });
 
   it("Dobble Poço: 'acabou' pra quem esvaziou o monte, 'faltavam N' pros outros", () => {
@@ -59,6 +63,17 @@ describe("describeResult — Uno e Forca", () => {
 
   it("Forca: pontos", () => {
     expect(describeResult("forca", { name: "Dani", score: 120 })).toBe("Dani (120 pts)");
+  });
+});
+
+describe("describeResult — Dominó e Adedonha", () => {
+  it("Dominó: pontos da dupla, com singular", () => {
+    expect(describeResult("domino", { name: "Ana", score: 6 })).toBe("Ana (6 pontos)");
+    expect(describeResult("domino", { name: "Bia", score: 1 })).toBe("Bia (1 ponto)");
+  });
+
+  it("Adedonha: pontos", () => {
+    expect(describeResult("adedonha", { name: "Cris", score: 85 })).toBe("Cris (85 pts)");
   });
 });
 

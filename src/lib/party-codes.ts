@@ -1,12 +1,12 @@
-// Códigos de fechamento da conexão com os room servers (além dos padrões do
-// WebSocket) — compartilhados por todos os jogos que usam o PartyServer.
+// Connection close codes with the room servers (beyond the standard ones of
+// WebSocket), shared by all games that use PartyServer.
 
-/** O servidor validou o token e recusou: login vencido/inválido, ou nome que não bate. */
+/** The server validated the token and refused it: expired/invalid login, or a name that doesn't match. */
 export const UNAUTHORIZED_CLOSE_CODE = 4001;
-/** O servidor não conseguiu falar com o Supabase pra validar o login (fora do ar / lento). */
+/** The server couldn't reach Supabase to validate the login (down / slow). */
 export const AUTH_UNAVAILABLE_CLOSE_CODE = 4002;
-/** O host expulsou o jogador. */
+/** The host kicked the player. */
 export const KICKED_CLOSE_CODE = 4003;
 
-/** Reações (emoji) que os jogadores podem mandar pra mesa. */
+/** Reactions (emoji) that players can send to the table. */
 export const REACTION_EMOJIS = ["😂", "😡", "😎", "🙏", "🎉", "😱", "👏", "🔥"];

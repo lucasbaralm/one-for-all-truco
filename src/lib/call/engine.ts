@@ -1,13 +1,13 @@
-// O motor da videochamada: uma conexão WebRTC por par de pessoas (malha), montada pelas mensagens de
-// sinalização (signaling.ts). É TypeScript puro — sem React — pra dar pra testar o aperto de mão com
-// conexões de mentira; o hook (useCall.ts) cuida da câmera, do estado e da tela.
+// The videocall engine: one WebRTC connection per pair of people (mesh), set up by the
+// signaling messages (signaling.ts). It is plain TypeScript, no React, so the handshake can be tested with
+// fake connections; the hook (useCall.ts) handles the camera, the state and the screen.
 //
-// Aperto de mão de um par (eu = A, o outro = B, A tem o menor id e por isso é quem oferece):
-//   quem ENTRA na chamada manda "hello" pra todos; quem já estava nela responde "hello (reply)", cria a conexão
-//   com a pessoa e, se for o lado que oferece, manda a oferta. A resposta ao "hello" de resposta não existe (sem
-//   ping-pong). Se os dois entram ao mesmo tempo, cada um recebe o "hello" do outro, cria a conexão UMA vez e só
-//   o lado de menor id oferece (`created` garante que ninguém oferece duas vezes).
-//   Quem recarrega a página manda "hello" de novo: o outro lado joga fora a conexão velha e refaz.
+// Handshake of a pair (me = A, the other = B, A has the lower id and so is the one who offers):
+//   whoever JOINS the call sends "hello" to everyone; whoever was already in it replies "hello (reply)", creates the connection
+//   with the person and, if it is the offering side, sends the offer. There is no reply to a reply "hello" (no
+//   ping-pong). If both join at the same time, each receives the other's "hello", creates the connection ONCE and only
+//   the lower-id side offers (`created` guarantees nobody offers twice).
+//   Whoever reloads the page sends "hello" again: the other side throws away the old connection and rebuilds.
 
 import { videoBitrate } from "./bitrate";
 import { CallSignal, IceCandidate, isOfferer } from "./signaling";
@@ -16,21 +16,21 @@ export type PeerLink = "connecting" | "connected" | "failed";
 
 export interface CallPeer {
   id: string;
-  /** O que a pessoa está mandando (vídeo + áudio); null até chegar o primeiro pedaço. */
+  /** What the person is sending (video + audio); null until the first chunk arrives. */
   stream: MediaStream | null;
-  /** Ela disse que o microfone / a câmera estão ligados (o vídeo desligado vira avatar, não tela preta). */
+  /** They said the microphone / camera are on (video off becomes an avatar, not a black screen). */
   mic: boolean;
   cam: boolean;
   link: PeerLink;
 }
 
 export interface EngineOptions {
-  /** Meu id (lido a cada uso: a identidade pode chegar depois). */
+  /** My id (read on each use: the identity may arrive later). */
   me: () => string;
   send: (to: string, signal: CallSignal) => void;
-  /** Chamado a cada mudança, com uma cópia do estado de todos os pares. */
+  /** Called on every change, with a copy of the state of all peers. */
   onPeers: (peers: Record<string, CallPeer>) => void;
-  /** Fábrica de conexões (os testes trocam por uma de mentira). */
+  /** Connection factory (tests swap in a fake one). */
   connect?: (config: RTCConfiguration) => RTCPeerConnection;
 }
 
@@ -53,46 +53,46 @@ export class CallEngine {
     this.opts = opts;
   }
 
-  /** Troca quem sou eu e como se manda um sinal (o hook liga isso a cada render, depois que as props existem). */
+  /** Changes who I am and how a signal is sent (the hook wires this on every render, after the props exist). */
   bind(me: () => string, send: EngineOptions["send"]) {
     this.opts = { ...this.opts, me, send };
   }
 
-  // ── o que a tela configura ───────────────────────────────────────────────
+  // ── what the screen configures ───────────────────────────────────────────
 
   setIceServers(servers: RTCIceServer[]) {
     this.iceServers = servers;
   }
 
-  /** O que eu mando (null = só assisto). Vale pras conexões criadas daqui pra frente. */
+  /** What I send (null = just watching). Applies to connections created from now on. */
   setLocal(stream: MediaStream | null) {
     this.local = stream;
     for (const track of stream?.getVideoTracks() ?? []) (track as MediaStreamTrack & { contentHint?: string }).contentHint = "motion";
   }
 
-  /** Sou quem faz a mímica agora: o vídeo sai em qualidade maior. */
+  /** I am the one doing the mime now: the video goes out at higher quality. */
   setQuality(highQuality: boolean) {
     if (this.highQuality === highQuality) return;
     this.highQuality = highQuality;
     this.applyAll();
   }
 
-  /** Meu microfone / minha câmera estão (de fato) ligados: avisa os outros. */
+  /** My microphone / my camera are (really) on: tells the others. */
   setMedia(mic: boolean, cam: boolean) {
     if (this.media.mic === mic && this.media.cam === cam) return;
     this.media = { mic, cam };
     if (this.joined) for (const id of this.pcs.keys()) this.sendMedia(id);
   }
 
-  // ── entrar e sair ────────────────────────────────────────────────────────
+  // ── joining and leaving ──────────────────────────────────────────────────
 
-  /** Entrei na chamada (a câmera já está pronta): chama todo mundo da mesa. */
+  /** I joined the call (the camera is ready): calls everyone at the table. */
   join(peers: string[]) {
     this.joined = true;
     for (const id of peers) this.opts.send(id, { kind: "hello" });
   }
 
-  /** Saí da chamada: avisa a mesa (quem não tem conexão comigo também, que pode ter começado uma) e fecha tudo. */
+  /** I left the call: tells the table (also those without a connection to me, who may have started one) and closes everything. */
   leave(peers: string[]) {
     if (!this.joined) return;
     for (const id of new Set([...peers, ...this.pcs.keys()])) this.opts.send(id, { kind: "bye" });
@@ -102,7 +102,7 @@ export class CallEngine {
     this.emit();
   }
 
-  /** Quem saiu da mesa perde a conexão. */
+  /** Whoever left the table loses the connection. */
   syncPeers(ids: string[]) {
     const present = new Set(ids);
     let changed = false;
@@ -115,7 +115,7 @@ export class CallEngine {
     if (changed) this.emit();
   }
 
-  // ── o que chega ──────────────────────────────────────────────────────────
+  // ── what arrives ─────────────────────────────────────────────────────────
 
   async handle(from: string, signal: CallSignal): Promise<void> {
     if (!this.joined || from === this.opts.me()) return;
@@ -123,7 +123,7 @@ export class CallEngine {
       switch (signal.kind) {
         case "hello": {
           if (!signal.reply) {
-            // A pessoa (re)entrou: a conexão velha com ela não vale mais.
+            // The person (re)joined: the old connection with them is no longer valid.
             this.drop(from);
             this.ensure(from);
             this.opts.send(from, { kind: "hello", reply: true });
@@ -138,7 +138,7 @@ export class CallEngine {
         }
         case "offer": {
           const { pc } = this.ensure(from);
-          // As duas pontas ofereceram ao mesmo tempo (não devia acontecer): quem oferece por regra mantém a sua.
+          // Both ends offered at the same time (it should not happen): whoever offers by rule keeps theirs.
           if (pc.signalingState !== "stable" && isOfferer(this.opts.me(), from)) return;
           await pc.setRemoteDescription({ type: "offer", sdp: signal.sdp });
           if (this.pcs.get(from) !== pc) return;
@@ -178,14 +178,14 @@ export class CallEngine {
     }
   }
 
-  /** Fecha tudo sem avisar ninguém (a página está indo embora). */
+  /** Closes everything without telling anyone (the page is going away). */
   dispose() {
     this.joined = false;
     for (const id of [...this.pcs.keys()]) this.drop(id);
     this.peers = {};
   }
 
-  // ── conexões ─────────────────────────────────────────────────────────────
+  // ── connections ──────────────────────────────────────────────────────────
 
   private ensure(id: string): { pc: RTCPeerConnection; created: boolean } {
     const existing = this.pcs.get(id);
@@ -193,7 +193,7 @@ export class CallEngine {
 
     const config: RTCConfiguration = { iceServers: this.iceServers };
     const pc = this.opts.connect ? this.opts.connect(config) : new RTCPeerConnection(config);
-    // Sempre dá pra RECEBER vídeo e áudio, mesmo sem câmera: quem só assiste vê a mímica.
+    // Can always RECEIVE video and audio, even without a camera: whoever is just watching sees the mime.
     for (const kind of ["audio", "video"] as const) {
       const track = this.local?.getTracks().find((t) => t.kind === kind);
       if (track && this.local) pc.addTrack(track, this.local);
@@ -214,7 +214,7 @@ export class CallEngine {
       const state = pc.connectionState;
       this.patch(id, { link: state === "connected" ? "connected" : state === "failed" || state === "closed" ? "failed" : "connecting" });
       if (state === "connected") this.applyAll();
-      // Caiu de vez: o lado que oferece tenta achar outro caminho.
+      // Dropped for good: the offering side tries to find another path.
       else if (state === "failed" && isOfferer(this.opts.me(), id)) void this.offer(id, true);
     };
     this.pcs.set(id, pc);
@@ -232,7 +232,7 @@ export class CallEngine {
     pc.ontrack = null;
     pc.onconnectionstatechange = null;
     pc.close();
-    // o orçamento de upload é repartido entre as conexões que SOBRARAM
+    // the upload budget is split among the connections that REMAIN
     this.applyAll();
   }
 
@@ -263,12 +263,12 @@ export class CallEngine {
     this.opts.send(id, { kind: "media", mic: this.media.mic, cam: this.media.cam });
   }
 
-  /** O orçamento de upload é repartido entre as conexões: quando a mesa enche ou esvazia, TODAS as que já estão de pé se ajustam. */
+  /** The upload budget is split among the connections: when the table fills or empties, ALL those already up adjust. */
   private applyAll() {
     for (const pc of this.pcs.values()) if (pc.connectionState === "connected") this.applyBitrate(pc);
   }
 
-  /** Teto do vídeo que eu mando, repartido entre as conexões que mantenho. */
+  /** Video ceiling that I send, split among the connections I maintain. */
   private applyBitrate(pc: RTCPeerConnection) {
     const bitrate = videoBitrate(this.highQuality, this.pcs.size);
     for (const sender of pc.getSenders()) {
@@ -279,7 +279,7 @@ export class CallEngine {
         params.encodings[0].maxBitrate = bitrate;
         void sender.setParameters(params).catch(() => undefined);
       } catch {
-        // alguns navegadores só aceitam depois de negociar; a próxima mudança tenta de novo
+        // some browsers only accept after negotiating; the next change tries again
       }
     }
   }

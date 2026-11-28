@@ -168,7 +168,7 @@ export default function LudoLobbyRoom({ session, roomId, onExit }: { session: Lu
           <p className="text-xs font-bold uppercase tracking-widest text-zinc-400">Ludo · sala</p>
           <h1 className="font-mono text-4xl font-black tracking-[0.25em] text-white">{roomId}</h1>
           <p className="text-sm text-zinc-400">
-            {state.players.length}/4 jogadores — escolha sua cor e chame os amigos.
+            {state.players.length}/4 jogadores. Escolha sua cor e chame os amigos.
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
@@ -195,7 +195,7 @@ export default function LudoLobbyRoom({ session, roomId, onExit }: { session: Lu
       {!iAmSeated && (
         <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/50 p-3 text-sm text-zinc-300">
           <Eye className="h-4 w-4 shrink-0" />
-          {state.players.length >= 4 ? "A sala está cheia — você está só assistindo." : "Entrando na sala…"}
+          {state.players.length >= 4 ? "A sala está cheia. Você está só assistindo." : "Entrando na sala…"}
         </div>
       )}
 

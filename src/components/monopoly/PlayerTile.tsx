@@ -9,10 +9,10 @@ import { MonoPlayer, MonoView, netWorth } from "@/lib/monopoly/engine";
 import { BOT_LEVEL_LABEL, money } from "@/lib/monopoly/labels";
 import { playerColor } from "@/lib/playerColors";
 
-// O cartão de cada jogador: foto/bot, ficha, dinheiro (com o "+$200" / "−$50" subindo quando muda),
-// estado (preso, falido, caiu) e as propriedades que tem, uma pastilha colorida por casa.
+// Each player's card: photo/bot, token, money (with the "+$200" / "−$50" floating up when it changes),
+// status (jailed, bankrupt, dropped) and the properties they have, one colored pill per square.
 
-/** O dinheiro com o valor que entrou/saiu flutuando — verde quando entra, vermelho quando sai. */
+/** The money with the amount that came in/out floating: green when it comes in, red when it goes out. */
 export function Cash({ value, edition }: { value: number; edition: MonoView["edition"] }) {
   const [state, setState] = useState({ shown: value, delta: 0, key: 0 });
   if (value !== state.shown) setState({ shown: value, delta: value - state.shown, key: state.key + 1 });
@@ -40,7 +40,7 @@ export function Cash({ value, edition }: { value: number; edition: MonoView["edi
   );
 }
 
-/** Uma pastilha por propriedade (cor do grupo; hipotecada fica riscada). */
+/** One pill per property (group color; mortgaged is struck through). */
 export function PropPips({ view, ownerId, max = 28 }: { view: MonoView; ownerId: string; max?: number }) {
   const ed = getEdition(view.edition);
   const owned: number[] = [];

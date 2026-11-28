@@ -25,7 +25,7 @@ export default function MimicaLobby() {
   const router = useRouter();
   const [roomCode, setRoomCode] = useState("");
 
-  // Salas online não precisam ser "criadas": o código é só o nome do room no servidor.
+  // Online rooms don't need to be "created": the code is just the name of the room on the server.
   const handleCreateRoom = () => router.push(`/mimica/${generateRoomCode()}`);
 
   const handleJoinRoom = (e: React.FormEvent) => {
@@ -42,7 +42,7 @@ export default function MimicaLobby() {
 
         <div className="space-y-3 text-center">
           <h1 className="text-3xl font-black text-white">MÍMICA LOVE SONGS</h1>
-          <p className="text-sm text-zinc-400">Faça a mímica de uma música, a galera tenta adivinhar o título — tudo na videochamada do próprio jogo. 300 músicas do Brasil (muita MPB, rock nacional, pagode, sertanejo…) e 300 do mundo, dos últimos 40 anos.</p>
+          <p className="text-sm text-zinc-400">Faça a mímica de uma música, a galera tenta adivinhar o título, tudo na videochamada do próprio jogo. 300 músicas do Brasil (muita MPB, rock nacional, pagode, sertanejo…) e 300 do mundo, dos últimos 40 anos.</p>
           <ProfileHeader />
         </div>
 

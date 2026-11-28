@@ -28,7 +28,7 @@ describe("diffDobble", () => {
     for (const id of ["ana", "beto"]) s = unwrap(joinLobby(s, { id, name: id }));
     const counting = unwrap(startGame(s));
     expect(counting.phase).toBe("countdown");
-    expect(diffDobble(null, toView(counting), ctx)).toMatchObject({ reset: true, items: [{ text: "▶️ Partida começou — modo Torre" }] });
+    expect(diffDobble(null, toView(counting), ctx)).toMatchObject({ reset: true, items: [{ text: "▶️ Partida começou: modo Torre" }] });
     expect(diffDobble(null, toView(playing()), ctx)).toEqual({ reset: true, items: [] });
   });
 
@@ -38,7 +38,7 @@ describe("diffDobble", () => {
     const d = diffDobble(lobby, toView(p), ctx);
     expect(d.reset).toBe(true);
     expect(d.items).toHaveLength(1);
-    expect(d.items[0].text).toBe("▶️ Partida começou — modo Torre");
+    expect(d.items[0].text).toBe("▶️ Partida começou: modo Torre");
   });
 
   it("quem achou o símbolo aparece com o tempo da rodada — 'Você' pra mim", () => {
@@ -61,7 +61,7 @@ describe("diffDobble", () => {
     const wrong = ALL_CARDS[hand].find((x) => x !== matchFor(p, "beto"))!;
     const after = unwrap(claim(p, "beto", wrong, p.round, 1200));
     const item = diffDobble(toView(p), toView(after), ctx).items[0];
-    expect(item.text).toBe(`❌ Beto errou ${SYMBOLS[wrong]} — ${LOCK_MS / 1000} s de castigo`);
+    expect(item.text).toBe(`❌ Beto errou ${SYMBOLS[wrong]} (${LOCK_MS / 1000} s de castigo)`);
     expect(item.tone).toBe("info");
 
     const myHand = p.players.find((x) => x.id === "ana")!.hand!;

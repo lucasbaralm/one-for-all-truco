@@ -25,7 +25,7 @@ function setup(seed = 1) {
   return { ctl, clock, changes, kicked };
 }
 
-/** Sala com Ana (host) + `bots` bots, partida iniciada. */
+/** Room with Ana (host) + `bots` bots, game started. */
 function started(bots: number, level: "easy" | "medium" | "hard" = "hard", seed = 1) {
   const kit = setup(seed);
   kit.ctl.dispatch("ana", { type: "join", name: "Ana" });
@@ -87,7 +87,7 @@ describe("bots", () => {
     ctl.resume();
     const seq = ctl.state.eventSeq;
     clock.advance(TIMING.BOT_THINK_MIN_MS - 1);
-    expect(ctl.state.eventSeq).toBe(seq); // ainda pensando
+    expect(ctl.state.eventSeq).toBe(seq); // still thinking
     clock.advance(TIMING.BOT_THINK_MAX_MS);
     expect(ctl.state.eventSeq).toBeGreaterThan(seq);
   });
@@ -106,7 +106,7 @@ describe("bots", () => {
   it("partida só de bots/ausentes vai até o fim com o relógio manual (toda ação é aceita)", () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const { ctl, clock } = started(3, "medium", seed);
-      ctl.setConnected("ana", false); // ninguém humano: o servidor joga por todos
+      ctl.setConnected("ana", false); // no human: the server plays for everyone
       expect(clock.runAll(200_000)).toBe(true);
       expect(ctl.state.phase).toBe("game_over");
       expect(ctl.state.standings![0].playerId).toBe(ctl.state.winnerId);
@@ -146,7 +146,7 @@ describe("humano desconectado", () => {
 });
 
 describe("pegar quem esqueceu o UNO", () => {
-  /** a (humano) tem [R9, B7]; b (humano) é o próximo; c é bot do nível dado. */
+  /** a (human) has [R9, B7]; b (human) is next; c is a bot of the given level. */
   function exposedRoom(level: "easy" | "medium" | "hard") {
     const { ctl, clock } = setup(9);
     const base = game({ hands: { a: [R9, B7], b: [find("red", "number", 1), Y2], c: [G3, find("red", "number", 2)] }, top: R5 });
@@ -181,7 +181,7 @@ describe("pegar quem esqueceu o UNO", () => {
     ctl.dispatch("a", { type: "play", card: R9 });
     expect(ctl.state.exposed).toBe("a");
     clock.advance(TIMING.PLAY_SETTLE_MS + TIMING.BOT_THINK_MAX_MS + 10);
-    expect(ctl.state.exposed).not.toBe("a"); // b já jogou: acabou a chance
+    expect(ctl.state.exposed).not.toBe("a"); // b already played: the chance is over
     expect(ctl.state.players[0].hand).toHaveLength(1);
   });
 
@@ -193,7 +193,7 @@ describe("pegar quem esqueceu o UNO", () => {
       players: base.players.map((p) => (p.id === "a" ? { ...p, bot: "hard" as const } : p.id === "b" ? { ...p, bot: "easy" as const } : p.id === "c" ? { ...p, bot: "medium" as const } : p)),
     };
     const acts = catchActions(withBots, mulberry32(1));
-    expect(acts.map((a) => a.actorId)).toEqual(["a"]); // b é fácil (não pega), c é o exposto
+    expect(acts.map((a) => a.actorId)).toEqual(["a"]); // b is easy (does not catch), c is the exposed one
     expect(acts[0].message).toEqual({ type: "catch" });
     expect(catchActions({ ...withBots, exposed: null }, mulberry32(1))).toEqual([]);
   });

@@ -23,7 +23,7 @@ function unwrap(r: ReturnType<typeof joinLobby>): LudoState {
   return r.state;
 }
 
-/** Partida pronta: red (Ana) e blue (Beto), vez da Ana, peças posicionadas à mão. */
+/** Ready match: red (Ana) and blue (Beto), Ana's turn, pieces placed by hand. */
 function game(pieces: { red?: number[]; blue?: number[] }, extra?: Partial<LudoState>): LudoState {
   let s = createLobby();
   s = unwrap(joinLobby(s, { id: "ana", name: "Ana" }));
@@ -166,7 +166,7 @@ describe("andar", () => {
 
   it("chegar em casa exige o número exato e dá outra jogada", () => {
     let s = roll(game({ red: [53, IN_BASE, IN_BASE, IN_BASE] }), "ana", 4);
-    expect(legalMoves(s)).toEqual([]); // 53 + 4 = 57 passaria do fim
+    expect(legalMoves(s)).toEqual([]); // 53 + 4 = 57 would go past the end
     s = roll(game({ red: [53, IN_BASE, IN_BASE, IN_BASE] }), "ana", 3);
     s = move(s, "ana", 0);
     expect(s.players[0].pieces[0]).toBe(FINISHED);
@@ -178,9 +178,9 @@ describe("andar", () => {
   it("três 6 seguidos perdem a vez, sem mexer em peça nenhuma", () => {
     let s = game({ red: [5, IN_BASE, IN_BASE, IN_BASE] });
     s = roll(s, "ana", 6);
-    s = move(s, "ana", 0); // 5 → 11, joga de novo
+    s = move(s, "ana", 0); // 5 → 11, plays again
     s = roll(s, "ana", 6);
-    s = move(s, "ana", 0); // 11 → 17, joga de novo
+    s = move(s, "ana", 0); // 11 → 17, plays again
     s = roll(s, "ana", 6);
     expect(s.forfeit).toBe(true);
     expect(legalMoves(s)).toEqual([]);
@@ -206,8 +206,8 @@ describe("andar", () => {
 });
 
 describe("captura", () => {
-  // Vermelho p=20 → casa 20 do anel. Azul começa em 26; progresso azul q cai na casa (26+q)%52.
-  // Casa 20 do anel = progresso azul 46 (26+46=72%52=20).
+  // Red p=20 → ring square 20. Blue starts at 26; blue progress q lands on square (26+q)%52.
+  // Ring square 20 = blue progress 46 (26+46=72%52=20).
   it("manda uma peça adversária sozinha de volta pra base e dá outra rolada", () => {
     let s = game({ red: [17, IN_BASE, IN_BASE, IN_BASE], blue: [46, IN_BASE, IN_BASE, IN_BASE] });
     s = roll(s, "ana", 3);
@@ -220,7 +220,7 @@ describe("captura", () => {
   });
 
   it("não captura em casa segura (estrela) — as duas peças dividem a casa", () => {
-    // Estrela do vermelho: casa 8. Azul progresso 34 → (26+34)%52 = 8.
+    // Red's star: square 8. Blue progress 34 → (26+34)%52 = 8.
     let s = game({ red: [5, IN_BASE, IN_BASE, IN_BASE], blue: [34, IN_BASE, IN_BASE, IN_BASE] });
     s = roll(s, "ana", 3);
     s = move(s, "ana", 0);
@@ -239,7 +239,7 @@ describe("captura", () => {
   });
 
   it("peça na reta final nunca é capturada", () => {
-    // Azul no progresso 52 está na reta final dele, longe do anel.
+    // Blue at progress 52 is on its final stretch, far from the ring.
     let s = game({ red: [17, IN_BASE, IN_BASE, IN_BASE], blue: [52, IN_BASE, IN_BASE, IN_BASE] });
     s = roll(s, "ana", 3);
     s = move(s, "ana", 0);
@@ -256,7 +256,7 @@ describe("fim de partida", () => {
     expect(s.winnerId).toBe("ana");
     expect(s.standings?.map((x) => x.playerId)).toEqual(["ana", "beto"]);
     expect(s.standings?.[0].finished).toBe(4);
-    // depois do fim ninguém joga
+    // after the end nobody plays
     expect(rollDice(s, "beto", 3)).toEqual({ ok: false, error: "not_rolling" });
   });
 

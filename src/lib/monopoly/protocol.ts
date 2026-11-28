@@ -1,6 +1,6 @@
-// Mensagens trocadas com o room server do Monopoly / Banco Imobiliário (party/monopoly.ts). Nenhuma
-// carrega "quem sou eu": o servidor usa a identidade verificada da conexão. O estado que volta é a
-// visão de cada jogador (toView: as MINHAS ações possíveis), sem a ordem das cartas.
+// Messages exchanged with the Monopoly / Banco Imobiliário room server (party/monopoly.ts). None
+// carries "who I am": the server uses the connection's verified identity. The state that comes back is
+// each player's view (toView: MY possible actions), without the card order.
 
 import type { BotLevel, Bundle, MonoView } from "./engine";
 
@@ -11,7 +11,7 @@ export type MonoClientMessage =
   | { type: "set_bot_level"; botId: string; level: BotLevel }
   | { type: "kick"; playerId: string }
   | { type: "leave" }
-  /** Duração da partida em rodadas (0 = até a falência). Só o host, só no lobby. */
+  /** Match length in rounds (0 = until bankruptcy). Host only, lobby only. */
   | { type: "set_limit"; limit: number }
   | { type: "start" }
   | { type: "roll" }
@@ -32,7 +32,7 @@ export type MonoClientMessage =
   | { type: "cancel_trade" }
   | { type: "pay_debt" }
   | { type: "bankrupt" }
-  /** Desistir da partida (perde tudo pro banco). */
+  /** Quit the match (loses everything to the bank). */
   | { type: "resign" }
   | { type: "rematch" }
   | { type: "emoji"; emoji: string };
@@ -44,7 +44,7 @@ export type MonoServerMessage =
 
 export const MONO_ERROR_LABEL: Record<string, string> = {
   room_full: "A sala está cheia.",
-  game_in_progress: "A partida já começou — você está assistindo.",
+  game_in_progress: "A partida já começou. Você está assistindo.",
   not_host: "Só o host pode fazer isso.",
   not_in_lobby: "Isso só vale antes de a partida começar.",
   not_enough_players: "Precisa de pelo menos 2 jogadores.",

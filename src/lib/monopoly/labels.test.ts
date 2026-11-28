@@ -13,7 +13,7 @@ describe("money", () => {
     expect(money("banco", 1234567)).toBe("R$ 1.234.567");
     expect(money("monopoly", -50)).toBe("−$50");
     expect(money("banco", -12500)).toBe("−R$ 12.500");
-    // valor quebrado vira inteiro (o jogo só tem inteiros; a tela não mostra centavos)
+    // a fractional value becomes an integer (the game only has integers; the screen does not show cents)
     expect(money("monopoly", 99.6)).toBe("$100");
   });
 });

@@ -1,15 +1,15 @@
-// IA dos bots do Monopoly / Banco Imobiliário. Três níveis:
-//  • easy   — compra ao acaso (~60% das vezes que pode) e gasta tudo, constrói pouco, dá lances
-//             baixos e aleatórios. Só aceita troca que não lhe custe nada.
-//  • medium — compra quando sobra uma reserva (~$150), corre atrás de fechar grupo de cor, constrói
-//             parelho mantendo a reserva e dá lances até ~90% do valor.
-//  • hard   — reserva menor (mais agressivo), valoriza fechar E bloquear grupos (laranja e vermelho
-//             mais ainda), constrói até 3 casas rápido, dá lances até ~110% do valor (bem mais se
-//             fecha o grupo) e hipoteca/desipoteca de forma esperta pra manter o dinheiro trabalhando.
+// AI of the Monopoly / Banco Imobiliário bots. Three levels:
+//  • easy: buys at random (~60% of the times it can) and spends everything, builds little, makes
+//             low and random bids. Only accepts trades that cost it nothing.
+//  • medium: buys when a reserve is left over (~$150), chases completing color groups, builds
+//             evenly keeping the reserve and bids up to ~90% of the value.
+//  • hard: smaller reserve (more aggressive), values completing AND blocking groups (orange and red
+//             even more), builds up to 3 houses fast, bids up to ~110% of the value (much more if
+//             it completes the group) and mortgages/unmortgages smartly to keep the money working.
 //
-// Sempre devolve uma mensagem do protocolo que o motor ACEITA agora (a simulação confere): o que é
-// possível vem de `actionsFor`, a mesma lista que a tela usa. O bot só olha o que um jogador de
-// verdade enxerga. Não propõe trocas — só responde às que recebe (decideTrade).
+// Always returns a protocol message that the engine ACCEPTS now (the simulation checks): what is
+// possible comes from `actionsFor`, the same list the screen uses. The bot only looks at what a real
+// player can see. It does not propose trades, it only answers the ones it receives (decideTrade).
 
 import { BotLevel, Bundle, MeActions, MonoState, Trade, actionsFor, buildError, edition as editionOf, mortgage, ownedBy, ownsGroup, playerById, sellBuilding, supply, tradeError } from "./engine";
 import { Group, OwnableSquare, Square, groupSquares, isOwnable, mortgageValue, unmortgageCost } from "./editions";
@@ -21,23 +21,23 @@ type Street = Extract<Square, { kind: "street" }>;
 const isStreet = (sq: Square): sq is Street => sq.kind === "street";
 const squareAt = (s: MonoState, i: number): Square => editionOf(s).squares[i];
 
-/** Como cada nível joga — o resto da IA só consulta esta tabela. */
+/** How each level plays; the rest of the AI only consults this table. */
 interface Style {
-  /** Chance de comprar uma casa que dá pra pagar (só o fácil sorteia). */
+  /** Chance of buying a square it can afford (only easy rolls the dice on it). */
   buyChance: number;
-  /** Dinheiro que sobra depois de comprar na vez. */
+  /** Money left over after buying on the turn. */
   buyReserve: number;
-  /** Dinheiro que sobra depois de um lance (fechando um grupo, vale tudo). */
+  /** Money left over after a bid (completing a group, anything goes). */
   bidReserve: number;
-  /** Até que fração do preço dá lance, sem bônus de grupo (o fácil sorteia entre 30% e 70%, ignora isto). */
+  /** Up to what fraction of the price it bids, without the group bonus (easy picks between 30% and 70%, ignores this). */
   bidMult: number;
-  /** Dinheiro que sobra depois de construir a 1ª–3ª casa, e depois da 4ª / hotel. */
+  /** Money left over after building the 1st to 3rd house, and after the 4th / hotel. */
   buildReserve: number;
   topReserve: number;
-  /** Chance de construir quando dá, e o maior nível (casas) a que chega. */
+  /** Chance of building when it can, and the highest level (houses) it reaches. */
   buildChance: number;
   maxBuild: number;
-  /** Dinheiro que sobra depois de tirar uma hipoteca, e a chance de fazer. */
+  /** Money left over after lifting a mortgage, and the chance of doing it. */
   unmortgageReserve: number;
   unmortgageChance: number;
 }
@@ -47,24 +47,24 @@ const STYLE: Record<BotLevel, Style> = {
   medium: { buyChance: 1, buyReserve: 150, bidReserve: 100, bidMult: 0.9, buildReserve: 150, topReserve: 350, buildChance: 1, maxBuild: 5, unmortgageReserve: 200, unmortgageChance: 1 },
   hard: { buyChance: 1, buyReserve: 75, bidReserve: 50, bidMult: 1.1, buildReserve: 75, topReserve: 250, buildChance: 1, maxBuild: 5, unmortgageReserve: 150, unmortgageChance: 1 },
 };
-/** Nível que o servidor não conhece (dado de fora) joga como o médio, em vez de quebrar. */
+/** A level the server does not know (outside data) plays like medium, instead of crashing. */
 const styleOf = (level: BotLevel): Style => STYLE[level] ?? STYLE.medium;
 
-// ── Leitura do tabuleiro ───────────────────────────────────────────────────
+// ── Reading the board ──────────────────────────────────────────────────────
 
-/** As outras ruas da cor da rua `idx` (vazio se a casa não é uma rua). */
+/** The other streets of the color of street `idx` (empty if the square is not a street). */
 function groupMates(s: MonoState, idx: number): number[] {
   const sq = squareAt(s, idx);
   return isStreet(sq) ? groupSquares(editionOf(s), sq.group).filter((i) => i !== idx) : [];
 }
 
-/** Com a casa `idx`, `id` fecha o grupo de cor (já tem todas as outras)? */
+/** With square `idx`, does `id` complete the color group (already has all the others)? */
 function completesGroup(s: MonoState, id: string, idx: number): boolean {
   const mates = groupMates(s, idx);
   return mates.length > 0 && mates.every((i) => s.props[i]?.owner === id);
 }
 
-/** Se um adversário levar a casa `idx`, ele fecha o grupo? (todas as outras já são dele) */
+/** If an opponent takes square `idx`, does it complete the group? (all the others are already theirs) */
 function blocksGroup(s: MonoState, id: string, idx: number): boolean {
   const mates = groupMates(s, idx);
   if (mates.length === 0) return false;
@@ -72,22 +72,22 @@ function blocksGroup(s: MonoState, id: string, idx: number): boolean {
   return !!owner && owner !== id && mates.every((i) => s.props[i]?.owner === owner);
 }
 
-/** `id` é dono do grupo de cor inteiro da casa `idx`? */
+/** Does `id` own the whole color group of square `idx`? */
 function inOwnedGroup(s: MonoState, id: string, idx: number): boolean {
   const sq = squareAt(s, idx);
   return isStreet(sq) && ownsGroup(s, id, sq.group);
 }
 
-/** Laranja e vermelho: as cores que mais rendem (o adversário cai nelas logo depois da prisão). */
+/** Orange and red: the colors that pay the most (the opponent lands on them right after jail). */
 const isHot = (sq: Square) => isStreet(sq) && (sq.group === "orange" || sq.group === "red");
 
 const unownedCount = (s: MonoState) => s.props.filter((p) => p && p.owner === null).length;
 
 const byIdx = <T extends { idx: number }>(a: T, b: T) => a.idx - b.idx;
 
-// ── Rolar (e a prisão) ─────────────────────────────────────────────────────
+// ── Rolling (and jail) ─────────────────────────────────────────────────────
 
-/** Vale pagar a fiança? O fácil decide na sorte; o difícil sai cedo, mas no fim do jogo a prisão é o lugar mais seguro. */
+/** Is it worth paying bail? Easy decides by luck; hard leaves early, but late in the game jail is the safest place. */
 function wantsBail(s: MonoState, cash: number, level: BotLevel, rng: Rng): boolean {
   const left = cash - editionOf(s).bail;
   if (level === "easy") return left >= 50 && rng() < 0.5;
@@ -104,7 +104,7 @@ function rollMove(s: MonoState, id: string, a: MeActions, level: BotLevel, rng: 
   return { type: "roll" };
 }
 
-// ── Comprar ────────────────────────────────────────────────────────────────
+// ── Buying ─────────────────────────────────────────────────────────────────
 
 function wantsToBuy(s: MonoState, id: string, level: BotLevel, rng: Rng): boolean {
   const me = playerById(s, id)!;
@@ -116,7 +116,7 @@ function wantsToBuy(s: MonoState, id: string, level: BotLevel, rng: Rng): boolea
   if (level === "easy") return rng() < st.buyChance;
   const completes = completesGroup(s, id, me.pos);
   if (completes) return true;
-  // O difícil também compra pra impedir o adversário de fechar o grupo, e topa gastar mais nas cores quentes.
+  // Hard also buys to stop the opponent from completing the group, and is willing to spend more on the hot colors.
   if (level === "hard" && blocksGroup(s, id, me.pos)) return true;
   return left >= (level === "hard" && isHot(sq) ? 25 : st.buyReserve);
 }
@@ -125,9 +125,9 @@ function buyMove(s: MonoState, id: string, a: MeActions, level: BotLevel, rng: R
   return a.buy && wantsToBuy(s, id, level, rng) ? { type: "buy" } : { type: "decline" };
 }
 
-// ── Leilão ─────────────────────────────────────────────────────────────────
+// ── Auction ────────────────────────────────────────────────────────────────
 
-/** O máximo que esse bot paga pela casa em leilão (já respeitando o que sobra no bolso). */
+/** The most this bot pays for the square at auction (already respecting what is left in its pocket). */
 function auctionCeiling(s: MonoState, id: string, level: BotLevel, rng: Rng): number {
   const auction = s.auction!;
   const sq = squareAt(s, auction.sq) as OwnableSquare;
@@ -144,30 +144,30 @@ function auctionCeiling(s: MonoState, id: string, level: BotLevel, rng: Rng): nu
 function auctionMove(s: MonoState, id: string, a: MeActions, level: BotLevel, rng: Rng): MonoClientMessage {
   const auction = s.auction!;
   const sq = squareAt(s, auction.sq) as OwnableSquare;
-  // Sobe em passos proporcionais ao preço (senão um leilão de $400 levaria 40 lances de $10).
+  // Climbs in steps proportional to the price (otherwise a $400 auction would take 40 bids of $10).
   const step = Math.max(10, Math.round(sq.price / 100) * 10);
   const raise = level === "easy" ? step * (1 + Math.floor(rng() * 2)) : step;
   const amount = Math.min(auction.bid + raise, auctionCeiling(s, id, level, rng));
   return a.bid && amount >= a.minBid && amount <= a.maxBid ? { type: "bid", amount } : { type: "pass_bid" };
 }
 
-// ── Dívida: levantar dinheiro ou quebrar ───────────────────────────────────
+// ── Debt: raise money or go bankrupt ───────────────────────────────────────
 
-/** A próxima coisa a vender/hipotecar: a que menos vale pra quem fica (casa antes de terreno, grupo fechado por último). */
+/** The next thing to sell/mortgage: the one worth the least to whoever stays (house before lot, completed group last). */
 function pickLiquidation(s: MonoState, id: string, a: MeActions): MonoClientMessage | null {
   const options: { msg: MonoClientMessage; value: number }[] = [
     ...a.sell.map((idx) => ({ msg: { type: "sell", sq: idx } as MonoClientMessage, value: (squareAt(s, idx) as Street).houseCost })),
     ...a.mortgage.map((idx) => ({ msg: { type: "mortgage", sq: idx } as MonoClientMessage, value: (squareAt(s, idx) as OwnableSquare).price * (inOwnedGroup(s, id, idx) ? 2 : 1) })),
   ];
-  // A ordenação é estável: no empate, a casa (que vem primeiro) sai antes do terreno.
+  // The sort is stable: on a tie, the house (which comes first) goes before the lot.
   options.sort((x, y) => x.value - y.value);
   return options[0]?.msg ?? null;
 }
 
 /**
- * Os passos (vender casa, hipotecar) que deixam a dívida pagável, ensaiados no motor a seco; `[]` =
- * já dá pra pagar; null = nem vendendo tudo que as regras deixam. (Só assim sei que vale a pena
- * desmontar o patrimônio: quem vai quebrar entrega tudo inteiro ao credor.)
+ * The steps (sell a house, mortgage) that make the debt payable, rehearsed on the engine as a dry run; `[]` =
+ * can already pay; null = not even selling everything the rules allow. (Only that way do I know it is worth
+ * dismantling the assets: whoever is going to go bankrupt hands everything whole to the creditor.)
  */
 function liquidationPlan(start: MonoState, id: string): MonoClientMessage[] | null {
   const plan: MonoClientMessage[] = [];
@@ -191,17 +191,17 @@ function debtMove(s: MonoState, id: string): MonoClientMessage {
   return plan[0] ?? { type: "pay_debt" };
 }
 
-// ── Fase livre: construir, tirar hipoteca, encerrar ────────────────────────
+// ── Free phase: build, lift mortgage, end ──────────────────────────────────
 
-/** Uma construção que o bot quer fazer (legal nas regras, ignorando o dinheiro). */
+/** A building the bot wants to do (legal under the rules, ignoring money). */
 interface Wish {
   idx: number;
   cost: number;
-  /** Nível (casas) que a rua passa a ter. */
+  /** Level (houses) the street will have. */
   level: number;
-  /** Aluguel ganho por dinheiro gasto. */
+  /** Rent gained per money spent. */
   roi: number;
-  /** Dinheiro que o bot quer ter ANTES de construir (custo + reserva). */
+  /** Money the bot wants to have BEFORE building (cost + reserve). */
   need: number;
 }
 
@@ -211,7 +211,7 @@ function wishes(s: MonoState, id: string, st: Style): Wish[] {
   for (const idx of ownedBy(s, id)) {
     const sq = squareAt(s, idx);
     if (!isStreet(sq)) continue;
-    // "sem dinheiro" não elimina o desejo (o motor o checa por último); qualquer outro motivo, sim.
+    // "no money" does not eliminate the desire (the engine checks it last); any other reason does.
     const err = buildError(s, id, idx);
     if (err !== null && err !== "not_enough_cash") continue;
     const houses = s.props[idx]!.houses;
@@ -223,7 +223,7 @@ function wishes(s: MonoState, id: string, st: Style): Wish[] {
   return out;
 }
 
-/** Quanto o bot quer manter uma propriedade (as de menos valor são as primeiras a hipotecar). */
+/** How much the bot wants to keep a property (the least valuable ones are the first to be mortgaged). */
 function keepValue(s: MonoState, id: string, idx: number): number {
   const sq = squareAt(s, idx) as OwnableSquare;
   return sq.price + 50 * groupMates(s, idx).filter((i) => s.props[i]?.owner === id).length;
@@ -239,15 +239,15 @@ function manageMove(s: MonoState, id: string, a: MeActions, level: BotLevel, rng
       .filter((i) => me.cash - unmortgageCost(squareAt(s, i) as OwnableSquare) >= st.unmortgageReserve)
       .sort((x, y) => (squareAt(s, y) as OwnableSquare).price - (squareAt(s, x) as OwnableSquare).price || x - y);
 
-  // 1. Hipoteca dentro de um grupo que já é meu: sai primeiro (com ela no grupo não dá pra construir).
+  // 1. Mortgage inside a group that is already mine: goes first (with it in the group I cannot build).
   const lock = unmortgageable(a.unmortgage.filter((i) => inOwnedGroup(s, id, i)));
   if (lock.length > 0 && rng() < st.unmortgageChance) return { type: "unmortgage", sq: lock[0] };
 
-  // 2. Construir: a rua que mais aluguel dá por dinheiro gasto.
+  // 2. Build: the street that gives the most rent per money spent.
   const doable = wish.filter((w) => me.cash >= w.need).sort((x, y) => y.roi - x.roi || x.idx - y.idx);
   if (doable.length > 0 && rng() < st.buildChance) return { type: "build", sq: doable[0].idx };
 
-  // 3. (difícil) falta pouco pra construir até a 3ª casa: hipoteca o que menos vale pra completar o dinheiro.
+  // 3. (hard) a little short of building up to the 3rd house: mortgages the least valuable to complete the money.
   if (level === "hard") {
     const goal = wish.filter((w) => w.level <= 3 && me.cash < w.need).sort((x, y) => x.cost - y.cost || x.idx - y.idx)[0];
     if (goal) {
@@ -263,8 +263,8 @@ function manageMove(s: MonoState, id: string, a: MeActions, level: BotLevel, rng
     }
   }
 
-  // 4. Tirar as outras hipotecas — mas só quando não há construção esperando dinheiro (senão o bot
-  // hipotecaria e desipotecaria a mesma casa em círculos).
+  // 4. Lift the other mortgages, but only when there is no building waiting for money (otherwise the bot
+  // would mortgage and unmortgage the same house in circles).
   if (wish.length === 0) {
     const rest = unmortgageable(a.unmortgage);
     if (rest.length > 0 && rng() < st.unmortgageChance) return { type: "unmortgage", sq: rest[0] };
@@ -272,11 +272,11 @@ function manageMove(s: MonoState, id: string, a: MeActions, level: BotLevel, rng
   return { type: "end_turn" };
 }
 
-// ── Troca recebida ─────────────────────────────────────────────────────────
+// ── Received trade ─────────────────────────────────────────────────────────
 
 const JAIL_CARD_VALUE = 50;
 
-/** O que vale ter o grupo de cor inteiro (aluguel em dobro, poder construir): um bônus grande sobre o preço. */
+/** What having the whole color group is worth (double rent, being able to build): a big bonus over the price. */
 function groupBonus(s: MonoState, group: Group): number {
   const total = groupSquares(editionOf(s), group).reduce((sum, i) => sum + (squareAt(s, i) as OwnableSquare).price, 0);
   return 200 + Math.round(total / 2);
@@ -288,7 +288,7 @@ const faceValue = (s: MonoState, idx: number) => {
 };
 const bundleValue = (s: MonoState, b: Bundle) => b.cash + b.props.reduce((sum, i) => sum + faceValue(s, i), 0) + b.jailCards * JAIL_CARD_VALUE;
 
-/** Os grupos de cor que `id` passa a ter inteiros com a troca, e os que deixa de ter. */
+/** The color groups that `id` comes to have whole with the trade, and the ones it stops having. */
 function groupsChanged(s: MonoState, t: Trade, id: string): { gained: Group[]; lost: Group[] } {
   const ed = editionOf(s);
   const ownerAfter = (i: number) => (t.give.props.includes(i) ? t.to : t.take.props.includes(i) ? t.from : (s.props[i]?.owner ?? null));
@@ -306,13 +306,13 @@ function groupsChanged(s: MonoState, t: Trade, id: string): { gained: Group[]; l
   return { gained, lost };
 }
 
-/** Quanto a troca tem que valer a favor do bot, por nível: ganho ≥ entrega × percentual / 100 (inteiros, pra 1,1 × 100 não dar 110,00000000000001). */
+/** How much the trade must be worth in the bot's favor, per level: gain ≥ giveaway × percentage / 100 (integers, so 1.1 × 100 does not give 110.00000000000001). */
 const TRADE_PERCENT: Record<BotLevel, number> = { easy: 100, medium: 110, hard: 125 };
 
 /**
- * Responde a uma proposta de troca dirigida ao bot: compara o que ele ganha com o que entrega.
- * Propriedade vale o preço (hipotecada, metade); fechar um grupo de cor vale um bônus grande —
- * pra quem fecha, e por isso também pesa contra quem ENTREGA a peça que fecha o grupo do adversário.
+ * Answers a trade proposal addressed to the bot: compares what it gains with what it gives.
+ * A property is worth its price (mortgaged, half); completing a color group is worth a big bonus,
+ * for whoever completes it, and so it also weighs against whoever HANDS OVER the piece that completes the opponent's group.
  */
 export function decideTrade(state: MonoState, playerId: string, level: BotLevel): "accept" | "decline" {
   const t = state.trade;
@@ -325,14 +325,14 @@ export function decideTrade(state: MonoState, playerId: string, level: BotLevel)
   const loss = bundleValue(state, t.take) + theirs.gained.reduce((sum, g) => sum + groupBonus(state, g), 0) + mine.lost.reduce((sum, g) => sum + groupBonus(state, g), 0);
   if (gain <= 0) return "decline";
   if (gain * 100 < (TRADE_PERCENT[level] ?? TRADE_PERCENT.medium) * loss) return "decline";
-  // O difícil nunca entrega o grupo que fecha o do adversário sem receber pelo menos o dobro.
+  // Hard never hands over the group that completes the opponent's without receiving at least double.
   if (level === "hard" && theirs.gained.length > 0 && gain < 2 * loss) return "decline";
   return "accept";
 }
 
-// ── A jogada ───────────────────────────────────────────────────────────────
+// ── The move ───────────────────────────────────────────────────────────────
 
-/** Devolve a jogada de `playerId` agora; se não há nada a fazer (não é a vez dele), `end_turn` — que o motor recusa sem efeito. */
+/** Returns the move of `playerId` now; if there is nothing to do (not their turn), `end_turn`, which the engine refuses with no effect. */
 export function chooseBotAction(state: MonoState, playerId: string, level: BotLevel, rng: Rng): MonoClientMessage {
   const idle: MonoClientMessage = { type: "end_turn" };
   const me = playerById(state, playerId);
@@ -341,7 +341,7 @@ export function chooseBotAction(state: MonoState, playerId: string, level: BotLe
 
   if (state.step === "auction") return a.bid || a.passBid ? auctionMove(state, playerId, a, level, rng) : idle;
 
-  // Troca pendente trava tudo: quem recebeu responde, quem propôs (humano que sumiu) cancela.
+  // A pending trade locks everything: whoever received it answers, whoever proposed (a human who disappeared) cancels.
   if (state.trade) {
     if (a.respondTrade) return decideTrade(state, playerId, level) === "accept" ? { type: "accept_trade" } : { type: "decline_trade" };
     return a.cancelTrade ? { type: "cancel_trade" } : idle;

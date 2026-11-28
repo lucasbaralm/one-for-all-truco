@@ -1,20 +1,20 @@
-// Regras do Dobble (Spot It!) como funções puras sobre um DobbleState — mesmo
-// padrão da Fodinha e do Ludo: o room server (party/dobble.ts) é a autoridade
-// e roda este código; o cliente só desenha o que recebe.
+// Dobble (Spot It!) rules as pure functions over a DobbleState, the same
+// pattern as Fodinha and Ludo: the room server (party/dobble.ts) is the authority
+// and runs this code; the client only draws what it receives.
 //
-// Cada jogador tem uma carta virada na frente dele e há uma carta no centro.
-// A carta do centro e a de qualquer jogador têm SEMPRE exatamente um símbolo
-// em comum: quem achar e "gritar" primeiro (clicar nele) ganha a rodada.
+// Each player has one card face up in front of them and there is one card in the center.
+// The center card and any player's card ALWAYS share exactly one symbol
+// in common: whoever finds it and "shouts" first (by clicking it) wins the round.
 //
-// Dois modos, como na caixa do jogo:
-//  • Torre — o vencedor leva a carta do centro e a põe em cima da sua pilha
-//    (ela vira a carta dele). Acabaram as cartas do centro: quem tem a maior
-//    pilha vence.
-//  • Poço  — cada um tem um monte virado pra baixo; o vencedor da rodada joga
-//    a carta dele no centro e vira a próxima. Quem esvaziar o monte primeiro vence.
+// Two modes, as in the game's box:
+//  • Torre (tower): the winner takes the center card and puts it on top of their pile
+//    (it becomes their card). When the center cards run out, whoever has the
+//    largest pile wins.
+//  • Poço (well): everyone has a face-down pile; the round winner plays their
+//    card into the center and flips the next one. Whoever empties their pile first wins.
 //
-// Como no julgamento da vaza da Fodinha, a rodada ganha fica parada na mesa
-// (fase "round_end") antes de avançar — todo mundo vê quem achou e qual era o símbolo.
+// As with the vaza judgment in Fodinha, the won round stays still on the table
+// (phase "round_end") before advancing: everyone sees who found it and which symbol it was.
 
 import { cardHasSymbol, commonSymbol, newDeck } from "./cards";
 
@@ -25,7 +25,7 @@ export type DobblePhase = "lobby" | "countdown" | "playing" | "round_end" | "gam
 export const BOT_PREFIX = "bot:";
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 8;
-/** Errou o símbolo: fica sem poder jogar por esse tempo. */
+/** Got the symbol wrong: cannot play for this long. */
 export const LOCK_MS = 2000;
 
 export interface DobblePlayer {
@@ -34,11 +34,11 @@ export interface DobblePlayer {
   avatarUrl?: string | null;
   bot?: BotLevel;
   connected: boolean;
-  /** A carta virada na frente do jogador (null = ainda não virou / acabou). */
+  /** The card face up in front of the player (null = not flipped yet / ran out). */
   hand: number | null;
-  /** Poço: o monte virado pra baixo (a ordem é segredo do servidor). */
+  /** Poço: the face-down pile (the order is a server secret). */
   pile: number[];
-  /** Torre: quantas cartas o jogador tem (a inicial conta). */
+  /** Torre: how many cards the player has (the starting one counts). */
   stack: number;
 }
 
@@ -47,9 +47,9 @@ export interface Claim {
   round: number;
   playerId: string;
   symbol: number;
-  /** Quanto tempo a rodada levou pra ser ganha (relógio do servidor); null se não dá pra saber. */
+  /** How long the round took to be won (server clock); null if unknown. */
   reactionMs: number | null;
-  /** As duas cartas no momento do acerto (o estado só troca elas ao avançar). */
+  /** The two cards at the moment of the hit (the state only swaps them when advancing). */
   centerCard: number;
   handCard: number;
 }
@@ -60,13 +60,13 @@ export interface Wrong {
   symbol: number;
 }
 
-/** Números da partida de cada jogador (só pra tela de fim de jogo — não mexem nas regras). */
+/** Per-player match numbers (only for the end-of-game screen, they do not touch the rules). */
 export interface DobbleStats {
-  /** Rodadas ganhas. */
+  /** Rounds won. */
   won: number;
-  /** Cliques num símbolo errado. */
+  /** Clicks on a wrong symbol. */
   wrong: number;
-  /** Melhor tempo (ms) entre as rodadas que ganhou. */
+  /** Best time (ms) among the rounds won. */
   fastestMs: number | null;
 }
 
@@ -75,7 +75,7 @@ export const emptyStats = (): DobbleStats => ({ won: 0, wrong: 0, fastestMs: nul
 export interface Standing extends DobbleStats {
   playerId: string;
   name: string;
-  /** Torre: cartas na pilha. Poço: cartas que ainda faltavam jogar. */
+  /** Torre: cards in the pile. Poço: cards still left to play. */
   cards: number;
 }
 
@@ -85,22 +85,22 @@ export interface DobbleState {
   players: DobblePlayer[];
   hostId: string | null;
   center: number | null;
-  /** Torre: cartas do centro ainda viradas pra baixo (segredo do servidor). */
+  /** Torre: center cards still face down (server secret). */
   draw: number[];
   round: number;
   lastClaim: Claim | null;
   claimSeq: number;
   lastWrong: Wrong | null;
   wrongSeq: number;
-  /** Até quando (ms, relógio do servidor) cada jogador está de castigo. */
+  /** Until when (ms, server clock) each player is locked out. */
   lockedUntil: Record<string, number>;
   winnerId: string | null;
   standings: Standing[] | null;
-  /** Sobe a cada partida — a UI usa pra zerar animações. */
+  /** Goes up every match, the UI uses it to reset animations. */
   gameNumber: number;
-  /** Quando (relógio do servidor) a rodada atual abriu — base do tempo de reação. */
+  /** When (server clock) the current round opened, the basis of reaction time. */
   roundStartedAt?: number;
-  /** Estatísticas por jogador (ausente em salas salvas antes deste campo existir). */
+  /** Per-player stats (absent in rooms saved before this field existed). */
   stats?: Record<string, DobbleStats>;
 }
 
@@ -142,7 +142,7 @@ function pickHost(players: DobblePlayer[], current: string | null): string | nul
 export function joinLobby(state: DobbleState, who: { id: string; name: string; avatarUrl?: string | null }): Result {
   const existing = state.players.find((p) => p.id === who.id);
   if (existing) {
-    // Reconexão (ou refresh): só atualiza nome/foto e marca como conectado.
+    // Reconnection (or refresh): only updates name/photo and marks as connected.
     return ok({
       ...state,
       players: state.players.map((p) =>
@@ -165,7 +165,7 @@ export function setPlayerConnected(state: DobbleState, id: string, connected: bo
   return { ...state, players: state.players.map((p) => (p.id === id && !p.bot ? { ...p, connected } : p)) };
 }
 
-/** Tira do lobby; numa partida rolando só marca como desconectado. */
+/** Removes from the lobby; in a running match only marks as disconnected. */
 export function removePlayer(state: DobbleState, id: string): DobbleState {
   if (state.phase !== "lobby") return setPlayerConnected(state, id, false);
   const players = state.players.filter((p) => p.id !== id);
@@ -205,7 +205,7 @@ export function canStart(state: DobbleState): boolean {
   return state.phase === "lobby" && state.players.length >= MIN_PLAYERS;
 }
 
-/** Embaralha, distribui e abre a contagem regressiva (as cartas ainda não aparecem). */
+/** Shuffles, deals and opens the countdown (cards are not shown yet). */
 export function startGame(state: DobbleState, rng: () => number = Math.random): Result {
   if (state.phase !== "lobby") return fail("not_in_lobby");
   if (state.players.length < MIN_PLAYERS) return fail("not_enough_players");
@@ -217,11 +217,11 @@ export function startGame(state: DobbleState, rng: () => number = Math.random): 
   let players: DobblePlayer[];
 
   if (state.mode === "tower") {
-    // Uma carta pra cada um; o resto vira o monte de onde saem as cartas do centro.
+    // One card for each player; the rest becomes the pile the center cards come from.
     players = state.players.map((p) => ({ ...p, hand: deck.pop()!, pile: [], stack: 1 }));
     draw = deck;
   } else {
-    // Poço: o baralho é dividido por igual (sobras ficam de fora), tudo virado pra baixo.
+    // Poço: the deck is split evenly (leftovers stay out), everything face down.
     const per = Math.floor(deck.length / n);
     players = state.players.map((p, i) => {
       const pile = deck.slice(i * per, (i + 1) * per);
@@ -247,7 +247,7 @@ export function startGame(state: DobbleState, rng: () => number = Math.random): 
   });
 }
 
-/** Fim da contagem: vira as cartas e abre a primeira rodada (`now`: relógio do servidor, pro tempo de reação). */
+/** End of the countdown: flips the cards and opens the first round (`now`: server clock, for reaction time). */
 export function beginPlay(state: DobbleState, now = 0): Result {
   if (state.phase !== "countdown") return fail("not_countdown");
   const players =
@@ -257,7 +257,7 @@ export function beginPlay(state: DobbleState, now = 0): Result {
   return ok({ ...state, phase: "playing", players, round: 1, roundStartedAt: now });
 }
 
-/** Volta pro lobby depois da partida, mantendo modo, bots e quem segue conectado. */
+/** Back to the lobby after the match, keeping mode, bots and whoever is still connected. */
 export function returnToLobby(state: DobbleState): DobbleState {
   const players = state.players.filter((p) => p.bot || p.connected).map((p) => ({ ...p, ...blank() }));
   return {
@@ -276,25 +276,21 @@ export function returnToLobby(state: DobbleState): DobbleState {
   };
 }
 
-// ── Jogo ───────────────────────────────────────────────────────────────────
+// ── Game ───────────────────────────────────────────────────────────────────
 
-/** Cartas que o jogador ainda tem (Torre: a pilha; Poço: o que falta jogar). */
+/** Cards the player still has (Torre: the pile; Poço: what is left to play). */
 export function cardsOf(state: DobbleState, p: DobblePlayer): number {
   return state.mode === "tower" ? p.stack : p.pile.length + (p.hand !== null ? 1 : 0);
 }
 
-/** O símbolo certo pro jogador agora (usado pelos bots e pelos testes). */
+/** The right symbol for the player right now (used by bots and tests). */
 export function matchFor(state: DobbleState, playerId: string): number | null {
   const p = state.players.find((x) => x.id === playerId);
   if (!p || p.hand === null || state.center === null) return null;
   return commonSymbol(p.hand, state.center);
 }
 
-/**
- * Um jogador gritou um símbolo. Acertou: ganha a rodada. Errou: fica de
- * castigo (LOCK_MS) — o erro não é um "erro de API", é parte do jogo, então
- * volta ok com o estado novo (todo mundo vê quem errou).
- */
+/**\n * A player shouted a symbol. Right: wins the round. Wrong: locked out\n * (LOCK_MS). The mistake is not an "API error", it is part of the game, so it\n * returns ok with the new state (everyone sees who got it wrong).\n */
 export function claim(state: DobbleState, playerId: string, symbol: number, round: number, now: number): Result {
   if (state.phase !== "playing") return fail("not_playing");
   if (round !== state.round) return fail("late");
@@ -336,23 +332,23 @@ function buildStandings(state: DobbleState, winnerId: string): Standing[] {
     .sort((a, b) => {
       if (a.playerId === winnerId) return -1;
       if (b.playerId === winnerId) return 1;
-      // Torre: mais cartas é melhor. Poço: menos cartas faltando é melhor.
+      // Torre: more cards is better. Poço: fewer cards left is better.
       return state.mode === "tower" ? b.cards - a.cards : a.cards - b.cards;
     });
 }
 
-/** Passa da rodada ganha (parada na mesa) pra próxima — ou pro fim do jogo. */
+/** Moves from the won round (still on the table) to the next one, or to the end of the game. */
 export function advanceRound(state: DobbleState, now = 0): Result {
   if (state.phase !== "round_end" || !state.lastClaim) return fail("not_round_end");
   const { playerId: winnerId, centerCard, handCard } = state.lastClaim;
   const base = { ...state, lockedUntil: {} };
 
   if (state.mode === "tower") {
-    // O vencedor leva a carta do centro: ela passa a ser a carta dele.
+    // The winner takes the center card: it becomes their card.
     const players = state.players.map((p) => (p.id === winnerId ? { ...p, hand: centerCard } : p));
     if (state.draw.length === 0) {
       const done = { ...base, players, center: null };
-      // Torre acaba quando o centro esvazia: vence quem tem mais cartas (empate: vale a ordem dos assentos).
+      // Torre ends when the center empties: whoever has more cards wins (tie: seat order decides).
       const top = [...players].sort((a, b) => b.stack - a.stack)[0];
       return ok({ ...done, phase: "game_over", winnerId: top.id, standings: buildStandings(done, top.id) });
     }
@@ -360,7 +356,7 @@ export function advanceRound(state: DobbleState, now = 0): Result {
     return ok({ ...base, players, draw, center: state.draw[state.draw.length - 1], phase: "playing", round: state.round + 1, roundStartedAt: now });
   }
 
-  // Poço: o vencedor joga a carta dele no centro e vira a próxima do monte.
+  // Poço: the winner plays their card into the center and flips the next one from the pile.
   const players = state.players.map((p) =>
     p.id === winnerId ? { ...p, hand: p.pile[0] ?? null, pile: p.pile.slice(1) } : p
   );
@@ -372,7 +368,7 @@ export function advanceRound(state: DobbleState, now = 0): Result {
   return ok({ ...base, players, center: handCard, phase: "playing", round: state.round + 1, roundStartedAt: now });
 }
 
-// ── O que os clientes enxergam ─────────────────────────────────────────────
+// ── What clients see ───────────────────────────────────────────────────────
 
 export interface DobblePlayerView {
   id: string;
@@ -381,23 +377,18 @@ export interface DobblePlayerView {
   bot?: BotLevel;
   connected: boolean;
   hand: number | null;
-  /** Torre: pilha. Poço: cartas que faltam. */
+  /** Torre: pile. Poço: cards left. */
   cards: number;
 }
 
-/**
- * Estado público: o que está virado pra cima (cartas na frente de cada um e no
- * centro) aparece; a ordem dos montes (segredo — dava pra "se preparar" pra
- * próxima rodada) nunca sai do servidor. Durante a contagem tudo está virado
- * pra baixo.
- */
+/**\n * Public state: what is face up (cards in front of each player and in the\n * center) shows; the order of the piles (a secret, it would let someone "prepare"\n * for the next round) never leaves the server. During the countdown everything\n * is face down.\n */
 export interface DobbleView {
   phase: DobblePhase;
   mode: DobbleMode;
   players: DobblePlayerView[];
   hostId: string | null;
   center: number | null;
-  /** Torre: cartas que ainda vão entrar no centro. */
+  /** Torre: cards that will still enter the center. */
   drawCount: number;
   round: number;
   lastClaim: Claim | null;

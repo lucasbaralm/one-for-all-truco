@@ -1,6 +1,6 @@
 "use client";
 
-/* Aparece e some em reação ao dado rolando — por isso o efeito atualiza estado. */
+/* Appears and disappears in reaction to the die rolling, which is why the effect updates state. */
 /* eslint-disable react-hooks/set-state-in-effect */
 
 import { useEffect, useRef, useState } from "react";
@@ -9,12 +9,12 @@ import type { ColorTokens } from "./colors";
 import { LudoDice } from "./LudoDice";
 import type { AnimatedView } from "./useLudoAnimator";
 
-// O dado grande no CENTRO do tabuleiro, onde o olho está: na sua vez ele pede o
-// clique ("Rolar!"); na vez dos outros ele rola ali, mostra o número por um
-// instante e some (o número continua no painel de quem jogou). Fica sempre
-// montado, só muda de opacidade — um cubo montado já na face final não giraria.
+// The big die in the CENTER of the board, where the eye is: on your turn it asks for the
+// click ("Rolar!"); on other players' turns it rolls there, shows the number for a
+// moment and disappears (the number stays on the panel of whoever played). It is always
+// mounted, only the opacity changes: a cube mounted already on the final face would not spin.
 
-/** Quanto tempo o número fica no centro depois que o dado para. */
+/** How long the number stays in the center after the die stops. */
 export const RESULT_LINGER_MS = 1100;
 
 interface LudoCenterDiceProps {

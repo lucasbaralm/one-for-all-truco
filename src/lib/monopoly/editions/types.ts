@@ -1,13 +1,13 @@
-// Tipos das EDIÇÕES do jogo de compra e venda de propriedades: o motor (engine.ts) é um só e lê
-// tudo que muda de uma edição pra outra (tabuleiro, cartas, dinheiro, regras) daqui. Hoje são
-// duas: Monopoly (o tabuleiro clássico americano) e Banco Imobiliário (a versão brasileira).
+// Types of the EDITIONS of the property buying and selling game: the engine (engine.ts) is a single one and reads
+// everything that changes from one edition to another (board, cards, money, rules) from here. Today there are
+// two: Monopoly (the classic American board) and Banco Imobiliário (the Brazilian version).
 
 export type EditionId = "monopoly" | "banco";
 
-/** Grupos de cor das ruas. */
+/** Color groups of the streets. */
 export type Group = "brown" | "sky" | "pink" | "orange" | "red" | "yellow" | "green" | "navy";
 
-/** Cor de tela de cada grupo (faixa no tabuleiro, fichinhas). */
+/** On-screen color of each group (strip on the board, tokens). */
 export const GROUP_COLOR: Record<Group, string> = {
   brown: "#8b5a3c",
   sky: "#8fd3f4",
@@ -19,7 +19,7 @@ export const GROUP_COLOR: Record<Group, string> = {
   navy: "#2c4fa8",
 };
 
-/** O baralho de onde uma casa de carta tira: "chance" (Sorte) e "chest" (Caixa Comunitária). */
+/** The deck a card square draws from: "chance" (Sorte) and "chest" (Caixa Comunitária). */
 export type DeckId = "chance" | "chest";
 
 export type RentSet = "railroad" | "utility" | "company";
@@ -31,32 +31,32 @@ export type Square =
       name: string;
       group: Group;
       price: number;
-      /** Aluguel: terreno vazio, 1, 2, 3, 4 casas e hotel. */
+      /** Rent: empty lot, 1, 2, 3, 4 houses and hotel. */
       rent: [number, number, number, number, number, number];
       houseCost: number;
     }
   | { kind: "railroad" | "utility" | "company"; name: string; price: number }
   | { kind: "card"; deck: DeckId }
   | { kind: "tax"; name: string; amount: number }
-  /** Casa que PAGA o jogador que cai nela (os "Lucros ou Dividendos" do Banco Imobiliário). */
+  /** Square that PAYS the player who lands on it (the "Lucros ou Dividendos" of Banco Imobiliário). */
   | { kind: "bonus"; name: string; amount: number }
   | { kind: "jail"; name: string }
   | { kind: "parking"; name: string }
   | { kind: "gotojail"; name: string };
 
-/** Casas que dão dono (rua, ferrovia, companhia). */
+/** Squares that can be owned (street, railroad, utility). */
 export type OwnableSquare = Extract<Square, { price: number }>;
 
 export type CardEffect =
-  /** Vai até a casa; se passar pela saída, recebe o salário. */
+  /** Goes to the square; if it passes start, collects the salary. */
   | { t: "advance"; to: number }
-  /** Vai até a casa mais próxima desse tipo (livre: pode comprar; com dono: aluguel especial). */
+  /** Goes to the nearest square of that kind (free: can buy; owned: special rent). */
   | { t: "nearest"; kind: RentSet }
   | { t: "gain"; amount: number }
   | { t: "pay"; amount: number }
-  /** Recebe `amount` de cada um dos outros jogadores. */
+  /** Receives `amount` from each of the other players. */
   | { t: "gain_each"; amount: number }
-  /** Paga `amount` a cada um dos outros jogadores. */
+  /** Pays `amount` to each of the other players. */
   | { t: "pay_each"; amount: number }
   | { t: "back"; n: number }
   | { t: "jail" }
@@ -70,33 +70,33 @@ export interface Card {
 
 export interface Edition {
   id: EditionId;
-  /** Nome do jogo na tela. */
+  /** Name of the game on screen. */
   name: string;
-  /** Prefixo do valor na tela ("$" ou "R$ "). */
+  /** Prefix of the value on screen ("$" or "R$ "). */
   currency: string;
   startCash: number;
-  /** Salário de passar pela saída. */
+  /** Salary for passing start. */
   salary: number;
-  /** Fiança da prisão. */
+  /** Jail bail. */
   bail: number;
-  /** Casa que não leva a prisão: onde fica quem está preso, e a casa "Vá para a prisão". */
+  /** The square that does not lead to jail: where whoever is jailed sits, and the "Vá para a prisão" square. */
   jailIndex: number;
   goToJailIndex: number;
   squares: Square[];
   decks: Record<DeckId, Card[]>;
   deckNames: Record<DeckId, string>;
-  /** Nome da carta de sair da prisão (aparece no histórico). */
+  /** Name of the get-out-of-jail card (shown in the history). */
   jailCardName: string;
-  /** Aluguel pela quantidade que a pessoa tem do mesmo tipo (índice = quantidade − 1). */
+  /** Rent by how many of the same kind the person has (index = quantity − 1). */
   railroadRent: number[];
-  /** Múltiplo do dado (índice = quantidade − 1). */
+  /** Multiple of the dice (index = quantity − 1). */
   utilityMultiplier: number[];
   companyRent: number[];
-  /** Recusou a compra → leilão entre todos? Senão, a casa só fica livre. */
+  /** Declined the purchase → auction among everyone? Otherwise, the square just stays free. */
   auction: boolean;
-  /** Fichas (um emoji por lugar na mesa). */
+  /** Tokens (one emoji per seat at the table). */
   tokens: string[];
-  /** Vocabulário próprio da edição. */
+  /** Vocabulary specific to the edition. */
   words: { bank: string; go: string; jail: string; property: string };
 }
 

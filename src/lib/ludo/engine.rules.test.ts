@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { FINISHED, IN_BASE, LudoColor } from "./board";
 import { LudoState, createLobby, joinLobby, legalMoves, movePiece, passTurn, rollDice, startGame } from "./engine";
 
-// Cantos das regras do Ludo, um por um (engine.test.ts cobre o caminho feliz).
+// Corner cases of the Ludo rules, one by one (engine.test.ts covers the happy path).
 
-/** Partida entre as cores pedidas, vez do vermelho, peças exatamente como pedido. */
+/** Match between the requested colors, red's turn, pieces exactly as requested. */
 function game(pieces: Partial<Record<LudoColor, number[]>>, extra: Partial<LudoState> = {}): LudoState {
   let s = createLobby();
   for (const color of Object.keys(pieces) as LudoColor[]) {
@@ -32,13 +32,13 @@ const B = IN_BASE;
 
 describe("barreiras", () => {
   it("cair numa barreira adversária não captura ninguém — as peças dividem a casa", () => {
-    // casa 20 do anel = azul no progresso 46; duas azuis ali formam barreira
+    // ring square 20 = blue at progress 46; two blues there form a barrier
     const s = move(roll(game({ red: [17, B, B, B], blue: [46, 46, B, B] }), 3), 0);
     expect(s.players[0].pieces[0]).toBe(20);
     expect(s.players[1].pieces.slice(0, 2)).toEqual([46, 46]);
     expect(s.lastMove!.captures).toEqual([]);
     expect(s.extraTurn).toBeNull();
-    expect(s.players[s.turn].id).toBe("blue"); // a vez passa normalmente
+    expect(s.players[s.turn].id).toBe("blue"); // the turn passes normally
   });
 
   it("uma peça solitária na casa ao lado da barreira continua capturável", () => {
@@ -47,8 +47,8 @@ describe("barreiras", () => {
   });
 
   it("duas peças minhas juntas viram barreira pros outros: quem pousa em cima não captura", () => {
-    // vermelho em barreira na casa 20; azul (progresso 44 = casa 18) cai nela com 2
-    const s = move(roll(game({ red: [20, 20, B, B], blue: [44, B, B, B] }, { turn: 1 }), 2, "blue"), 0, "blue"); // vez do azul (índice 1)
+    // red in a barrier on square 20; blue (progress 44 = square 18) lands on it with a 2
+    const s = move(roll(game({ red: [20, 20, B, B], blue: [44, B, B, B] }, { turn: 1 }), 2, "blue"), 0, "blue"); // blue's turn (index 1)
     expect(s.players[1].pieces[0]).toBe(46);
     expect(s.players.find((p) => p.id === "red")!.pieces.slice(0, 2)).toEqual([20, 20]);
     expect(s.lastMove!.captures).toEqual([]);
@@ -57,7 +57,7 @@ describe("barreiras", () => {
 
 describe("casas seguras e bases", () => {
   it("sair da base pra uma casa de saída ocupada por um adversário: os dois ficam lá (casa segura)", () => {
-    // a saída do vermelho é a casa 0; azul no progresso 26 está nela
+    // red's exit is square 0; blue at progress 26 is on it
     const s = move(roll(game({ red: [B, B, B, B], blue: [26, B, B, B] }), 6), 0);
     expect(s.players[0].pieces[0]).toBe(0);
     expect(s.players[1].pieces[0]).toBe(26);
@@ -66,22 +66,22 @@ describe("casas seguras e bases", () => {
 
   it("peça na reta final não pode ser capturada nem capturar (casas só da própria cor)", () => {
     const s = move(roll(game({ red: [49, B, B, B], blue: [B, B, B, B], green: [B, B, B, B] }), 3), 0);
-    expect(s.players[0].pieces[0]).toBe(52); // entrou na reta final
+    expect(s.players[0].pieces[0]).toBe(52); // entered the final stretch
     expect(s.lastMove!.captures).toEqual([]);
   });
 });
 
 describe("jogar de novo e três seis", () => {
   it("captura com um 6 mantém a contagem de seis seguidos (o terceiro 6 ainda perde a vez)", () => {
-    // 1º 6: sai da base; 2º 6: captura; 3º 6: perde a vez
+    // 1st 6: leaves the base; 2nd 6: captures; 3rd 6: loses the turn
     let s = game({ red: [B, 14, B, B], blue: [46, B, B, B] });
-    s = move(roll(s, 6), 0); // sai da base (6 nº 1)
+    s = move(roll(s, 6), 0); // leaves the base (6 no. 1)
     expect(s.sixStreak).toBe(1);
-    // peça em 14 + 6 = 20 captura a azul (progresso 46 na casa 20)
+    // piece at 14 + 6 = 20 captures the blue (progress 46 on square 20)
     s = move(roll(s, 6), 1);
     expect(s.lastMove!.captures).toHaveLength(1);
     expect(s.extraTurn).toBe("capture");
-    expect(s.sixStreak).toBe(2); // captura num 6 NÃO zera a sequência
+    expect(s.sixStreak).toBe(2); // a capture on a 6 does NOT reset the streak
     s = roll(s, 6);
     expect(s.forfeit).toBe(true);
     expect(legalMoves(s)).toEqual([]);
@@ -90,14 +90,14 @@ describe("jogar de novo e três seis", () => {
 
   it("captura num número comum zera a sequência (jogar de novo, mas do zero)", () => {
     let s = game({ red: [B, 17, B, B], blue: [46, B, B, B] });
-    s = move(roll(s, 6), 0); // 6 nº 1 (sai da base)
-    s = move(roll(s, 3), 1); // 17 + 3 = 20: captura num 3
+    s = move(roll(s, 6), 0); // 6 no. 1 (leaves the base)
+    s = move(roll(s, 3), 1); // 17 + 3 = 20: captures on a 3
     expect(s.extraTurn).toBe("capture");
     expect(s.sixStreak).toBe(0);
   });
 
   it("um 6 em que não dá pra mexer nada ainda soma na sequência dos seis", () => {
-    // todas as peças em casa menos uma que precisa de 1: o 6 não serve pra nada
+    // all pieces home except one that needs a 1: the 6 is no use
     let s = game({ red: [FINISHED, FINISHED, FINISHED, 55], blue: [B, B, B, B] });
     s = roll(s, 6);
     expect(legalMoves(s)).toEqual([]);

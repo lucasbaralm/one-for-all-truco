@@ -1,21 +1,21 @@
-// Quantas linhas as casinhas do título ocupam: o CSS dimensiona a casinha pela MAIOR palavra (uma palavra por linha
-// no pior caso), o que num celular em pé deixa um título de 4 palavras com 4 linhas e sem espaço pro vídeo. Aqui
-// calculamos a largura de linha (em "casinhas") em que as palavras cabem em no máximo N linhas; o CSS usa esse número
-// quando o palco é baixo.
+// How many rows the title boxes take up: the CSS sizes the box by the LONGEST word (one word per row
+// in the worst case), which on a phone held upright leaves a 4-word title with 4 rows and no room for the video. Here
+// we compute the row width (in "boxes") at which the words fit in at most N rows; the CSS uses that number
+// when the stage is short.
 
-/** Espaço entre duas palavras, em casinhas (o mesmo `calc(var(--sw) * 0.6)` do CSS). */
+/** Space between two words, in boxes (the same `calc(var(--sw) * 0.6)` as the CSS). */
 export const WORD_GAP = 0.6;
 
 export interface RowFit {
-  /** Largura da linha mais larga, em casinhas (letras + espaços entre palavras). */
+  /** Width of the widest row, in boxes (letters + spaces between words). */
   units: number;
-  /** Letras da linha mais larga (pra descontar o vão entre elas). */
+  /** Letters in the widest row (to discount the gap between them). */
   letters: number;
-  /** Linhas que o título realmente usa nessa largura. */
+  /** Rows the title really uses at that width. */
   rows: number;
 }
 
-/** Arruma as palavras em linhas, sem partir nenhuma, cada linha com no máximo `width` casinhas. */
+/** Arranges the words into rows, without splitting any, each row with at most `width` boxes. */
 function pack(lengths: number[], width: number): { rows: number; widest: { units: number; letters: number } } {
   let rows = 0;
   let units = 0;
@@ -40,13 +40,13 @@ function pack(lengths: number[], width: number): { rows: number; widest: { units
   return { rows, widest };
 }
 
-/** A menor largura de linha em que as palavras (tamanhos em letras) cabem em `maxRows` linhas ou menos. */
+/** The smallest row width at which the words (sizes in letters) fit in `maxRows` rows or fewer. */
 export function fitRows(lengths: number[], maxRows: number): RowFit {
   const words = lengths.filter((n) => n > 0);
   if (words.length === 0) return { units: 1, letters: 1, rows: 0 };
   const rowsAllowed = Math.max(1, Math.floor(maxRows));
   const longest = Math.max(...words);
-  // as larguras possíveis de uma linha são as de trechos seguidos de palavras
+  // the possible widths of a row are those of runs of consecutive words
   const candidates = new Set<number>();
   for (let i = 0; i < words.length; i++) {
     let sum = 0;

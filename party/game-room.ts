@@ -5,20 +5,20 @@ import {
   UNAUTHORIZED_CLOSE_CODE,
 } from "../src/lib/party-codes";
 
-// Base dos room servers de jogos com salas (Ludo, Dobble...). Cada jogo traz só
-// o que é dele — o controlador (regras), como serializar o estado pros
-// clientes e a linha do histórico; tudo que é "sala" mora aqui:
-//  • autenticação pelo token do Supabase (login recusado × Supabase fora do ar);
-//  • a identidade verificada da conexão é a única que conta (nunca o que o
-//    cliente diz ser);
-//  • prazo de graça no lobby (refresh não custa o assento), jogador caído na
-//    partida só vira "desconectado", sala vazia pausa tudo;
-//  • estado salvo no storage do próprio room (sem tabela nova no Supabase) e
-//    resultado gravado em match_history.
+// Base of the room servers for games with rooms (Ludo, Dobble...). Each game brings only
+// what is its own: the controller (rules), how to serialize the state for the
+// clients and the history line; everything that is "room" lives here:
+//  • authentication via the Supabase token (login refused × Supabase down);
+//  • the verified identity of the connection is the only one that counts (never what the
+//    client claims to be);
+//  • lobby grace period (a refresh doesn't cost the seat), a player dropped mid-
+//    game just becomes "disconnected", an empty room pauses everything;
+//  • state saved in the room's own storage (no new Supabase table) and
+//    result written to match_history.
 
 export type GameRoomEnv = { SUPABASE_URL: string; SUPABASE_ANON_KEY: string };
 
-/** O que a base precisa de um controlador de jogo. */
+/** What the base needs from a game controller. */
 export interface RoomController<S> {
   state: S;
   dispatch(actorId: string, message: never): { ok: true; state: S } | { ok: false; error: string };
@@ -33,17 +33,17 @@ export interface ControllerHooks<S> {
 }
 
 const STATE_KEY = "state";
-// Quem some do lobby (fechou a aba, refresh) tem esse tempo pra voltar antes
-// de perder o assento.
+// Whoever drops out of the lobby (closed the tab, refresh) has this long to come back before
+// losing the seat.
 const LOBBY_GRACE_MS = 15_000;
 const MAX_AVATAR_URL_LENGTH = 600;
-// Quanto esperar o Supabase responder na checagem do login. Tem que ser menor
-// que o tempo que o navegador espera a conexão abrir (4s no partysocket) —
-// senão ele desiste antes de receber o motivo do fechamento.
+// How long to wait for Supabase to answer on the login check. Must be shorter
+// than the time the browser waits for the connection to open (4s in partysocket),
+// otherwise it gives up before receiving the reason for the close.
 const AUTH_TIMEOUT_MS = 3000;
 
-// Sinais de WebRTC que o servidor repassa (ver src/lib/call/signaling.ts) e o tamanho máximo de uma mensagem
-// (um SDP com vídeo e áudio tem uns 5 KB; cada candidato ICE, uns 300 bytes).
+// WebRTC signals the server relays (see src/lib/call/signaling.ts) and the maximum size of a message
+// (an SDP with video and audio is about 5 KB; each ICE candidate, about 300 bytes).
 const RTC_SIGNAL_KINDS = new Set(["hello", "offer", "answer", "ice", "bye", "media"]);
 const MAX_RTC_PAYLOAD = 32_000;
 
@@ -53,9 +53,9 @@ type ConnState = { username?: string };
 export abstract class GameRoom<S> implements RoomHandler {
   protected controller: RoomController<S>;
   private wasOver = false;
-  // Verificação de identidade em andamento por conexão: mensagens que chegam
-  // antes de a checagem no Supabase terminar esperam por ela, em vez de serem
-  // descartadas como "sem identidade".
+  // Identity verification in progress per connection: messages that arrive
+  // before the Supabase check finishes wait for it, instead of being
+  // dropped as "no identity".
   private pendingAuth = new Map<string, Promise<string | null>>();
   private graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -64,42 +64,42 @@ export abstract class GameRoom<S> implements RoomHandler {
       onChange: (state) => this.handleChange(state),
       onKick: (playerId) => this.closeConnectionsOf(playerId),
     });
-    // Sem ninguém conectado nada acontece sozinho (bots não jogam no vazio).
+    // With nobody connected nothing happens on its own (bots don't play in an empty room).
     this.controller.setPaused(true);
   }
 
-  // ── o que cada jogo define ───────────────────────────────────────────────
+  // ── what each game defines ───────────────────────────────────────────────
   protected abstract createController(hooks: ControllerHooks<S>): RoomController<S>;
-  /** Reações aceitas e repassadas pra sala. */
+  /** Reactions accepted and relayed to the room. */
   protected abstract emojis(): readonly string[];
   /**
-   * JSON da mensagem "state" que vai pros clientes. `viewer` é a identidade verificada de quem vai
-   * receber (null = mensagem pra todos); só importa pros jogos com informação secreta por jogador
-   * (a mão no Uno) — ver `perViewer()`. Os outros ignoram o segundo parâmetro.
+   * JSON of the "state" message that goes to the clients. `viewer` is the verified identity of whoever will
+   * receive it (null = message for everyone); only matters for games with per-player secret information
+   * (the hand in Uno), see `perViewer()`. The others ignore the second parameter.
    */
   protected abstract stateMessage(state: S, viewer: string | null): string;
   /**
-   * true = cada jogador recebe uma mensagem DIFERENTE (a própria mão, por exemplo) em vez de todos
-   * receberem a mesma. Os outros jogos (tudo que está na mesa é público) deixam false.
+   * true = each player receives a DIFFERENT message (their own hand, for example) instead of everyone
+   * receiving the same one. The other games (everything on the table is public) leave it false.
    */
   protected perViewer(): boolean {
     return false;
   }
   /**
-   * true = a sala tem videochamada: as mensagens "rtc" (sinalização do WebRTC) são repassadas entre quem está
-   * na mesa. O vídeo e o áudio NÃO passam por aqui — vão direto de uma pessoa pra outra; o servidor só entrega
-   * "oferta / resposta / candidato" pro destinatário certo.
+   * true = the room has a video call: "rtc" messages (WebRTC signaling) are relayed between those at
+   * the table. Video and audio do NOT go through here, they go straight from one person to the other; the server only delivers
+   * "offer / answer / candidate" to the right recipient.
    */
   protected supportsCall(): boolean {
     return false;
   }
   protected abstract isLobby(state: S): boolean;
   protected abstract isGameOver(state: S): boolean;
-  /** O jogador da sala com esse id (null = não é jogador). */
+  /** The room player with this id (null = not a player). */
   protected abstract findPlayer(state: S, id: string): { connected: boolean } | undefined;
-  /** Depois de restaurar do storage: nenhum humano está conectado ainda. */
+  /** After restoring from storage: no human is connected yet. */
   protected abstract markHumansDisconnected(state: S): S;
-  /** Prefixo do room_id no histórico, que separa os jogos na mesma tabela (ex.: "LUDO:"). */
+  /** Prefix of the room_id in the history, which separates the games in the same table (e.g. "LUDO:"). */
   protected abstract historyPrefix(): string;
   protected abstract historyRow(state: S): { winner_name: string; players_summary: unknown } | null;
 
@@ -110,13 +110,13 @@ export abstract class GameRoom<S> implements RoomHandler {
   async onStart() {
     const saved = await this.room.storage.get<S>(STATE_KEY);
     if (!saved) return;
-    // Conexões não sobrevivem a um reinício: todo humano começa desconectado
-    // e volta a "conectado" quando reenviar o join.
+    // Connections don't survive a restart: every human starts disconnected
+    // and goes back to "connected" when they resend the join.
     this.controller.state = this.markHumansDisconnected(saved);
     this.wasOver = this.isGameOver(saved);
   }
 
-  // ── Ciclo de vida das conexões ───────────────────────────────────────────
+  // ── Connection lifecycle ─────────────────────────────────────────────────
 
   async onConnect(connection: Conn, ctx: ConnContext) {
     const url = new URL(ctx.request.url);
@@ -135,10 +135,10 @@ export abstract class GameRoom<S> implements RoomHandler {
     connection.send(this.stateMessage(this.controller.state, result.username));
   }
 
-  // Verifica o token do Supabase contra a própria API de auth (evita guardar o
-  // JWT secret aqui) e confirma que o playerId reivindicado é o dono do token.
-  // "invalid" = o Supabase respondeu e o token não vale; "unavailable" = não
-  // deu pra falar com o Supabase (o cliente mostra um aviso diferente).
+  // Verifies the Supabase token against its own auth API (avoids storing the
+  // JWT secret here) and confirms that the claimed playerId is the token's owner.
+  // "invalid" = Supabase answered and the token is not valid; "unavailable" = it
+  // wasn't possible to talk to Supabase (the client shows a different warning).
   private async verify(token: string | null, claimedName: string | null): Promise<AuthResult> {
     if (!token || !claimedName) return { error: "invalid" };
     const { SUPABASE_URL, SUPABASE_ANON_KEY } = this.env;
@@ -191,7 +191,7 @@ export abstract class GameRoom<S> implements RoomHandler {
     this.pendingAuth.delete(connection.id);
     const username = (connection.state as ConnState | null)?.username;
     if (!username) return;
-    // Outra aba/dispositivo do mesmo jogador ainda conectado: nada muda.
+    // Another tab/device of the same player still connected: nothing changes.
     if (this.hasConnection(username, connection.id)) return;
 
     const state = this.controller.state;
@@ -222,7 +222,7 @@ export abstract class GameRoom<S> implements RoomHandler {
     this.dropped(connection);
   }
 
-  // ── Mensagens ────────────────────────────────────────────────────────────
+  // ── Messages ─────────────────────────────────────────────────────────────
 
   async onMessage(raw: string | ArrayBuffer | ArrayBufferView, sender: Conn) {
     if (typeof raw !== "string") return;
@@ -249,7 +249,7 @@ export abstract class GameRoom<S> implements RoomHandler {
     }
 
     if (message.type === "join") {
-      // O nome vem da identidade verificada, nunca do que o cliente diz.
+      // The name comes from the verified identity, never from what the client says.
       const avatar =
         typeof message.avatarUrl === "string" && message.avatarUrl.length <= MAX_AVATAR_URL_LENGTH ? message.avatarUrl : null;
       message = { type: "join", name: username, avatarUrl: avatar };
@@ -258,8 +258,8 @@ export abstract class GameRoom<S> implements RoomHandler {
         clearTimeout(grace);
         this.graceTimers.delete(username);
       }
-      // Qualquer conexão viva (jogador ou espectador) acorda a sala, mesmo que o
-      // join em si seja recusado (sala cheia / partida em andamento).
+      // Any live connection (player or spectator) wakes the room, even if the
+      // join itself is refused (room full / game in progress).
       this.controller.setPaused(false);
     }
 
@@ -267,12 +267,12 @@ export abstract class GameRoom<S> implements RoomHandler {
     if (!result.ok) sender.send(JSON.stringify({ type: "error", error: result.error }));
   }
 
-  // ── Videochamada (sinalização) ───────────────────────────────────────────
+  // ── Video call (signaling) ───────────────────────────────────────────────
 
   /**
-   * Entrega uma mensagem de sinalização de `from` pra `message.to`. Regras: a sala precisa ter videochamada, os
-   * dois precisam estar na mesa (quem só assiste não entra na chamada), o remetente é a identidade verificada
-   * (nunca o que o cliente diz) e só passam os tipos de sinal conhecidos, num tamanho de SDP razoável.
+   * Delivers a signaling message from `from` to `message.to`. Rules: the room must have a video call, both
+   * must be at the table (whoever only watches doesn't join the call), the sender is the verified identity
+   * (never what the client says) and only the known signal types pass, with a reasonable SDP size.
    */
   private relayCall(from: string, message: { [k: string]: unknown }) {
     if (!this.supportsCall()) return;
@@ -289,11 +289,11 @@ export abstract class GameRoom<S> implements RoomHandler {
     }
   }
 
-  // ── Estado ───────────────────────────────────────────────────────────────
+  // ── State ────────────────────────────────────────────────────────────────
 
   private handleChange(state: S) {
     if (this.perViewer()) {
-      // Cada um recebe a SUA visão. Conexão que ainda não terminou de autenticar fica de fora: o onConnect dela manda o estado.
+      // Each one receives THEIR view. A connection that hasn't finished authenticating is left out: its onConnect sends the state.
       for (const c of this.room.getConnections<ConnState>()) {
         const who = c.state?.username;
         if (who) c.send(this.stateMessage(state, who));
@@ -320,11 +320,11 @@ export abstract class GameRoom<S> implements RoomHandler {
           "Content-Type": "application/json",
           Prefer: "return=minimal",
         },
-        // O prefixo do room_id é o que separa os jogos no histórico (mesma tabela, sem coluna nova).
+        // The room_id prefix is what separates the games in the history (same table, no new column).
         body: JSON.stringify({ room_id: `${this.historyPrefix()}${this.room.id}`, ...row }),
       });
     } catch {
-      // histórico é best-effort, não pode travar a partida
+      // history is best-effort, it must not block the game
     }
   }
 }

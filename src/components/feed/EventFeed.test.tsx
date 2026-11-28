@@ -39,7 +39,7 @@ describe("FeedHistoryButton", () => {
   it("fechado: só o botão, com o pontinho de novidade quando há entradas", () => {
     const html = renderToStaticMarkup(<FeedHistoryButton entries={entries(3)} />);
     expect(html).toContain('aria-label="Histórico da partida"');
-    expect(html).toContain("bg-yellow-400"); // pontinho
+    expect(html).toContain("bg-yellow-400"); // little dot
     expect(html).not.toContain("evento");
   });
 

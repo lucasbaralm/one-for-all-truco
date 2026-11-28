@@ -26,7 +26,7 @@ import { AnimatedView, BoardEffect, MotionKind, pieceKey } from "./useLudoAnimat
 
 const CELL_PCT = 100 / BOARD_SIZE;
 
-// ── Arte estática do tabuleiro (SVG) ────────────────────────────────────────
+// ── Static board art (SVG) ────────────────────────────────────────────
 
 function starPoints(cx: number, cy: number, outer: number, inner: number) {
   const pts: string[] = [];
@@ -78,7 +78,7 @@ const BoardArt = memo(function BoardArt({ rotation, activeColor }: { rotation: n
           );
         })}
 
-        {/* casas do anel */}
+        {/* ring squares */}
         {RING.map((cell, i) => {
           const start = COLORS.find((c) => START_INDEX[c] === i);
           return (
@@ -96,7 +96,7 @@ const BoardArt = memo(function BoardArt({ rotation, activeColor }: { rotation: n
           );
         })}
 
-        {/* retas finais */}
+        {/* final stretches */}
         {COLORS.map((color) =>
           HOME_COLUMN[color].map((cell, i) => (
             <rect
@@ -115,18 +115,18 @@ const BoardArt = memo(function BoardArt({ rotation, activeColor }: { rotation: n
           ))
         )}
 
-        {/* estrelas nas casas seguras */}
+        {/* stars on the safe squares */}
         {RING.map((cell, i) =>
           isStarRingIndex(i) ? (
             <polygon key={`s${i}`} points={starPoints(cell.col + 0.5, cell.row + 0.52, 0.34, 0.15)} fill="#c9b27a" />
           ) : null
         )}
-        {/* marca nas saídas */}
+        {/* mark on the exits */}
         {[...startCells].map((cell, i) => (
           <circle key={`m${i}`} cx={cell.col + 0.5} cy={cell.row + 0.5} r="0.22" fill="#fff" fillOpacity="0.85" />
         ))}
 
-        {/* setas de entrada na reta final */}
+        {/* entry arrows into the final stretch */}
         {COLORS.map((color) => {
           const entry = RING[(START_INDEX[color] + 50) % RING_SIZE];
           const first = HOME_COLUMN[color][0];
@@ -138,7 +138,7 @@ const BoardArt = memo(function BoardArt({ rotation, activeColor }: { rotation: n
           );
         })}
 
-        {/* centro: 4 triângulos */}
+        {/* center: 4 triangles */}
         <polygon points="6,6 7.5,7.5 6,9" fill={LUDO_COLORS.red.main} stroke={LUDO_COLORS.red.dark} strokeWidth="0.05" />
         <polygon points="6,6 9,6 7.5,7.5" fill={LUDO_COLORS.green.main} stroke={LUDO_COLORS.green.dark} strokeWidth="0.05" />
         <polygon points="9,6 9,9 7.5,7.5" fill={LUDO_COLORS.blue.main} stroke={LUDO_COLORS.blue.dark} strokeWidth="0.05" />
@@ -149,7 +149,7 @@ const BoardArt = memo(function BoardArt({ rotation, activeColor }: { rotation: n
   );
 });
 
-// ── Peão ────────────────────────────────────────────────────────────────────
+// ── Pawn ────────────────────────────────────────────────────────────
 
 function Pawn({ color, selectable }: { color: LudoColor; selectable: boolean }) {
   const t = LUDO_COLORS[color];
@@ -178,7 +178,7 @@ function Pawn({ color, selectable }: { color: LudoColor; selectable: boolean }) 
   );
 }
 
-// ── Efeitos ─────────────────────────────────────────────────────────────────
+// ── Effects ─────────────────────────────────────────────────────────
 
 function EffectView({ effect, rotation }: { effect: BoardEffect; rotation: number }) {
   const p = rotatePoint(effect.x, effect.y, rotation);
@@ -229,9 +229,9 @@ function EffectView({ effect, rotation }: { effect: BoardEffect; rotation: numbe
   );
 }
 
-// ── Tabuleiro ───────────────────────────────────────────────────────────────
+// ── Board ───────────────────────────────────────────────────────────
 
-// Quando várias peças dividem a casa, elas se espalham e encolhem um pouco.
+// When several pieces share a square, they spread out and shrink a little.
 const STACK_LAYOUT: { dx: number; dy: number; scale: number }[][] = [
   [],
   [{ dx: 0, dy: 0, scale: 1 }],
@@ -267,10 +267,10 @@ function transitionFor(kind: MotionKind) {
 interface LudoBoardViewProps {
   view: AnimatedView;
   players: LudoPlayer[];
-  /** Giros de 90° aplicados na exibição (deixa a cor do jogador embaixo à esquerda). */
+  /** 90° turns applied in the display (leaves the player's color at the bottom left). */
   rotation: number;
   activeColor: LudoColor | null;
-  /** Jogadas que o usuário pode escolher agora (vazio = nada clicável). */
+  /** Moves the user can choose right now (empty = nothing clickable). */
   moves: LudoMove[];
   myColor: LudoColor | null;
   onMove: (piece: number) => void;
@@ -281,14 +281,14 @@ export function LudoBoardView({ view, players, rotation, activeColor, moves, myC
   const canPick = moves.length > 0 && !view.busy && myColor !== null;
   const movable = useMemo(() => new Set(canPick ? moves.map((m) => m.piece) : []), [canPick, moves]);
 
-  // Captura: o tabuleiro dá uma sacudida curta (o resto do impacto — estouro, som, peça voltando — vem dos efeitos).
+  // Capture: the board shakes briefly (the rest of the impact, the burst, sound, piece going back, comes from the effects).
   const shake = useAnimationControls();
   const captureId = view.effects.find((e) => e.kind === "capture")?.id ?? 0;
   useEffect(() => {
     if (captureId) void shake.start({ x: [0, -5, 5, -3, 3, 0], transition: { duration: 0.35 } });
   }, [captureId, shake]);
 
-  // Rastro da última jogada (casas percorridas) e prévia do caminho da peça sob o mouse.
+  // Trail of the last move (squares walked) and preview of the path of the piece under the mouse.
   const toView = (p: { x: number; y: number }) => rotatePoint(p.x, p.y, rotation);
   const trail = view.trail && view.trail.points.length > 1 ? view.trail : null;
   const trailLine = trail ? toSvgPoints(trail.points, toView) : null;
@@ -301,7 +301,7 @@ export function LudoBoardView({ view, players, rotation, activeColor, moves, myC
   }, [hovered, canPick, myColor, moves, rotation]);
 
   const pieces = useMemo<RenderPiece[]>(() => {
-    // Primeiro agrupa por casa pra saber quantas dividem cada uma.
+    // First group by square to know how many share each one.
     const byCell = new Map<string, { playerId: string; color: LudoColor; piece: number; progress: number }[]>();
     const all: { playerId: string; color: LudoColor; piece: number; progress: number; cellKey: string | null }[] = [];
     for (const p of players) {
@@ -359,7 +359,7 @@ export function LudoBoardView({ view, players, rotation, activeColor, moves, myC
     >
       <BoardArt rotation={rotation} activeColor={activeColor} />
 
-      {/* rastro da última jogada: desenha o caminho, segura um pouco e apaga */}
+      {/* trail of the last move: draws the path, holds a moment and fades */}
       {trail && trailLine && trailStart && trailEnd && (
         <svg key={trail.id} viewBox={`0 0 ${BOARD_SIZE} ${BOARD_SIZE}`} className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: 8 }} aria-hidden>
           {[
@@ -404,7 +404,7 @@ export function LudoBoardView({ view, players, rotation, activeColor, moves, myC
         </svg>
       )}
 
-      {/* prévia do caminho da peça sob o mouse */}
+      {/* preview of the path of the piece under the mouse */}
       {previewLine && myColor && (
         <svg viewBox={`0 0 ${BOARD_SIZE} ${BOARD_SIZE}`} className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: 6 }} aria-hidden>
           <polyline
@@ -420,7 +420,7 @@ export function LudoBoardView({ view, players, rotation, activeColor, moves, myC
         </svg>
       )}
 
-      {/* destinos possíveis: casa marcada + a peça "fantasma" que ficaria ali */}
+      {/* possible destinations: marked square + the "ghost" piece that would end up there */}
       {markers.map((m) => (
         <div
           key={`m${m.piece}`}
@@ -445,7 +445,7 @@ export function LudoBoardView({ view, players, rotation, activeColor, moves, myC
         </div>
       ))}
 
-      {/* peças */}
+      {/* pieces */}
       {pieces.map((p) => {
           const kind = view.motion[p.key] ?? "snap";
           const isHop = view.hop?.playerId === p.playerId && view.hop.piece === p.piece;
@@ -454,13 +454,13 @@ export function LudoBoardView({ view, players, rotation, activeColor, moves, myC
           return (
             <motion.div
               key={p.key}
-              // pointer-events-none: o peão em si não recebe mouse — só o botão da peça que posso mover (pointer-events-auto).
-              // Sem isso, um peão adversário na MESMA casa ficava por cima e engolia o hover e o clique da minha peça.
+              // pointer-events-none: the pawn itself does not get the mouse, only the button of the piece I can move (pointer-events-auto).
+              // Without that, an enemy pawn on the SAME square sat on top and swallowed the hover and click of my piece.
               className="pointer-events-none absolute left-0 top-0"
               style={{
                 width: `${CELL_PCT}%`,
                 height: `${CELL_PCT}%`,
-                // peça que posso mover fica acima das outras da casa (abaixo só da que está pulando/voltando)
+                // the piece I can move sits above the others on the square (below only the one that is hopping/returning)
                 zIndex: isHop || returning ? 40 : selectable ? 35 : 10 + Math.round(p.y),
               }}
               initial={false}

@@ -1,7 +1,7 @@
-// Edição "Banco Imobiliário": o tabuleiro brasileiro (bairros e avenidas de São Paulo e do Rio, seis
-// companhias), R$ 2.500 de partida, UM baralho só de "Sorte ou Revés" e SEM leilão: quem não compra,
-// deixa a propriedade livre pra quem cair nela depois. Os bairros e as companhias vêm do tabuleiro
-// clássico; os valores seguem a mesma economia do Monopoly (ver economy.ts) pro jogo ficar equilibrado.
+// "Banco Imobiliário" edition: the Brazilian board (neighborhoods and avenues of São Paulo and Rio, six
+// companies), R$ 2.500 at start, ONE deck only of "Sorte ou Revés" and NO auction: whoever does not buy
+// leaves the property free for whoever lands on it later. The neighborhoods and companies come from the classic
+// board; the values follow the same economy as Monopoly (see economy.ts) so the game stays balanced.
 
 import { street } from "./economy";
 import type { Card, Edition, Square } from "./types";
@@ -51,7 +51,7 @@ const squares: Square[] = [
   street(39, "Brooklin"),
 ];
 
-// 24 cartas: metade "Sorte", metade "Revés".
+// 24 cards: half "Sorte", half "Revés".
 const cards: Card[] = [
   // Sorte
   { text: "Seu time foi campeão! A torcida faz uma vaquinha pra você: receba R$ 100.", fx: { t: "gain", amount: 100 } },
@@ -91,7 +91,7 @@ export const BANCO: Edition = {
   jailIndex: 10,
   goToJailIndex: 30,
   squares,
-  // Só existe o baralho "Sorte ou Revés"; o "chest" fica vazio (nenhuma casa tira dele).
+  // Only the "Sorte ou Revés" deck exists; "chest" stays empty (no square draws from it).
   decks: { chance: cards, chest: [] },
   deckNames: { chance: "Sorte ou Revés", chest: "Sorte ou Revés" },
   jailCardName: "Habeas Corpus",

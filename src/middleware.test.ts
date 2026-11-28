@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { middleware } from "./middleware";
 
-// O portão de senha que protege o site inteiro (os três jogos): sem o cookie,
-// tudo vai pra /gate — menos o próprio portão, a rota que valida a senha e os
-// arquivos estáticos.
+// The password gate that protects the whole site (all the games): without the cookie,
+// everything goes to /gate, except the gate itself, the route that validates the password and the
+// static files.
 
 const request = (path: string, cookie?: string) =>
   new NextRequest(`http://localhost:3000${path}`, { headers: cookie ? { cookie } : {} });

@@ -1,4 +1,4 @@
-// Textos do Monopoly / Banco Imobiliário que mostram os números da partida.
+// Monopoly / Banco Imobiliário texts that show the match numbers.
 
 import type { EditionId } from "./editions";
 import type { Standing } from "./engine";
@@ -7,13 +7,13 @@ import { money } from "./labels";
 const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 const num = (x: number | undefined) => x ?? 0;
 
-/** Resultado de cada jogador na tela de fim de jogo: o patrimônio, ou "faliu". */
+/** Result of each player on the end-of-game screen: the net worth, or "faliu". */
 export function resultLabel(s: Standing, rank: number, edition: EditionId): string {
   if (s.bankrupt && rank > 0) return "faliu";
   return `patrimônio ${money(edition, s.netWorth)}`;
 }
 
-/** Linha pequena de cada jogador ("12 propriedades · 3 construções · aluguel recebido $450"). */
+/** Small line of each player ("12 propriedades · 3 construções · aluguel recebido $450"). */
 export function standingLine(s: Standing, edition: EditionId): string {
   const parts = [n(num(s.props), "propriedade", "propriedades")];
   if (num(s.buildings) > 0) parts.push(n(s.buildings, "construção", "construções"));
@@ -21,7 +21,7 @@ export function standingLine(s: Standing, edition: EditionId): string {
   return parts.join(" · ");
 }
 
-/** Fichinhas do SEU desempenho. */
+/** Tokens of YOUR performance. */
 export function myChips(s: Standing | undefined, edition: EditionId): string[] {
   if (!s) return [];
   const chips = [`🏠 ${n(num(s.props), "propriedade", "propriedades")}`];

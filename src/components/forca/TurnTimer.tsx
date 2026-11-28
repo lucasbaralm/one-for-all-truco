@@ -4,19 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import { TIMING } from "@/lib/forca/timing";
 import { sfx } from "./sfx";
 
-// Barra com o tempo que a pessoa da vez ainda tem. O prazo vem do servidor (relógio do
-// servidor, `serverNow()` converte o relógio do aparelho): assim a barra bate com o chute
-// automático mesmo com o relógio do aparelho adiantado ou atrasado.
+// Bar with the time the person on turn still has. The deadline comes from the server (server clock,
+// `serverNow()` converts the device clock): so the bar matches the automatic
+// guess even with the device clock ahead or behind.
 
 interface TurnTimerProps {
-  /** Quando a vez acaba (relógio do servidor, ms). */
+  /** When the turn ends (server clock, ms). */
   deadline: number;
   serverNow: () => number;
-  /** Muda a cada vez/jogada: reinicia a contagem. */
+  /** Changes on every turn/play: restarts the countdown. */
   turnKey: string;
-  /** É a minha vez: nos últimos segundos faz "tic". */
+  /** It is my turn: in the last seconds it goes "tick". */
   mine: boolean;
-  /** Duração total da contagem (a vez de chutar ou a escolha da palavra). */
+  /** Total duration of the countdown (the guessing turn or the word choice). */
   totalMs?: number;
 }
 

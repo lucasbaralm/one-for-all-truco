@@ -9,29 +9,29 @@ import { BotsSetup, botsSetupMessages } from "@/lib/uno/setup";
 import { isFreshRoomOf } from "@/lib/party/roomRules";
 import { FloatingEmoji, PartyUser, RoomStatus, useFloatingEmojis, usePartyRoom } from "@/lib/party/usePartyRoom";
 
-// Sessão do Uno: a MINHA visão da sala (a minha mão, a contagem das outras), quem
-// sou eu e como mandar ações — tudo via o room server (party/uno.ts), inclusive
-// nas partidas contra bots. O histórico é montado aqui, a cada mensagem que chega
-// (e não num efeito da tela): duas jogadas seguidas, antes de a tela redesenhar,
-// não podem deixar linhas pra trás.
+// Uno session: MY view of the room (my hand, the count of the others), who
+// I am and how to send actions, all through the room server (party/uno.ts), including
+// in games against bots. The history is built here, on every message that arrives
+// (and not in a screen effect): two plays in a row, before the screen redraws,
+// must not leave lines behind.
 
 export interface UnoSession {
   view: UnoView | null;
   me: string;
   status: RoomStatus;
   send: (message: UnoClientMessage) => void;
-  /** Código do último erro devolvido pelo servidor. */
+  /** Code of the last error returned by the server. */
   error: string | null;
   clearError: () => void;
   emojis: FloatingEmoji[];
   sendEmoji: (emoji: string) => void;
-  /** Linhas do histórico da partida. */
+  /** Lines of the game history. */
   feed: ReturnType<typeof useEventFeed>["entries"];
-  /** Revanche: volta pro lobby da sala (e, contra bots, já começa outra partida). */
+  /** Rematch: goes back to the room lobby (and, against bots, starts another game right away). */
   playAgain: () => void;
 }
 
-/** Só eu de gente de verdade na sala (o resto são bots). */
+/** Only me as a real person in the room (the rest are bots). */
 export function isSoloVsBots(view: UnoView | null, me: string): boolean {
   if (!view) return false;
   const humans = view.players.filter((p) => !p.bot);
@@ -44,7 +44,7 @@ export function useUnoSession(roomId: string, user: PartyUser, setup?: BotsSetup
   const { emojis, push: pushEmoji } = useFloatingEmojis();
   const { entries, push: pushFeed, reset: resetFeed } = useEventFeed();
   const lastView = useRef<UnoView | null>(null);
-  // Ref (não state): duas mensagens "state" seguidas não podem montar a partida duas vezes.
+  // Ref (not state): two "state" messages in a row must not set up the game twice.
   const setupDone = useRef(false);
 
   const { status, send } = usePartyRoom<UnoServerMessage>({
@@ -59,7 +59,7 @@ export function useUnoSession(roomId: string, user: PartyUser, setup?: BotsSetup
         if (d.reset) resetFeed(d.items);
         else pushFeed(d.items);
         setView(v);
-        // Sala "contra bots" recém-criada: o dono monta a partida uma única vez.
+        // "Against bots" room just created: the owner sets up the game exactly once.
         if (setup && !setupDone.current && isFreshRoomOf(v, user.name)) {
           setupDone.current = true;
           for (const m of botsSetupMessages(setup)) reply(m);

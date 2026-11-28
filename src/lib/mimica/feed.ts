@@ -1,6 +1,6 @@
-// O que vira linha no histórico da Mímica, a partir de cada visão nova do servidor:
-// quem faz a mímica, de onde é a música (e o tamanho do título), a dica, cada chute errado,
-// quem acertou e quanto ganhou, o tempo esgotado e a vez pulada.
+// What becomes a line in the Mímica history, from each new server view:
+// who does the mime, where the song is from (and the title length), the hint, each wrong guess,
+// who guessed and how much they earned, time running out and the skipped turn.
 
 import type { FeedInput } from "@/lib/feed";
 import { playerColor } from "@/lib/playerColors";
@@ -8,7 +8,7 @@ import type { MimicaEvent, MimicaView } from "./engine";
 import { KIND_ICON, KIND_LABEL } from "./labels";
 
 export interface FeedCtx {
-  /** Id de quem está olhando (vira "Você"). */
+  /** Id of whoever is looking (becomes "Você"). */
   me: string | null;
 }
 
@@ -62,11 +62,11 @@ export function describeMimicaEvents(view: Scene, events: MimicaEvent[], ctx: Fe
         break;
       }
       case "timeout":
-        out.push({ text: `⏰ ${e.gaveUp ? "Desistiram" : "Acabou o tempo"}${e.title ? ` — era “${e.title}”${e.artist ? ` (${e.artist})` : ""}` : ""}`, tone: "bad" });
+        out.push({ text: `⏰ ${e.gaveUp ? "Desistiram" : "Acabou o tempo"}${e.title ? `, era “${e.title}”${e.artist ? ` (${e.artist})` : ""}` : ""}`, tone: "bad" });
         break;
       case "skipped":
         out.push({
-          text: `📡 ${nameOf(view, e.p, ctx)} está fora — a mímica foi pulada${e.title ? ` (era “${e.title}”)` : ""}`,
+          text: `📡 ${nameOf(view, e.p, ctx)} está fora. A mímica foi pulada${e.title ? ` (era “${e.title}”)` : ""}`,
           tone: "info",
           color: color(e.p),
         });
@@ -77,19 +77,19 @@ export function describeMimicaEvents(view: Scene, events: MimicaEvent[], ctx: Fe
 }
 
 export interface FeedDiff {
-  /** Partida nova (ou lobby): a lista começa do zero. */
+  /** New match (or lobby): the list starts from zero. */
   reset: boolean;
   items: FeedInput[];
 }
 
-/** O que registrar ao passar da visão `prev` pra `next`. */
+/** What to record when going from view `prev` to `next`. */
 export function diffMimica(prev: MimicaView | null, next: MimicaView, ctx: FeedCtx): FeedDiff {
   if (next.phase === "lobby") return { reset: true, items: [] };
   const announce = (): FeedInput[] => [
-    { text: `▶️ Partida começou — ${plural(next.totalTurns, "mímica", "mímicas")}`, tone: "info" },
+    { text: `▶️ Partida começou: ${plural(next.totalTurns, "mímica", "mímicas")}`, tone: "info" },
     ...describeMimicaEvents(next, next.events, ctx),
   ];
-  // Primeira tela: partida na primeira mímica e sem nada ainda é NOVA → anuncia; já no meio (recarregou) não inventa histórico.
+  // First screen: a match on the first mime with nothing yet is NEW → announce it; already mid-way (reloaded) it does not invent history.
   if (!prev) return next.turnNo === 1 && next.phase === "picking" ? { reset: true, items: announce() } : { reset: true, items: [] };
   if (prev.phase === "lobby" || next.gameNumber !== prev.gameNumber) return { reset: true, items: announce() };
 

@@ -14,7 +14,7 @@ describe("parseBotsSetup", () => {
     expect(parseBotsSetup({ bots: "2" })).toEqual({ bots: 2, level: "medium" });
     expect(parseBotsSetup({ bots: "2", level: "banana" })?.level).toBe("medium");
     expect(parseBotsSetup({ bots: "abc" })?.bots).toBe(3);
-    expect(parseBotsSetup({ bots: "0" })?.bots).toBe(3); // 0 não é número útil → padrão
+    expect(parseBotsSetup({ bots: "0" })?.bots).toBe(3); // 0 is not a useful number → default
     expect(parseBotsSetup({ bots: "99" })?.bots).toBe(MAX_BOTS);
     expect(parseBotsSetup({ bots: "-4" })?.bots).toBe(1);
     expect(MAX_BOTS).toBe(MAX_PLAYERS - 1);

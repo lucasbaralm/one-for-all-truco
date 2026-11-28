@@ -9,14 +9,14 @@ export interface Card {
 const VALUES: Value[] = ['4', '5', '6', '7', 'Q', 'J', 'K', 'A', '2', '3'];
 const SUITS: Suit[] = ['diamonds', 'spades', 'hearts', 'clubs'];
 
-// A força base das cartas no Truco (índice maior = mais forte)
+// The base strength of the cards in Truco (higher index = stronger)
 const BASE_VALUE_STRENGTH: Record<Value, number> = {
   '4': 1, '5': 2, '6': 3, '7': 4, 'Q': 5, 'J': 6, 'K': 7, 'A': 8, '2': 9, '3': 10
 };
 
-// Força dos naipes: usada tanto pra desempate de manilhas quanto pra desempate
-// de valor entre cartas normais (ex: dois "2" fora de manilha) — Ouros < Espadas
-// < Copas < Paus sempre, nunca "mela" por naipe.
+// Suit strength: used both to break ties between manilhas and to break ties
+// in value between normal cards (e.g. two "2"s that are not manilhas): Ouros < Espadas
+// < Copas < Paus always, it never "melts" (ties) by suit.
 const SUIT_STRENGTH: Record<Suit, number> = {
   'diamonds': 1, // Ouros / Pica-fumo
   'spades': 2,   // Espadilha
@@ -25,7 +25,7 @@ const SUIT_STRENGTH: Record<Suit, number> = {
 };
 
 /**
- * Cria um baralho de Truco limpo com 40 cartas.
+ * Creates a clean Truco deck with 40 cards.
  */
 export function generateDeck(): Card[] {
   const deck: Card[] = [];
@@ -38,7 +38,7 @@ export function generateDeck(): Card[] {
 }
 
 /**
- * Embaralha o array de cartas (Fisher-Yates)
+ * Shuffles the card array (Fisher-Yates)
  */
 export function shuffleDeck(deck: Card[]): Card[] {
   const shuffled = [...deck];
@@ -50,41 +50,41 @@ export function shuffleDeck(deck: Card[]): Card[] {
 }
 
 /**
- * Retorna o valor da carta que será a manilha, baseado no vira.
+ * Returns the value of the card that will be the manilha, based on the vira.
  */
 export function getManilhaValue(vira: Card): Value {
   const viraIndex = VALUES.indexOf(vira.value);
-  // Se o vira for '3' (último índice), a manilha volta para o '4' (primeiro índice)
+  // If the vira is '3' (last index), the manilha wraps back to '4' (first index)
   const manilhaIndex = (viraIndex + 1) % VALUES.length;
   return VALUES[manilhaIndex];
 }
 
 /**
- * Retorna um número absoluto de força para uma carta, permitindo comparar qual vence a rodada.
+ * Returns an absolute strength number for a card, allowing to compare which one wins the round.
  */
 export function getCardStrength(card: Card, vira: Card): number {
   const manilhaValue = getManilhaValue(vira);
 
-  // Se for manilha, ganha um bônus enorme (separado de qualquer carta normal)
-  // + força do naipe (Zap ganha de Copas, etc).
+  // If it is a manilha, it gets a huge bonus (separate from any normal card)
+  // + suit strength (Zap beats Copas, etc).
   if (card.value === manilhaValue) {
     return 1000 + SUIT_STRENGTH[card.suit];
   }
 
-  // Cartas normais: valor base decide primeiro, mas empate de valor (ex: dois
-  // "2" fora de manilha) sempre desempata pelo naipe — Ouros < Espadas < Copas
-  // < Paus, a mesma hierarquia da manilha — nunca por quem jogou primeiro.
-  // O *10 garante que o naipe (no máximo +4) nunca "vaza" pro valor seguinte.
+  // Normal cards: base value decides first, but a tie in value (e.g. two
+  // "2"s that are not manilhas) is always broken by suit: Ouros < Espadas < Copas
+  // < Paus, the same hierarchy as the manilha, never by who played first.
+  // The *10 guarantees the suit (at most +4) never "leaks" into the next value.
   return BASE_VALUE_STRENGTH[card.value] * 10 + SUIT_STRENGTH[card.suit];
 }
 
 /**
- * Descobre qual a carta vencedora de uma rodada (vaza).
- * Quem jogou a carta mais forte ganha. Empate de VALOR (ex: dois '3', nenhum
- * sendo manilha) nunca "mela" — desempata pelo naipe (Ouros < Espadas < Copas
- * < Paus), igual à hierarquia usada entre manilhas. Como não existem duas
- * cartas iguais (mesmo valor E naipe) num baralho de verdade, getCardStrength
- * garante uma força única por carta — empate de fato nunca acontece.
+ * Finds which card wins a round (trick, "vaza").
+ * Whoever played the strongest card wins. A tie in VALUE (e.g. two '3's, neither
+ * being a manilha) never "melts"; it is broken by suit (Ouros < Espadas < Copas
+ * < Paus), same as the hierarchy used among manilhas. Since there are no two
+ * identical cards (same value AND suit) in a real deck, getCardStrength
+ * guarantees a unique strength per card, so a real tie never happens.
  */
 export function getWinningCardIndex(playedCards: Card[], vira: Card): number {
   if (playedCards.length === 0) return -1;

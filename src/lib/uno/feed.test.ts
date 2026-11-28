@@ -37,7 +37,7 @@ describe("describeUnoEvents", () => {
     expect(texts(t)).toEqual(["🃏 A jogou +2 vermelho", "📥 Você comprou 2 cartas (castigo)", "⛔ Você foi pulado"]);
     expect(t[1].tone).toBe("bad");
     expect(t[2].tone).toBe("bad");
-    // pra quem olha de fora é neutro
+    // for someone looking from outside it is neutral
     const out = describeUnoEvents(viewOf(n, "c"), n.events, { me: "c" });
     expect(out[1].tone).toBe("info");
   });
@@ -87,7 +87,7 @@ describe("diffUno", () => {
 
   it("partida nova (do lobby, ou primeira tela de uma partida ainda sem jogada) anuncia quem começa", () => {
     const first = started.players[started.turn];
-    const want = first.id === "a" ? "▶️ Partida começou — você começa" : `▶️ Partida começou — ${first.name} começa`;
+    const want = first.id === "a" ? "▶️ Partida começou: você começa" : `▶️ Partida começou: ${first.name} começa`;
     const fromLobby = diffUno(lobbyView, toView(started, "a"), ctx);
     expect(fromLobby.reset).toBe(true);
     expect(texts(fromLobby.items)[0]).toBe(want);
@@ -114,7 +114,7 @@ describe("diffUno", () => {
   it("quem cai e quem volta (humano, não eu); fim de jogo anuncia o vencedor", () => {
     const s = game({ hands: { a: [R9], b: [R5h, Y2], c: [G3] }, top: R5 });
     const dropped = { ...s, players: s.players.map((p) => (p.id === "b" ? { ...p, connected: false } : p)) };
-    expect(texts(diffUno(toView(s, "a"), toView(dropped, "a"), ctx).items)).toEqual(["📡 B desconectou — um bot assume"]);
+    expect(texts(diffUno(toView(s, "a"), toView(dropped, "a"), ctx).items)).toEqual(["📡 B desconectou, um bot assume"]);
     expect(texts(diffUno(toView(dropped, "a"), toView(s, "a"), ctx).items)).toEqual(["📡 B voltou pra partida"]);
     const over = must(playCard(s, "a", R9, undefined, false)).state;
     const d = diffUno(toView(s, "a"), toView(over, "a"), ctx);

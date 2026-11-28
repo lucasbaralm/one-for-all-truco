@@ -1,14 +1,14 @@
-// Textos da Forca que mostram os números da partida.
+// Forca texts that show the game's numbers.
 
 import type { Standing } from "./engine";
 
 const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 const num = (x: number | undefined) => x ?? 0;
 
-/** Resultado de cada jogador na tela de fim de jogo. */
+/** Result of each player on the end-of-game screen. */
 export const resultLabel = (s: Standing) => `${s.score} pts`;
 
-/** Linha pequena de cada jogador ("2 palavras · 14 letras certas · 3 erros · escolheu 2"). */
+/** Small line for each player ("2 palavras · 14 letras certas · 3 erros · escolheu 2"). */
 export function standingLine(s: Standing): string {
   const parts: string[] = [];
   if (num(s.solved) > 0) parts.push(n(s.solved, "palavra completada", "palavras completadas"));
@@ -22,7 +22,7 @@ export function standingLine(s: Standing): string {
   return parts.join(" · ");
 }
 
-/** Fichinhas do SEU desempenho. */
+/** Chips for YOUR performance. */
 export function myChips(s: Standing | undefined): string[] {
   if (!s) return [];
   const chips = [`⭐ ${s.score} pontos`];

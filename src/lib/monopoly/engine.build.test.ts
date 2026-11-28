@@ -7,7 +7,7 @@ const me = (s: MonoState, id = "a") => s.players.find((p) => p.id === id)!;
 const BROWN = [1, 3];
 const SKY = [6, 8, 9];
 
-/** Constrói n casas em cada rua do grupo, em ordem (uma por vez, parelho). */
+/** Builds n houses on each street of the group, in order (one at a time, evenly). */
 function built(s: MonoState, group: number[], perStreet: number): MonoState {
   let cur = s;
   for (let level = 0; level < perStreet; level++) for (const i of group) cur = must(build(cur, "a", i)).state;
@@ -24,7 +24,7 @@ describe("construir", () => {
     expect(s.events).toEqual([{ t: "build", p: "a", sq: 1, level: 1, cost: 50 }]);
     expect(build(own(game(), 1, "a"), "a", 1)).toEqual({ ok: false, error: "need_group" });
     expect(build(own(game(), 1, "b"), "a", 1)).toEqual({ ok: false, error: "not_yours" });
-    expect(build(s0, "a", 5)).toEqual({ ok: false, error: "not_yours" }); // ferrovia
+    expect(build(s0, "a", 5)).toEqual({ ok: false, error: "not_yours" }); // railroad
     expect(build(s0, "a", 0)).toEqual({ ok: false, error: "not_yours" });
     expect(build(s0, "a", 99)).toEqual({ ok: false, error: "bad_square" });
     expect(build(s0, "a", -1)).toEqual({ ok: false, error: "bad_square" });
@@ -56,12 +56,12 @@ describe("construir", () => {
   });
 
   it("o banco só tem 32 casas e 12 hotéis", () => {
-    // 8 ruas de outro jogador com 4 casas = as 32 casas
+    // 8 streets of another player with 4 houses = the 32 houses
     let s = ownAll(game(), "a", BROWN);
     for (const i of [6, 8, 9, 11, 13, 14, 16, 18]) s = own(s, i, "c", { houses: 4 });
     expect(supply(s).houses).toBe(0);
     expect(build(s, "a", 1)).toEqual({ ok: false, error: "no_supply" });
-    // 12 hotéis em uso: nada de hotel novo
+    // 12 hotels in use: no new hotel
     let h = built(ownAll(game(), "a", BROWN), BROWN, 4);
     for (const i of [6, 8, 9, 11, 13, 14, 16, 18, 19, 21, 23, 24]) h = own(h, i, "c", { houses: 5 });
     expect(supply(h).hotels).toBe(0);
@@ -95,7 +95,7 @@ describe("construir", () => {
 describe("vender construções", () => {
   it("devolve metade do custo e tem que ser parelho (começa pela rua mais construída)", () => {
     let s = built(ownAll(game(), "a", BROWN), BROWN, 2);
-    s = must(build(s, "a", 1)).state; // 3 e 2
+    s = must(build(s, "a", 1)).state; // 3 and 2
     expect(sellBuilding(s, "a", 3)).toEqual({ ok: false, error: "sell_evenly" });
     const before = me(s).cash;
     s = must(sellBuilding(s, "a", 1)).state;
@@ -109,8 +109,8 @@ describe("vender construções", () => {
   it("vender um hotel exige 4 casas sobrando no banco", () => {
     let s = built(ownAll(game(), "a", BROWN), BROWN, 4);
     s = must(build(s, "a", 1)).state;
-    s = must(build(s, "a", 3)).state; // dois hotéis
-    for (const i of [6, 8, 9, 11, 13, 14, 16, 18]) s = own(s, i, "c", { houses: 4 }); // 32 casas em uso
+    s = must(build(s, "a", 3)).state; // two hotels
+    for (const i of [6, 8, 9, 11, 13, 14, 16, 18]) s = own(s, i, "c", { houses: 4 }); // 32 houses in use
     expect(sellBuilding(s, "a", 1)).toEqual({ ok: false, error: "no_supply" });
   });
 
@@ -138,7 +138,7 @@ describe("hipoteca", () => {
     expect(mortgage(own(game(), 1, "a", { mortgaged: true }), "a", 1)).toEqual({ ok: false, error: "already_mortgaged" });
     expect(mortgage(game(), "a", 1)).toEqual({ ok: false, error: "not_yours" });
     const sold = must(sellBuilding(s, "a", 1)).state;
-    expect(mortgage(sold, "a", 1).ok).toBe(false); // a 3 ainda tem casa
+    expect(mortgage(sold, "a", 1).ok).toBe(false); // the 3 still has a house
   });
 
   it("tirar a hipoteca custa o valor + 10%", () => {

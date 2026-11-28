@@ -4,7 +4,7 @@ import { at, faces, game, must, rollBy, rollDouble, withCash } from "./testKit";
 
 const me = (s: MonoState, id: string) => s.players.find((p) => p.id === id)!;
 
-/** `a` cai na Oriental Avenue (6) e recusa: leilão aberto entre b, c, a (nessa ordem). */
+/** `a` lands on Oriental Avenue (6) and declines: auction open among b, c, a (in that order). */
 function auction(spec: Parameters<typeof game>[0] = {}, prep: (s: MonoState) => MonoState = (s) => s): MonoState {
   let s = prep(game(spec));
   s = must(rollBy(s, "a", 6)).state;
@@ -35,10 +35,10 @@ describe("leilão (Monopoly)", () => {
     expect(s.auction).toMatchObject({ bid: 50, leader: "b", bidder: "c" });
     s = must(placeBid(s, "c", 60)).state;
     s = must(passBid(s, "a")).state;
-    expect(s.auction!.bidder).toBe("b"); // b ainda não passou
+    expect(s.auction!.bidder).toBe("b"); // b has not passed yet
     s = must(placeBid(s, "b", 70)).state;
     s = must(passBid(s, "c")).state;
-    // só sobrou o líder (b): fecha
+    // only the leader (b) is left: closes
     expect(s.auction).toBeNull();
     expect(s.props[6]!.owner).toBe("b");
     expect(me(s, "b").cash).toBe(1430);
@@ -64,14 +64,14 @@ describe("leilão (Monopoly)", () => {
     s = must(placeBid(s, "b", 10)).state;
     s = must(passBid(s, "c")).state;
     s = must(passBid(s, "a")).state;
-    expect(s.auction).toBeNull(); // só b (líder) restou
+    expect(s.auction).toBeNull(); // only b (leader) remained
     expect(s.props[6]!.owner).toBe("b");
   });
 
   it("quem não tem dinheiro pra cobrir o lance atual é pulado", () => {
     let s = auction({}, (x) => withCash(x, "c", 40));
     s = must(placeBid(s, "b", 50)).state;
-    // c só tem 40: a próxima é a (c é pulada)
+    // c only has 40: the next is a (c is skipped)
     expect(s.auction!.bidder).toBe("a");
     s = must(passBid(s, "a")).state;
     expect(s.auction).toBeNull();
@@ -102,13 +102,13 @@ describe("leilão (Monopoly)", () => {
   it("quem desiste (ou é removido) no meio do leilão sai dele", () => {
     let s = auction();
     s = must(placeBid(s, "b", 30)).state;
-    // c tem a vez; c some
+    // c has the turn; c disappears
     s = must(forfeit(s, "c")).state;
     expect(s.auction!.order).toEqual(["b", "a"]);
     expect(s.auction!.bidder).toBe("a");
-    // o líder some: o lance cai
+    // the leader disappears: the bid drops
     s = must(forfeit(s, "b")).state;
-    expect(s.phase).toBe("game_over"); // só sobrou a
+    expect(s.phase).toBe("game_over"); // only a is left
   });
 
   it("se o líder desiste, o lance dele não vale", () => {

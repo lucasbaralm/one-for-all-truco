@@ -5,8 +5,8 @@ import type { MonoPlayer, PropState } from "@/lib/monopoly/engine";
 import { money } from "@/lib/monopoly/labels";
 import { playerColor } from "@/lib/playerColors";
 
-// A escritura de uma casa (o "título de propriedade"): preço, aluguéis, custo da casa e hipoteca,
-// mais de quem é agora. Aparece ao tocar numa casa do tabuleiro e na hora de decidir a compra.
+// The deed of a square (the "property title"): price, rents, house cost and mortgage,
+// plus whose it is now. Appears when tapping a board square and when deciding the purchase.
 
 const COMPANY_ICON: Record<string, string> = {
   "Companhia Ferroviária": "🚂",
@@ -17,7 +17,7 @@ const COMPANY_ICON: Record<string, string> = {
   "Companhia de Petróleo": "🛢️",
 };
 
-/** Ícone de uma casa que não é rua (ferrovia, serviço, companhia, imposto...). */
+/** Icon of a square that is not a street (railroad, utility, company, tax...). */
 export function squareIcon(ed: Edition, idx: number): string {
   const sq = ed.squares[idx];
   switch (sq.kind) {
@@ -123,7 +123,7 @@ export function Deed({
             {prop?.mortgaged && <span className="text-red-600"> · hipotecada</span>}
           </span>
         ) : (
-          <span className="text-emerald-700">Livre — à venda</span>
+          <span className="text-emerald-700">Livre, à venda</span>
         )}
       </div>
     </div>

@@ -1,14 +1,14 @@
-// Kit dos testes ponta a ponta (E2E): sobe a pilha INTEIRA do jeito que roda em produção, só que sem
-// credenciais de verdade —
-//   • um Supabase de mentira (:4010) que reconhece o token "user:<nome>" (login) e guarda o histórico;
-//   • o room server de verdade (`wrangler dev`, :1999) apontado pro Supabase de mentira, com os
-//     bots/animações acelerados (MONOPOLY_SPEED / BANCO_SPEED);
-//   • o Next de verdade (`next dev`, :3000) falando com os dois;
-//   • navegadores de verdade (Puppeteer + Chrome do sistema), um contexto anônimo por pessoa, cada um
-//     já "logado" com uma sessão falsa no localStorage.
-// Ninguém digita senha: a sessão falsa é um JSON com access_token "user:<nome>".
+// End-to-end (E2E) test kit: brings up the WHOLE stack the way it runs in production, only without
+// real credentials:
+//   • a fake Supabase (:4010) that recognizes the token "user:<name>" (login) and stores the history;
+//   • the real room server (`wrangler dev`, :1999) pointed at the fake Supabase, with the
+//     bots/animations sped up (MONOPOLY_SPEED / BANCO_SPEED / DOMINO_SPEED / ADEDONHA_SPEED);
+//   • the real Next (`next dev`, :3000) talking to both;
+//   • real browsers (Puppeteer + system Chrome), one anonymous context per person, each one
+//     already "logged in" with a fake session in localStorage.
+// Nobody types a password: the fake session is a JSON with access_token "user:<name>".
 //
-// Uso: `node e2e/run.cjs <suítes>` (ver e2e/README.md). Este arquivo só tem as peças.
+// Usage: `node e2e/run.cjs <suites>` (see e2e/README.md). This file only has the pieces.
 
 const http = require("node:http");
 const fs = require("node:fs");
@@ -23,7 +23,7 @@ const BASE = `http://localhost:${PORTS.next}`;
 const SUPABASE_URL = `http://localhost:${PORTS.supabase}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ── resultado dos testes ────────────────────────────────────────────────────
+// ── test results ────────────────────────────────────────────────────────────
 const results = { pass: 0, fail: 0, failures: [] };
 let currentSuite = "";
 function suite(name) {
@@ -47,7 +47,7 @@ function summary() {
   return results.fail === 0;
 }
 
-// ── Supabase de mentira ─────────────────────────────────────────────────────
+// ── fake Supabase ───────────────────────────────────────────────────────────
 function startMockSupabase() {
   const history = [];
   const cors = {
@@ -88,7 +88,7 @@ function startMockSupabase() {
   return new Promise((resolve) => server.listen(PORTS.supabase, () => resolve({ server, history, close: () => server.close() })));
 }
 
-// ── processos ───────────────────────────────────────────────────────────────
+// ── processes ───────────────────────────────────────────────────────────────
 const children = [];
 function run(cmd, args, opts = {}) {
   const child = spawn(cmd, args, { cwd: ROOT, shell: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...opts.env }, windowsHide: true });
@@ -134,25 +134,26 @@ function killPorts() {
 }
 
 /**
- * Sobe tudo. `speed` divide as esperas dos bots/animações no servidor. `next: false` não sobe o Next
- * (suítes que só falam com o servidor de jogo).
+ * Brings everything up. `speed` divides the bots'/animations' waits on the server. `next: false` doesn't bring up Next
+ * (suites that only talk to the game server).
  */
 async function startStack({ speed = 8, next = true, persist } = {}) {
   killPorts();
   const mock = await startMockSupabase();
   const persistDir = persist || fs.mkdtempSync(path.join(os.tmpdir(), "fodinha-e2e-"));
-  // o estado de salas do wrangler sobrevive entre execuções: começa SEMPRE do zero
+  // the wrangler room state survives between runs: ALWAYS start from scratch
   fs.rmSync(persistDir, { recursive: true, force: true });
   const party = run("npx", [
     "wrangler", "dev", "--port", String(PORTS.party), "--persist-to", `"${persistDir}"`,
     "--var", `SUPABASE_URL:${SUPABASE_URL}`, "--var", "SUPABASE_ANON_KEY:test",
     "--var", `MONOPOLY_SPEED:${speed}`, "--var", `BANCO_SPEED:${speed}`,
+    "--var", `DOMINO_SPEED:${speed}`, "--var", `ADEDONHA_SPEED:${speed}`,
   ], { env: { WRANGLER_SEND_METRICS: "false", CI: "1" } });
   await waitFor(() => /Ready on/i.test(party.text()), 120000, "o wrangler (room servers)");
 
   let nextProc = null;
   if (next) {
-    // o Next guarda em cache o que embutiu de NEXT_PUBLIC_*: sem apagar, ele usa o Supabase de verdade
+    // Next caches what it inlined from NEXT_PUBLIC_*: without clearing it, it uses the real Supabase
     fs.rmSync(path.join(ROOT, ".next"), { recursive: true, force: true });
     nextProc = run("npx", ["next", "dev", "-p", String(PORTS.next)], {
       env: {
@@ -163,8 +164,8 @@ async function startStack({ speed = 8, next = true, persist } = {}) {
       },
     });
     await waitFor(() => /Ready in|✓ Ready|Local:/i.test(nextProc.text()), 180000, "o next dev");
-    // compila as rotas na primeira visita (senão a primeira navegação do teste estoura o tempo)
-    for (const p of ["/gate", "/lobby", "/lobby/monopoly", "/lobby/banco", "/monopoly/WARM", "/banco/WARM"]) {
+    // compiles the routes on the first visit (otherwise the test's first navigation times out)
+    for (const p of ["/gate", "/lobby", "/lobby/monopoly", "/lobby/banco", "/monopoly/WARM", "/banco/WARM", "/lobby/domino", "/domino/WARM", "/lobby/adedonha", "/adedonha/WARM"]) {
       try {
         await fetch(`${BASE}${p}`, { headers: { cookie: "fodinha_gate=1" }, redirect: "manual" });
       } catch {}
@@ -184,7 +185,7 @@ async function startStack({ speed = 8, next = true, persist } = {}) {
   };
 }
 
-// ── navegadores ─────────────────────────────────────────────────────────────
+// ── browsers ────────────────────────────────────────────────────────────────
 let puppeteer;
 async function launchBrowser(extraArgs = []) {
   puppeteer = puppeteer || require("puppeteer");
@@ -192,8 +193,8 @@ async function launchBrowser(extraArgs = []) {
     executablePath: CHROME,
     headless: true,
     userDataDir: fs.mkdtempSync(path.join(os.tmpdir(), "fodinha-chrome-")),
-    // Várias pessoas = várias abas: sem estas flags o Chrome "congela" as animações das abas que não estão na frente
-    // (o framer-motion espera o requestAnimationFrame) e a tela de quem não está em foco parece travada.
+    // Several people = several tabs: without these flags Chrome "freezes" the animations of tabs that are not in front
+    // (framer-motion waits for requestAnimationFrame) and the screen of whoever is not focused looks stuck.
     args: [
       "--no-sandbox", "--disable-gpu", "--autoplay-policy=no-user-gesture-required",
       "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
@@ -215,10 +216,10 @@ const sessionJson = (name) =>
   });
 
 /**
- * Uma pessoa logada (sessão falsa). Cada pessoa ganha o PRÓPRIO Chrome (janela dela, perfil limpo): numa aba que não
- * está na frente o Chrome pausa o requestAnimationFrame e as animações da tela (framer-motion) congelam — o que não
- * acontece com gente de verdade, cada uma na sua janela. `shared: true` usa um contexto anônimo do navegador dado.
- * `token` troca o access_token (ex.: pra testar login recusado).
+ * A logged-in person (fake session). Each person gets their OWN Chrome (their own window, clean profile): in a tab that is not
+ * in front Chrome pauses requestAnimationFrame and the screen animations (framer-motion) freeze, which does not
+ * happen with real people, each in their own window. `shared: true` uses an anonymous context of the given browser.
+ * `token` swaps the access_token (e.g. to test a refused login).
  */
 async function newUser(browser, name, { viewport, token, shared } = {}) {
   const own = shared ? null : await launchBrowser();
@@ -241,8 +242,8 @@ async function newUser(browser, name, { viewport, token, shared } = {}) {
   return { name, ctx: ctx || own, page, errors, async close() { await (own ? own.close() : ctx.close()).catch(() => {}); } };
 }
 
-// ── servidor de jogo: olhar o estado de verdade ─────────────────────────────
-/** Abre um websocket cru, lê o PRIMEIRO "state" (a visão dessa pessoa) e fecha. Não manda `join`, então não ocupa vaga nem acorda a sala. */
+// ── game server: looking at the real state ──────────────────────────────────
+/** Opens a raw websocket, reads the FIRST "state" (this person's view) and closes. Doesn't send `join`, so it takes no seat and doesn't wake the room. */
 function peek(room, party, name, ms = 4000) {
   const WebSocket = require("ws");
   return new Promise((resolve, reject) => {
@@ -270,7 +271,7 @@ function peek(room, party, name, ms = 4000) {
   });
 }
 
-/** Um jogador "cru" (sem navegador): conecta, entra, guarda a última visão e deixa mandar mensagens. */
+/** A "raw" player (no browser): connects, joins, keeps the latest view and lets you send messages. */
 function rawPlayer(room, party, name) {
   const WebSocket = require("ws");
   const ws = new WebSocket(`ws://localhost:${PORTS.party}/parties/${party}/${room}?token=user:${name}&playerId=${name}`);
@@ -294,7 +295,7 @@ function rawPlayer(room, party, name) {
   return p;
 }
 
-// ── páginas ─────────────────────────────────────────────────────────────────
+// ── pages ───────────────────────────────────────────────────────────────────
 const text = (page, sel) => page.$eval(sel, (e) => e.textContent).catch(() => null);
 const exists = async (page, sel) => !!(await page.$(sel));
 async function waitSel(page, sel, ms = 20000) {
@@ -305,7 +306,7 @@ async function clickSel(page, sel) {
   await page.$eval(sel, (e) => e.scrollIntoView({ block: "center" })).catch(() => {});
   await page.click(sel);
 }
-/** Clica via DOM (não depende de estar visível/na frente — útil pra botões sob animação). */
+/** Clicks via the DOM (doesn't depend on being visible/in front, useful for buttons under animation). */
 async function domClick(page, sel) {
   return page.evaluate((s) => {
     const el = document.querySelector(s);

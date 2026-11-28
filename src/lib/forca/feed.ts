@@ -1,13 +1,13 @@
-// O que vira linha no histórico da Forca, a partir de cada visão nova do servidor:
-// quem escolhe a palavra, o tamanho dela, cada letra chutada (acertou/errou, quem), chute de
-// palavra, vez pulada, quem completou e quanto ganhou, e o fim.
+// What becomes a line in the Forca history, from each new server view:
+// who chooses the word, its size, each letter guessed (hit/miss, who), word guess,
+// skipped turn, who completed and how much they earned, and the end.
 
 import type { FeedInput } from "@/lib/feed";
 import { playerColor } from "@/lib/playerColors";
 import type { ForcaEvent, ForcaView } from "./engine";
 
 export interface FeedCtx {
-  /** Id de quem está olhando (vira "Você"). */
+  /** Id of whoever is looking (becomes "Você"). */
   me: string | null;
 }
 
@@ -34,18 +34,18 @@ export function describeForcaEvents(view: Scene, word: string | null, events: Fo
         break;
       }
       case "skipped":
-        out.push({ text: `⏭️ ${nameOf(view, e.p, ctx)} não escolheu a tempo — rodada pulada`, tone: "bad", color: color(e.p) });
+        out.push({ text: `⏭️ ${nameOf(view, e.p, ctx)} não escolheu a tempo, rodada pulada`, tone: "bad", color: color(e.p) });
         break;
       case "away":
-        out.push({ text: `📡 ${nameOf(view, e.p, ctx)} está fora — a vez passou`, tone: "info", color: color(e.p) });
+        out.push({ text: `📡 ${nameOf(view, e.p, ctx)} está fora, a vez passou`, tone: "info", color: color(e.p) });
         break;
       case "letter": {
         const who = nameOf(view, e.p, ctx);
         const timeout = e.auto ? " (tempo esgotado)" : "";
         out.push(
           e.hits > 0
-            ? { text: `✅ ${who} chutou ${e.letter}${timeout} — aparece ${times(e.hits)}`, tone: e.p === ctx.me ? "good" : "info", color: color(e.p) }
-            : { text: `❌ ${who} chutou ${e.letter}${timeout} — não tem`, tone: e.p === ctx.me ? "bad" : "info", color: color(e.p) }
+            ? { text: `✅ ${who} chutou ${e.letter}${timeout}, aparece ${times(e.hits)}`, tone: e.p === ctx.me ? "good" : "info", color: color(e.p) }
+            : { text: `❌ ${who} chutou ${e.letter}${timeout}, não tem`, tone: e.p === ctx.me ? "bad" : "info", color: color(e.p) }
         );
         break;
       }
@@ -64,7 +64,7 @@ export function describeForcaEvents(view: Scene, word: string | null, events: Fo
         }
         break;
       case "lost":
-        out.push({ text: `☠️ O boneco ficou completo${word ? ` — era ${word}` : ""}`, tone: "bad" });
+        out.push({ text: `☠️ O boneco ficou completo${word ? `, era ${word}` : ""}`, tone: "bad" });
         break;
     }
   }
@@ -72,19 +72,19 @@ export function describeForcaEvents(view: Scene, word: string | null, events: Fo
 }
 
 export interface FeedDiff {
-  /** Partida nova (ou lobby): a lista começa do zero. */
+  /** New game (or lobby): the list starts from zero. */
   reset: boolean;
   items: FeedInput[];
 }
 
-/** O que registrar ao passar da visão `prev` pra `next`. */
+/** What to record when going from view `prev` to `next`. */
 export function diffForca(prev: ForcaView | null, next: ForcaView, ctx: FeedCtx): FeedDiff {
   if (next.phase === "lobby") return { reset: true, items: [] };
   const announce = (): FeedInput[] => [
-    { text: `▶️ Partida começou — ${next.rounds} ${next.rounds === 1 ? "palavra" : "palavras"}`, tone: "info" },
+    { text: `▶️ Partida começou: ${next.rounds} ${next.rounds === 1 ? "palavra" : "palavras"}`, tone: "info" },
     ...describeForcaEvents(next, next.word, next.events, ctx),
   ];
-  // Primeira tela: partida na primeira escolha e sem nada ainda é NOVA → anuncia; já no meio (recarregou) não inventa histórico.
+  // First screen: a game at the first choice and with nothing yet is NEW → announces; already in the middle (reloaded) does not invent history.
   if (!prev) return next.roundNo === 1 && next.phase === "choosing" ? { reset: true, items: announce() } : { reset: true, items: [] };
   if (prev.phase === "lobby" || next.gameNumber !== prev.gameNumber) return { reset: true, items: announce() };
 
@@ -96,7 +96,7 @@ export function diffForca(prev: ForcaView | null, next: ForcaView, ctx: FeedCtx)
     const before = prev.players.find((x) => x.id === p.id);
     if (!before) continue;
     const c = playerColor(next.players, p.id);
-    if (before.connected && !p.connected) items.push({ text: `📡 ${p.name} desconectou — a vez dele é pulada`, tone: "bad", color: c });
+    if (before.connected && !p.connected) items.push({ text: `📡 ${p.name} desconectou, a vez dele é pulada`, tone: "bad", color: c });
     else if (!before.connected && p.connected) items.push({ text: `📡 ${p.name} voltou pra partida`, tone: "good", color: c });
   }
 

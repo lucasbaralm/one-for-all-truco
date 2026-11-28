@@ -1,6 +1,6 @@
-// Gerador pseudoaleatório com semente (mulberry32): mesma semente, mesma
-// sequência. Usado onde o resultado precisa ser repetível — o desenho de cada
-// carta do Dobble (a mesma carta sempre tem o mesmo visual) e os testes.
+// Seeded pseudorandom generator (mulberry32): same seed, same
+// sequence. Used where the result needs to be repeatable: the drawing of each
+// Dobble card (the same card always has the same look) and the tests.
 export function mulberry32(seed: number) {
   let a = seed >>> 0;
   return () => {

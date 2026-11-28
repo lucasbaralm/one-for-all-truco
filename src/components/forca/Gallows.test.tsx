@@ -19,7 +19,7 @@ describe("Gallows (o boneco que a mesa divide)", () => {
     expect(parts(render(MAX_LIVES))).toEqual([]);
     expect(parts(render(MAX_LIVES - 1))).toEqual(["head"]);
     expect(parts(render(MAX_LIVES - 3))).toEqual(["head", "body", "left-arm"]);
-    // todos os membros vêm antes do rosto; o rosto antes do chapéu
+    // all limbs come before the face; the face before the hat
     expect(parts(render(MAX_LIVES - 6))).toEqual(["head", "body", "left-arm", "right-arm", "left-leg", "right-leg"]);
     expect(parts(render(MAX_LIVES - 9))).toEqual(ORDER.slice(0, 9));
     expect(parts(render(0))).toEqual(ORDER);
@@ -52,7 +52,7 @@ describe("Gallows (o boneco que a mesa divide)", () => {
     expect(alive).not.toContain("forca-swing");
     expect(alive).toContain('data-eyes="dots"');
     expect(alive).toContain('data-mouth="smile"');
-    // as partes continuam as mesmas 10, perdendo ou não
+    // the parts stay the same 10, lost or not
     expect(parts(dead)).toEqual(parts(alive));
   });
 });

@@ -1,5 +1,5 @@
-// Montagem de partidas de Forca nos testes: quem escolhe, a palavra, quem já chutou o quê e de
-// quem é a vez exatamente como pedido. Não é arquivo de teste — é importado pelos *.test.ts.
+// Setting up Forca games in tests: who chooses, the word, who already guessed what and
+// whose turn it is exactly as requested. Not a test file, it is imported by the *.test.ts.
 
 import { ForcaState, Guess, MAX_LIVES, chooseWord, createLobby, joinLobby, startGame } from "./engine";
 import { normalize } from "./words";
@@ -20,12 +20,12 @@ export function lobby(players: string[]): ForcaState {
 export interface ChoosingSpec {
   players?: string[];
   rounds?: number;
-  /** Em que palavra da partida estamos (o escolhedor gira: palavra 1 = 1º jogador, 2 = 2º...). */
+  /** Which word of the game we are on (the chooser rotates: word 1 = 1st player, 2 = 2nd...). */
   roundNo?: number;
   now?: number;
 }
 
-/** Partida na fase "choosing": alguém precisa digitar a palavra. */
+/** Game in the "choosing" phase: someone needs to type the word. */
 export function choosing(spec: ChoosingSpec = {}): ForcaState {
   const players = spec.players ?? ids(3);
   let s = must(startGame({ ...lobby(players), rounds: spec.rounds ?? 5 }, spec.now ?? 0)).state;
@@ -39,14 +39,14 @@ export function choosing(spec: ChoosingSpec = {}): ForcaState {
 
 export interface GameSpec extends ChoosingSpec {
   word: string;
-  /** Letras já chutadas (certas ou erradas), pelo primeiro chutador. */
+  /** Letters already guessed (right or wrong), by the first guesser. */
   guessed?: string[];
   lives?: number;
-  /** Índice de quem chuta agora (padrão: o primeiro depois de quem escolheu). */
+  /** Index of who guesses now (default: the first after whoever chose). */
   turn?: number;
 }
 
-/** Partida na fase "playing" com a palavra exatamente como pedida. */
+/** Game in the "playing" phase with the word exactly as requested. */
 export function game(spec: GameSpec): ForcaState {
   const c = choosing(spec);
   const s = must(chooseWord(c, c.chooserId!, spec.word, spec.now ?? 0)).state;

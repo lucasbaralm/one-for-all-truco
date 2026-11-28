@@ -25,7 +25,7 @@ export default function ForcaLobby() {
   const router = useRouter();
   const [roomCode, setRoomCode] = useState("");
 
-  // Salas online não precisam ser "criadas": o código é só o nome do room no servidor.
+  // Online rooms don't need to be "created": the code is just the name of the room on the server.
   const handleCreateRoom = () => router.push(`/forca/${generateRoomCode()}`);
 
   const handleJoinRoom = (e: React.FormEvent) => {
@@ -42,7 +42,7 @@ export default function ForcaLobby() {
 
         <div className="space-y-3 text-center">
           <h1 className="text-3xl font-black text-white">FORCA</h1>
-          <p className="text-sm text-zinc-400">Um amigo escolhe a palavra, vocês chutam — e o boneco ganha rosto e chapéu a cada erro. Melhor jogar em call!</p>
+          <p className="text-sm text-zinc-400">Um amigo escolhe a palavra, vocês chutam, e o boneco ganha rosto e chapéu a cada erro. Melhor jogar em call!</p>
           <ProfileHeader />
         </div>
 

@@ -1,9 +1,9 @@
-// IA dos bots do Ludo. Três níveis:
-//  • easy   — joga qualquer peça possível, ao acaso.
-//  • medium — prioriza o que é óbvio (capturar, chegar em casa, sair da base,
-//             cair em casa segura) mas ignora o perigo.
-//  • hard   — o mesmo, mais: foge de peças que estão ameaçadas, evita parar
-//             onde pode ser capturada e valoriza capturar peças adiantadas.
+// Ludo bot AI. Three levels:
+//  • easy: plays any possible piece, at random.
+//  • medium: prioritizes the obvious (capturing, reaching home, leaving the base,
+//            landing on a safe square) but ignores danger.
+//  • hard: the same, plus: runs from threatened pieces, avoids stopping
+//          where it can be captured and values capturing advanced pieces.
 
 import {
   FINISHED,
@@ -19,7 +19,7 @@ import { BotLevel, LudoMove, LudoPlayer, LudoState, currentPlayer, legalMoves } 
 
 type Rng = () => number;
 
-/** Peças adversárias no anel, com o índice absoluto de cada uma. */
+/** Enemy pieces on the ring, with the absolute index of each one. */
 function opponentRingPieces(state: LudoState, me: LudoPlayer): { ring: number; progress: number }[] {
   const out: { ring: number; progress: number }[] = [];
   for (const p of state.players) {
@@ -31,21 +31,17 @@ function opponentRingPieces(state: LudoState, me: LudoPlayer): { ring: number; p
   return out;
 }
 
-/** Quantas peças minhas ocupam a casa do anel (barreira = 2+). */
+/** How many of my pieces occupy the ring square (barrier = 2+). */
 function myPiecesAtRing(me: LudoPlayer, ring: number, ignorePiece = -1): number {
   return me.pieces.filter(
     (pr, i) => i !== ignorePiece && isOnRing(pr) && ringIndexOf(me.color, pr) === ring
   ).length;
 }
 
-/**
- * Chance aproximada (0..1) de a casa `ring` ser atacada na próxima rolada
- * adversária: conta quantas distâncias distintas (1..6) separam um adversário
- * dela. Casa segura ou barreira não corre risco.
- */
+/**\n * Approximate chance (0..1) that square `ring` gets attacked on the opponent's\n * next roll: counts how many distinct distances (1..6) separate an enemy from\n * it. A safe square or a barrier is not at risk.\n */
 function threatAt(state: LudoState, me: LudoPlayer, ring: number, ignorePiece: number): number {
   if (isSafeRingIndex(ring)) return 0;
-  if (myPiecesAtRing(me, ring, ignorePiece) >= 1) return 0; // ficaria em barreira
+  if (myPiecesAtRing(me, ring, ignorePiece) >= 1) return 0; // would become a barrier
   const distances = new Set<number>();
   for (const opp of opponentRingPieces(state, me)) {
     const d = (ring - opp.ring + RING_SIZE) % RING_SIZE;
@@ -74,21 +70,21 @@ function scoreMove(state: LudoState, me: LudoPlayer, move: LudoMove, level: BotL
   if (move.to === FINISHED) score += 120;
 
   const victim = capturedValue(state, me, move);
-  if (victim > 0) score += 90 + victim; // quanto mais adiantada a vítima, melhor
+  if (victim > 0) score += 90 + victim; // the more advanced the victim, the better
 
   if (move.from === IN_BASE) score += 55;
 
-  if (move.to >= HOME_COLUMN_START && move.from < HOME_COLUMN_START) score += 30; // entrou na reta final
+  if (move.to >= HOME_COLUMN_START && move.from < HOME_COLUMN_START) score += 30; // entered the final stretch
   if (isOnRing(move.to) && isSafeRingIndex(ringIndexOf(color, move.to))) score += 14;
   if (isOnRing(move.to) && myPiecesAtRing(me, ringIndexOf(color, move.to), move.piece) >= 1) score += 8;
 
-  // Avançar a peça mais adiantada ajuda a fechar; avançar em geral sempre ajuda.
+  // Advancing the most advanced piece helps to finish; advancing in general always helps.
   score += move.to * 0.15 + (move.to - move.from) * 0.4;
 
   if (level === "hard") {
     if (isOnRing(move.from)) {
       const before = threatAt(state, me, ringIndexOf(color, move.from), move.piece);
-      // Fugir de uma ameaça vale mais quanto mais caminho a peça já andou.
+      // Running from a threat is worth more the further the piece has already walked.
       score += before * (20 + move.from * 0.5);
     }
     if (isOnRing(move.to)) {
@@ -99,7 +95,7 @@ function scoreMove(state: LudoState, me: LudoPlayer, move: LudoMove, level: BotL
   return score;
 }
 
-/** Escolhe qual peça mexer entre as jogadas legais do jogador da vez. */
+/** Picks which piece to move among the current player's legal moves. */
 export function chooseBotMove(state: LudoState, level: BotLevel, rng: Rng = Math.random): number | null {
   const me = currentPlayer(state);
   const moves = legalMoves(state);
@@ -108,7 +104,7 @@ export function chooseBotMove(state: LudoState, level: BotLevel, rng: Rng = Math
 
   if (level === "easy") return moves[Math.floor(rng() * moves.length)].piece;
 
-  // Um pouco de ruído desempata jogadas parecidas (e deixa o nível médio menos previsível).
+  // A bit of noise breaks ties between similar moves (and makes the medium level less predictable).
   const noise = level === "medium" ? 6 : 1.5;
   let best = moves[0];
   let bestScore = -Infinity;

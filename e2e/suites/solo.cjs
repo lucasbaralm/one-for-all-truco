@@ -1,6 +1,6 @@
-// Suíte "solo": uma pessoa jogando PELA TELA contra bots (sala do servidor montada pela URL), do primeiro
-// lance de dados ao painel de fim de jogo e à revanche. Confere o tempo todo que a tela diz o mesmo que o
-// servidor (dinheiro, peças, donos, casas, hipotecas, dados, vez) e que o histórico foi gravado.
+// "solo" suite: one person playing THROUGH THE SCREEN against bots (server room set up via the URL), from the first
+// dice roll to the game-over panel and the rematch. Checks all along that the screen says the same as the
+// server (money, pieces, owners, houses, mortgages, dice, turn) and that the history was written.
 
 const { BASE, suite, check, newUser, waitSel, sleep, peek, shot } = require("../kit.cjs");
 const { GAME_OVER, uiPlayUntil, present, click, screen } = require("../driver.cjs");
@@ -18,7 +18,7 @@ module.exports = async function solo({ browser, stack }, edition = "monopoly") {
   await page.goto(`${BASE}/${edition}/${room}?bots=2&level=hard&limit=20`, { waitUntil: "domcontentloaded" });
   await waitSel(page, "[data-mono-game]", 45000);
 
-  // ── a mesa montada
+  // ── the table set up
   const first = await page.evaluate(() => ({
     squares: document.querySelectorAll("[data-mono-sq]").length,
     tiles: document.querySelectorAll("[data-mono-tile]").length,
@@ -40,13 +40,13 @@ module.exports = async function solo({ browser, stack }, edition = "monopoly") {
     (isBR ? ["Leblon", "Av. Paulista", "Ipanema", "Morumbi", "Companhia Ferroviária", "Brooklin"] : ["Mediterranean Avenue", "Boardwalk", "Reading Railroad", "Park Place", "Electric Company"]).every((n) => names.some((x) => x && x.startsWith(n))), names.slice(0, 5));
   await shot(page, `${edition}-solo-inicio.png`);
 
-  // ── o servidor concorda com a tela no começo
+  // ── the server agrees with the screen at the start
   let srv = await peek(room, edition, name);
   check("o servidor é da edição certa e começou a partida", srv.edition === edition && srv.phase === "playing" && srv.players.length === 3 && srv.settings.limit === 20, { e: srv.edition, p: srv.phase, l: srv.settings.limit });
   check("dois bots difíceis e eu", srv.players.filter((p) => p.bot === "hard").length === 2 && srv.players.some((p) => p.id === name && !p.bot));
   check("a visão que o servidor manda não traz o baralho", !("decks" in srv));
 
-  // ── joga até acabar, conferindo tela × servidor a cada 12 jogadas minhas
+  // ── plays until the end, checking screen × server every 12 of my plays
   let consistentChecks = 0;
   let inconsistent = [];
   let sawAuction = false;
@@ -79,7 +79,7 @@ module.exports = async function solo({ browser, stack }, edition = "monopoly") {
   else check("Monopoly: recusar abriu leilão pelo menos uma vez (ou ninguém recusou)", sawAuction || (res.counts.decline || 0) === 0, res.counts);
   console.log(`  · jogadas: ${JSON.stringify(res.counts)} leilão=${sawAuction} dívida=${sawDebt} casas=${sawBuild} hipoteca/venda=${sawMortgage}`);
 
-  // ── fim de jogo
+  // ── game over
   if (res.over) {
     const over = await page.evaluate((sel) => {
       const el = document.querySelector(sel);
@@ -98,7 +98,7 @@ module.exports = async function solo({ browser, stack }, edition = "monopoly") {
     const hist = stack.mock.history.filter((h) => h.room_id === `${isBR ? "BANCO" : "MONOPOLY"}:${room}`);
     check("o histórico foi gravado no Supabase (prefixo da edição) com o vencedor", hist.length === 1 && hist[0].winner_name === winner.name && Array.isArray(hist[0].players_summary) && hist[0].players_summary.length === 3, hist);
 
-    // ── revanche: sozinho contra bots, começa outra partida na hora
+    // ── rematch: alone against bots, starts another game right away
     await click(page, "button:not([disabled])").catch(() => {});
     const clicked = await page.evaluate((sel) => {
       const b = [...document.querySelector(sel).querySelectorAll("button")].find((x) => /Jogar de novo/.test(x.innerText));
@@ -111,7 +111,7 @@ module.exports = async function solo({ browser, stack }, edition = "monopoly") {
     await sleep(600);
     srv = await peek(room, edition, name);
     check("revanche: partida nova (gameNumber 2) já rolando contra os mesmos bots", srv.gameNumber === 2 && srv.phase === "playing" && srv.players.length === 3, { n: srv.gameNumber, p: srv.phase });
-    // (os bots já podem ter jogado alguns lances até aqui: confere que NADA da partida velha ficou)
+    // (the bots may have already made a few plays by now: checks that NOTHING from the old game remained)
     check("revanche: ninguém falido, classificação e vencedor zerados, rodada 1", srv.players.every((p) => !p.bankrupt) && srv.standings === null && srv.winnerId === null && srv.round <= 2, { round: srv.round });
     check("revanche: o dinheiro é o de uma partida nova (ninguém com o patrimônio da anterior)", srv.players.every((p) => p.cash <= (isBR ? 2500 : 1500) + 400) && srv.props.filter((p) => p && p.owner).length <= 6, srv.players.map((p) => p.cash));
     const again = await compare(page, edition, room, name);

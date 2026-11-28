@@ -7,49 +7,49 @@ import { TIMING, moveAnimationMs } from "@/lib/ludo/timing";
 import { TrailPoint, trailPoints } from "@/lib/ludo/trail";
 import { sfx } from "./sfx";
 
-// O servidor manda estados "de uma vez" (o dado já rolado, a peça já na casa
-// nova). Pra isso virar animação — dado girando, peça pulando casa por casa,
-// captura voando de volta pra base — este hook mantém uma fila de estados e
-// os "toca" em ordem: o que a tela mostra (`view`) fica um pouco atrás do
-// estado real até a animação de cada passo terminar.
+// The server sends states "all at once" (the die already rolled, the piece already on the
+// new square). To turn that into animation (die spinning, piece hopping square by square,
+// capture flying back to the base) this hook keeps a queue of states and
+// "plays" them in order: what the screen shows (`view`) lags a little behind the
+// real state until each step's animation finishes.
 
 export type MotionKind = "step" | "exit" | "return" | "snap";
 
 export interface BoardEffect {
   id: number;
   kind: "capture" | "home";
-  /** Em unidades de casa, no tabuleiro "canônico" (antes de girar pra exibição). */
+  /** In square units, on the "canonical" board (before rotating for display). */
   x: number;
   y: number;
   color: LudoColor;
 }
 
-/** Rastro da última jogada: o caminho percorrido, desenhado e depois apagado devagar. */
+/** Trail of the last move: the path walked, drawn and then slowly erased. */
 export interface BoardTrail {
   id: number;
   color: LudoColor;
-  /** Centros das casas, no tabuleiro "canônico" (antes de girar pra exibição). */
+  /** Square centers, on the "canonical" board (before rotating for display). */
   points: TrailPoint[];
-  /** Quanto tempo o traço leva pra ser desenhado (acompanha a peça andando). */
+  /** How long the stroke takes to be drawn (follows the piece walking). */
   drawMs: number;
 }
 
-/** Depois de desenhado, o rastro fica visível por esse tempo antes de sumir. */
+/** After being drawn, the trail stays visible for this long before vanishing. */
 export const TRAIL_LINGER_MS = 2400;
 
 export interface AnimatedView {
-  /** Último estado já "mostrado" (turno, fase, jogadas legais...). */
+  /** Last state already "shown" (turn, phase, legal moves...). */
   state: LudoState | null;
-  /** Progresso de cada peça como está desenhada agora (por id de jogador). */
+  /** Progress of each piece as drawn right now (by player id). */
   pieces: Record<string, number[]>;
-  /** Como cada peça deve se mover até a próxima posição. Chave: `${id}:${piece}`. */
+  /** How each piece should move to its next position. Key: `${id}:${piece}`. */
   motion: Record<string, MotionKind>;
-  /** Peça que está pulando agora (destaque + pulinho). */
+  /** Piece that is hopping right now (highlight + little hop). */
   hop: { key: number; playerId: string; piece: number } | null;
   dice: number | null;
   diceRolling: boolean;
   diceKey: number;
-  /** Tem animação rolando: nada de clique no dado/peças nesse meio tempo. */
+  /** An animation is running: no clicking the die/pieces in the meantime. */
   busy: boolean;
   effects: BoardEffect[];
   trail: BoardTrail | null;
@@ -57,13 +57,7 @@ export interface AnimatedView {
 
 export const pieceKey = (playerId: string, piece: number) => `${playerId}:${piece}`;
 
-/**
- * Como passar do último estado mostrado (`prev`) pro que acabou de chegar:
- *  • "move" / "roll" — anima UMA jogada ou UMA rolada, e só se o próximo estado
- *    é exatamente o seguinte (contador +1);
- *  • "snapshot" — pula direto: primeira tela, aba escondida (os timers dela
- *    atrasam), outra partida, lobby, ou contadores que pularam (reconexão).
- */
+/**\n * How to go from the last shown state (`prev`) to the one that just arrived:\n *  • "move" / "roll": animates ONE move or ONE roll, and only if the next state\n *    is exactly the following one (counter +1);\n *  • "snapshot": jumps straight there: first screen, hidden tab (its timers\n *    lag), another match, lobby, or counters that jumped (reconnection).\n */
 export function planTransition(prev: LudoState | null, next: LudoState, hidden: boolean): "snapshot" | "move" | "roll" {
   if (!prev || hidden || next.gameNumber !== prev.gameNumber || next.phase === "lobby" || prev.phase === "lobby") {
     return "snapshot";
@@ -120,7 +114,7 @@ export function useLudoAnimator(incoming: LudoState | null): AnimatedView {
   const show = useCallback(
     (state: LudoState) => {
       shownRef.current = state;
-      // Efeitos em andamento (explosões) e o rastro sobrevivem ao snapshot: eles se apagam sozinhos.
+      // Ongoing effects (explosions) and the trail survive the snapshot: they erase themselves.
       setView((v) => ({ ...snapshot(state), effects: v.effects, trail: v.trail }));
     },
     [setView]
@@ -253,7 +247,7 @@ export function useLudoAnimator(incoming: LudoState | null): AnimatedView {
     processingRef.current = true;
     try {
       while (queueRef.current.length > 0 && aliveRef.current) {
-        // Muito atrasado (aba em segundo plano, conexão que voltou): pula pro estado atual.
+        // Too far behind (tab in the background, connection that came back): jumps to the current state.
         if (queueRef.current.length > 3) {
           const latest = queueRef.current[queueRef.current.length - 1];
           queueRef.current = [];
