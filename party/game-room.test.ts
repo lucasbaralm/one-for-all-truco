@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ControllerHooks, GameRoom, RoomController } from "./game-room";
 import { FakeConn, makeHarness, stubSupabase } from "./test-utils";
+import { resetWakeThrottle } from "./supabaseWake";
 
 // Contract of GameRoom (the base of all room servers with rooms), tested with
 // a minimal "game" invented here, so these tests hold for any game
@@ -147,6 +148,35 @@ describe("autenticação", () => {
     expect((await connect("Alice")).closed).toEqual([[4002, "auth_unavailable"]]);
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
     expect((await connect("Bob")).closed).toEqual([[4002, "auth_unavailable"]]);
+  });
+
+  it("Supabase fora do ar + token de acesso configurado: a sala pede pra religar o projeto pausado", async () => {
+    resetWakeThrottle();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const { connect } = makeHarness(CounterRoom, { env: { SUPABASE_URL: "https://abcd1234.supabase.co", SUPABASE_ACCESS_TOKEN: "sbp_x" } });
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push(`${init?.method ?? "GET"} ${url}`);
+        if (url.startsWith("https://api.supabase.com/")) return new Response(JSON.stringify({ status: "INACTIVE" }), { status: 200 });
+        throw new Error("down"); // the project itself doesn't answer
+      })
+    );
+    expect((await connect("Alice")).closed).toEqual([[4002, "auth_unavailable"]]);
+    await vi.waitFor(() => expect(calls).toContain("POST https://api.supabase.com/v1/projects/abcd1234/restore"));
+  });
+
+  it("sem o token de acesso, Supabase fora do ar não chama a API de gerenciamento", async () => {
+    resetWakeThrottle();
+    const { connect } = setup();
+    const f = vi.fn(async (_url: string) => {
+      throw new Error(`down: ${_url}`);
+    });
+    vi.stubGlobal("fetch", f);
+    await connect("Alice");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(f.mock.calls.every((c) => !String(c[0]).includes("api.supabase.com"))).toBe(true);
   });
 
   it("Supabase que não responde: desiste em 3s (antes do 4s que o navegador espera)", async () => {

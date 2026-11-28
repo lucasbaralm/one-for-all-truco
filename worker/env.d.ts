@@ -13,6 +13,10 @@ declare namespace Cloudflare {
     Adedonha: DurableObjectNamespace;
     SUPABASE_URL: string;
     SUPABASE_ANON_KEY: string;
+    // Optional: lets the Worker restore a paused Supabase project (party/supabaseWake.ts). A personal access token
+    // scoped to this project with "Project Settings: Read-write" (`wrangler secret put SUPABASE_ACCESS_TOKEN`).
+    SUPABASE_ACCESS_TOKEN?: string;
+    SUPABASE_PROJECT_REF?: string;
     // Only the end-to-end tests define these (wrangler dev --var UNO_SPEED:8): they divide the bots' waits.
     LUDO_SPEED?: string;
     DOBBLE_SPEED?: string;

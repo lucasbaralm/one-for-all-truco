@@ -11,6 +11,7 @@ import {
 } from "../src/lib/game/state-machine";
 import { getWinningCardIndex } from "../src/lib/game/rules";
 import { ClientMessage } from "../src/lib/game/party-protocol";
+import { type WakeEnv, wakeSupabase } from "./supabaseWake";
 
 // Same values used today on the client (GameBoard.tsx), kept here to
 // preserve the same pace/UX of trick and scoreboard reveal, only running
@@ -28,7 +29,7 @@ const BOT_ID_PREFIX = "bot:";
 const BOT_MIN_DELAY_MS = 500;
 const BOT_MAX_DELAY_MS = 1200;
 
-type Env = { SUPABASE_URL: string; SUPABASE_ANON_KEY: string };
+type Env = WakeEnv;
 
 export default class FodinhaRoom implements RoomHandler {
   state: GameState | null = null;
@@ -73,6 +74,8 @@ export default class FodinhaRoom implements RoomHandler {
         headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY },
       });
       if (!res.ok) {
+        // 5xx: Supabase itself is failing (maybe a paused project): ask for a restore (no-op without the token).
+        if (res.status >= 500) void wakeSupabase(this.env).catch(() => {});
         connection.close(4001, "unauthorized");
         return;
       }
@@ -84,6 +87,8 @@ export default class FodinhaRoom implements RoomHandler {
       }
       connection.setState({ username: verifiedName });
     } catch {
+      // Supabase unreachable (maybe a paused project): ask for a restore (no-op without the token).
+      void wakeSupabase(this.env).catch(() => {});
       connection.close(4001, "auth check failed");
       return;
     }

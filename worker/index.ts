@@ -9,6 +9,7 @@ import MimicaRoom from "../party/mimica";
 import { BancoRoom, MonopolyRoom } from "../party/monopoly";
 import UnoRoom from "../party/uno";
 import { keepSupabaseAwake } from "../party/keepalive";
+import { handleWakeRequest, wakeSupabase } from "../party/supabaseWake";
 import { partyServer } from "./adapter";
 
 // Entry point of the Worker that hosts ALL the room servers (one Durable Object per game; each room is
@@ -32,12 +33,20 @@ export const Adedonha = partyServer(AdedonhaRoom);
 
 export default {
   async fetch(request, env) {
+    // The site calls this when it sees Supabase down: restores a paused project (party/supabaseWake.ts).
+    if (new URL(request.url).pathname === "/wake-supabase") return handleWakeRequest(request, env);
     // Any other path (including the "/" the menu uses to know whether the server is up)
     // answers 404: the browser only needs ANY HTTP response.
     return (await routePartykitRequest(request, env)) ?? new Response("Not found", { status: 404 });
   },
-  // Daily Cron Trigger (wrangler.jsonc): a minimal read so the free Supabase doesn't pause for inactivity.
+  // Daily Cron Trigger (wrangler.jsonc): a heartbeat write so the free Supabase doesn't pause for inactivity.
+  // If it fails, the project may already be paused: ask for a restore, then still fail the run (the alarm in the logs).
   async scheduled(_controller, env) {
-    await keepSupabaseAwake(env);
+    try {
+      await keepSupabaseAwake(env);
+    } catch (e) {
+      await wakeSupabase(env, { force: true });
+      throw e;
+    }
   },
 } satisfies ExportedHandler<Cloudflare.Env>;
