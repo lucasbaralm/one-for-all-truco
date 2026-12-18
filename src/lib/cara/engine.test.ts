@@ -1,0 +1,296 @@
+import { describe, expect, it } from "vitest";
+import { mulberry32 } from "@/lib/testing/clock";
+import { deckPool } from "./catalog";
+import {
+  BOARD_SIZE,
+  CaraState,
+  MAX_QUESTION_CHARS,
+  advanceRound,
+  answer,
+  ask,
+  canClaimWalkover,
+  claimWalkover,
+  createLobby,
+  flip,
+  guess,
+  joinLobby,
+  markReady,
+  refreshClocks,
+  removePlayer,
+  resetFlips,
+  returnToLobby,
+  sample,
+  setBestOf,
+  setDeck,
+  setPlayerConnected,
+  startGame,
+  toView,
+  winsNeeded,
+} from "./engine";
+import { TIMING } from "./timing";
+
+const must = (r: { ok: true; state: CaraState } | { ok: false; error: string }): CaraState => {
+  if (!r.ok) throw new Error(`esperava ok, veio ${r.error}`);
+  return r.state;
+};
+
+function lobby(names = ["ana", "bia"]): CaraState {
+  let s = createLobby();
+  for (const n of names) s = must(joinLobby(s, { id: n, name: n.toUpperCase() }));
+  return s;
+}
+
+/** A match started with a fixed seed; `starter` = who asks first. */
+function started(seed = 7, bestOf = 3, deck: "pokemon" | "anime" = "pokemon") {
+  let s = lobby();
+  s = must(setBestOf(s, bestOf));
+  s = must(setDeck(s, deck));
+  return must(startGame(s, mulberry32(seed)));
+}
+
+const otherOf = (s: CaraState, id: string) => s.players.find((p) => p.id !== id)!.id;
+const secretOf = (s: CaraState, id: string) => s.round!.secrets[id];
+const wrongFor = (s: CaraState, guesser: string) => s.round!.board.find((c) => c !== secretOf(s, otherOf(s, guesser)))!;
+
+describe("lobby", () => {
+  it("cabem 2 jogadores; o 3º é recusado; quem volta reconecta; o primeiro é o host", () => {
+    let s = lobby();
+    expect(s.hostId).toBe("ana");
+    expect(joinLobby(s, { id: "caio", name: "CAIO" })).toEqual({ ok: false, error: "room_full" });
+    s = setPlayerConnected(s, "bia", false, 100);
+    expect(s.players[1].awaySince).toBe(100);
+    s = must(joinLobby(s, { id: "bia", name: "Bia" }));
+    expect(s.players[1]).toMatchObject({ connected: true, awaySince: null, name: "Bia" });
+  });
+
+  it("baralho e melhor de N só aceitam valores válidos, e só no lobby", () => {
+    const s = lobby();
+    expect(setDeck(s, "yugioh")).toEqual({ ok: false, error: "bad_deck" });
+    expect(setBestOf(s, 4)).toEqual({ ok: false, error: "bad_best_of" });
+    expect(must(setDeck(s, "anime")).deck).toBe("anime");
+    expect(must(setBestOf(s, 5)).bestOf).toBe(5);
+    const playing = started();
+    expect(setDeck(playing, "anime")).toEqual({ ok: false, error: "not_in_lobby" });
+  });
+
+  it("precisa de exatamente 2 pra começar", () => {
+    expect(startGame(lobby(["ana"]), mulberry32(1))).toEqual({ ok: false, error: "not_enough_players" });
+  });
+
+  it("melhor de 1/3/5 = 1/2/3 vitórias", () => {
+    expect([1, 3, 5].map(winsNeeded)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("rodada", () => {
+  it("30 personagens diferentes do baralho, dois segredos diferentes no tabuleiro", () => {
+    for (const deck of ["pokemon", "anime"] as const) {
+      for (let seed = 1; seed <= 40; seed++) {
+        const s = started(seed, 3, deck);
+        const board = s.round!.board;
+        expect(board).toHaveLength(BOARD_SIZE);
+        expect(new Set(board).size).toBe(BOARD_SIZE);
+        const pool = new Set(deckPool(deck));
+        expect(board.every((id) => pool.has(id))).toBe(true);
+        const [a, b] = [secretOf(s, "ana"), secretOf(s, "bia")];
+        expect(a).not.toBe(b);
+        expect(board).toContain(a);
+        expect(board).toContain(b);
+      }
+    }
+  });
+
+  it("o sorteio usa o baralho inteiro (não sempre os mesmos 30)", () => {
+    const seen = new Set<string>();
+    // 200 boards of 30 out of 1025: about 1022 different ones are expected if the draw is uniform.
+    for (let seed = 1; seed <= 200; seed++) for (const id of started(seed).round!.board) seen.add(id);
+    expect(seen.size).toBeGreaterThan(1000);
+  });
+
+  it("sample não repete e respeita o tamanho do pool", () => {
+    const rng = mulberry32(3);
+    expect(sample([1, 2, 3], 5, rng).sort()).toEqual([1, 2, 3]);
+    const s = sample([...Array(100).keys()], 30, rng);
+    expect(new Set(s).size).toBe(30);
+  });
+
+  it("pergunta → resposta → a vez passa pra quem respondeu", () => {
+    let s = started();
+    const a = s.turnId!;
+    const b = otherOf(s, a);
+    expect(ask(s, b, "É azul?")).toEqual({ ok: false, error: "not_your_turn" });
+    s = must(ask(s, a, "  É   do tipo\nfogo?  "));
+    expect(s.round!.questions).toEqual([{ by: a, text: "É do tipo fogo?", answer: null }]);
+    expect(s).toMatchObject({ turnId: b, step: "answer" });
+    expect(ask(s, a, "Outra?")).toEqual({ ok: false, error: "not_your_turn" });
+    expect(guess(s, a, s.round!.board[0], 0)).toEqual({ ok: false, error: "not_your_turn" });
+    expect(answer(s, a, "yes")).toEqual({ ok: false, error: "not_your_turn" });
+    expect(answer(s, b, "talvez")).toEqual({ ok: false, error: "bad_answer" });
+    s = must(answer(s, b, "no"));
+    expect(s.round!.questions[0].answer).toBe("no");
+    expect(s).toMatchObject({ turnId: b, step: "ask" });
+    expect(s.events).toEqual([{ t: "answer", p: b, asker: a, answer: "no", text: "É do tipo fogo?" }]);
+    expect(s.stats[a].questions).toBe(1);
+  });
+
+  it("pergunta curta, longa ou que não é texto é recusada", () => {
+    const s = started();
+    const a = s.turnId!;
+    expect(ask(s, a, "oi")).toEqual({ ok: false, error: "bad_question" });
+    expect(ask(s, a, "x".repeat(MAX_QUESTION_CHARS + 1))).toEqual({ ok: false, error: "bad_question" });
+    expect(ask(s, a, 42)).toEqual({ ok: false, error: "bad_question" });
+    expect(ask(s, a, "\u0000\u0001  ")).toEqual({ ok: false, error: "bad_question" });
+  });
+
+  it("chute certo: leva a rodada; chute errado: a rodada vai pro outro", () => {
+    let s = started();
+    const a = s.turnId!;
+    const b = otherOf(s, a);
+    const right = must(guess(s, a, secretOf(s, b), 1000));
+    expect(right).toMatchObject({ phase: "round_end", turnId: null, step: null, nextAt: 1000 + TIMING.ROUND_END_MS });
+    expect(right.round!.winnerId).toBe(a);
+    expect(right.players.find((p) => p.id === a)!.wins).toBe(1);
+    expect(right.stats[a]).toMatchObject({ rightGuesses: 1, roundsWon: 1 });
+
+    const wrong = must(guess(s, a, wrongFor(s, a), 1000));
+    expect(wrong.round!.winnerId).toBe(b);
+    expect(wrong.players.find((p) => p.id === b)!.wins).toBe(1);
+    expect(wrong.stats[a].wrongGuesses).toBe(1);
+    expect(wrong.events.map((e) => e.t)).toEqual(["guess", "round_won"]);
+
+    expect(guess(s, a, "p999999", 0)).toEqual({ ok: false, error: "not_on_board" });
+    s = must(ask(s, a, "É lendário?"));
+    expect(guess(s, b, secretOf(s, a), 0)).toEqual({ ok: false, error: "not_your_turn" });
+  });
+
+  it("virar cartas: só no próprio tabuleiro, só cartas do tabuleiro, a qualquer hora da rodada", () => {
+    let s = started();
+    const a = s.turnId!;
+    const b = otherOf(s, a);
+    const [c1, c2] = s.round!.board;
+    s = must(flip(s, b, c1, true)); // even when it is not b's turn
+    s = must(flip(s, b, c2, true));
+    expect(s.round!.down[b]).toEqual([c1, c2]);
+    expect(s.round!.down[a]).toEqual([]);
+    expect(must(flip(s, b, c1, true))).toBe(s); // already down: nothing changes
+    s = must(flip(s, b, c1, false));
+    expect(s.round!.down[b]).toEqual([c2]);
+    expect(flip(s, b, "p999999", true)).toEqual({ ok: false, error: "not_on_board" });
+    expect(flip(s, "caio", c1, true)).toEqual({ ok: false, error: "not_a_player" });
+    expect(flip(s, b, c1, "sim")).toEqual({ ok: false, error: "bad_flip" });
+    s = must(resetFlips(s, b));
+    expect(s.round!.down[b]).toEqual([]);
+  });
+
+  it("a próxima rodada alterna quem começa e sorteia outro tabuleiro; acaba com N vitórias", () => {
+    const rng = mulberry32(11);
+    let s = started(11, 3);
+    const first = s.turnId!;
+    s = must(guess(s, first, secretOf(s, otherOf(s, first)), 0));
+    const board1 = s.round!.board;
+    s = must(advanceRound(s, rng));
+    expect(s.phase).toBe("playing");
+    expect(s.roundNo).toBe(2);
+    expect(s.turnId).toBe(otherOf(s, first));
+    expect(s.round!.board).not.toEqual(board1);
+    expect(s.round!.down).toEqual({ ana: [], bia: [] });
+    // first wins again: 2 of 3, end of the match
+    const second = s.turnId!;
+    s = must(guess(s, second, wrongFor(s, second), 0)); // second misses: first takes it
+    s = must(advanceRound(s, rng));
+    expect(s.phase).toBe("game_over");
+    expect(s.winnerId).toBe(first);
+    expect(s.standings!.map((x) => [x.playerId, x.wins])).toEqual([
+      [first, 2],
+      [second, 0],
+    ]);
+  });
+
+  it("'Próxima rodada': avança na hora quando todos os conectados apertam", () => {
+    const rng = mulberry32(2);
+    let s = started(2);
+    s = must(guess(s, s.turnId!, s.round!.board[0], 0));
+    s = must(markReady(s, "ana", rng));
+    expect(s).toMatchObject({ phase: "round_end", ready: ["ana"] });
+    s = must(markReady(s, "bia", rng));
+    expect(s.phase).toBe("playing");
+    // with bia gone, ana alone is enough
+    let t = started(2);
+    t = must(guess(t, t.turnId!, t.round!.board[0], 0));
+    t = setPlayerConnected(t, "bia", false, 0);
+    expect(must(markReady(t, "ana", rng)).phase).toBe("playing");
+  });
+});
+
+describe("W.O.", () => {
+  it("só depois de 1 minuto com o outro fora, e só por quem ficou", () => {
+    let s = started();
+    s = setPlayerConnected(s, "bia", false, 10_000);
+    expect(canClaimWalkover(s, "ana", 10_000 + TIMING.WALKOVER_MS - 1)).toBe(false);
+    expect(claimWalkover(s, "ana", 10_000)).toEqual({ ok: false, error: "cannot_claim" });
+    expect(canClaimWalkover(s, "bia", 10_000 + TIMING.WALKOVER_MS)).toBe(false);
+    const over = must(claimWalkover(s, "ana", 10_000 + TIMING.WALKOVER_MS));
+    expect(over).toMatchObject({ phase: "game_over", winnerId: "ana", walkover: true });
+    expect(over.events).toEqual([{ t: "walkover", p: "ana" }]);
+  });
+
+  it("a sala vazia que volta dá uma janela nova (ninguém ganha por W.O. só porque o servidor ficou parado)", () => {
+    let s = started();
+    s = { ...s, players: s.players.map((p) => ({ ...p, connected: p.id === "ana", awaySince: p.id === "ana" ? null : 0 })) };
+    expect(canClaimWalkover(s, "ana", 10 * TIMING.WALKOVER_MS)).toBe(true);
+    s = refreshClocks(s, 10 * TIMING.WALKOVER_MS);
+    expect(canClaimWalkover(s, "ana", 10 * TIMING.WALKOVER_MS)).toBe(false);
+  });
+
+  it("sair no meio da partida só marca como fora; no lobby tira da sala", () => {
+    const s = started();
+    expect(removePlayer(s, "bia", 5).players.find((p) => p.id === "bia")).toMatchObject({ connected: false, awaySince: 5 });
+    expect(removePlayer(lobby(), "bia", 5).players.map((p) => p.id)).toEqual(["ana"]);
+  });
+
+  it("revanche volta pro lobby mantendo o baralho e o melhor de N", () => {
+    let s = started(3, 5, "anime");
+    s = must(claimWalkover(setPlayerConnected(s, "bia", false, 0), "ana", TIMING.WALKOVER_MS));
+    const back = returnToLobby(s);
+    expect(back).toMatchObject({ phase: "lobby", deck: "anime", bestOf: 5, round: null, winnerId: null });
+    expect(back.players.map((p) => p.id)).toEqual(["ana"]);
+  });
+});
+
+describe("segredo (toView)", () => {
+  it("cada um vê só o próprio personagem e as próprias cartas viradas; o outro vê só quantas estão de pé", () => {
+    let s = started();
+    const secrets = [secretOf(s, "ana"), secretOf(s, "bia")];
+    const [c1, c2, c3] = s.round!.board.filter((c) => !secrets.includes(c));
+    s = must(flip(s, "ana", c1, true));
+    s = must(flip(s, "ana", c2, true));
+    s = must(flip(s, "bia", c3, true));
+    const ana = toView(s, "ana");
+    const bia = toView(s, "bia");
+    const spec = toView(s, "zed");
+    const nobody = toView(s, null);
+    expect(ana.mySecret).toBe(secretOf(s, "ana"));
+    expect(bia.mySecret).toBe(secretOf(s, "bia"));
+    expect(ana.myDown).toEqual([c1, c2]);
+    expect(bia.myDown).toEqual([c3]);
+    for (const v of [spec, nobody]) {
+      expect(v.mySecret).toBeNull();
+      expect(v.myDown).toEqual([]);
+    }
+    for (const v of [ana, bia, spec, nobody]) {
+      expect(v.secrets).toBeNull();
+      expect(v.players.map((p) => p.standing)).toEqual([BOARD_SIZE - 2, BOARD_SIZE - 1]);
+    }
+    // Outside the board (where it is one of 30), the other's secret appears nowhere in the message.
+    const outsideBoard = (v: typeof ana) => JSON.stringify({ ...v, board: [] });
+    expect(outsideBoard(ana)).not.toContain(`"${secretOf(s, "bia")}"`);
+    expect(outsideBoard(bia)).not.toContain(`"${secretOf(s, "ana")}"`);
+    for (const id of secrets) expect(outsideBoard(spec)).not.toContain(`"${id}"`);
+  });
+
+  it("os dois personagens aparecem pra todo mundo quando a rodada acaba", () => {
+    let s = started();
+    s = must(guess(s, s.turnId!, s.round!.board[0], 0));
+    for (const who of ["ana", "bia", null]) expect(toView(s, who).secrets).toEqual(s.round!.secrets);
+  });
+});

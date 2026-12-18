@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Runs the E2E suites (Monopoly / Banco Imobiliário, Dominó, Adedonha and the menu) against the real stack (see e2e/kit.cjs).
+// Runs the E2E suites (Monopoly / Banco Imobiliário, Dominó, Adedonha, Cara a Cara and the menu) against the real stack (see e2e/kit.cjs).
 //
 //   node e2e/run.cjs                 # everything
 //   node e2e/run.cjs menu solo       # only these
 //   SPEED=12 NO_NEXT=1 node e2e/run.cjs server
 //
-// Suites: menu · server · errors · solo-{monopoly,banco} · multi-{monopoly,banco} · build-{monopoly,banco} · layout-{monopoly,banco} · domino · adedonha · security
+// Suites: menu · server · errors · solo-{monopoly,banco} · multi-{monopoly,banco} · build-{monopoly,banco} · layout-{monopoly,banco} · domino · adedonha · cara · security
 // (shortcuts: `solo`, `multi`, `build` and `layout` = both editions)
 // Variables: SPEED (divides the bots' waits on the server, default 8) · NO_NEXT=1 (doesn't bring up Next; `server` only)
 // Everything (server, Next, Chrome) comes up and goes down on its own; screenshots go to e2e/out/.
@@ -26,6 +26,7 @@ const SUITES = {
   errors: (ctx) => require("./suites/errors.cjs")(ctx),
   adedonha: (ctx) => require("./suites/adedonha.cjs")(ctx),
   domino: (ctx) => require("./suites/domino.cjs")(ctx),
+  cara: (ctx) => require("./suites/cara.cjs")(ctx),
   security: (ctx) => require("./suites/security.cjs")(ctx),
 };
 

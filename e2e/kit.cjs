@@ -2,7 +2,7 @@
 // real credentials:
 //   • a fake Supabase (:4010) that recognizes the token "user:<name>" (login) and stores the history;
 //   • the real room server (`wrangler dev`, :1999) pointed at the fake Supabase, with the
-//     bots/animations sped up (MONOPOLY_SPEED / BANCO_SPEED / DOMINO_SPEED / ADEDONHA_SPEED);
+//     bots/animations sped up (MONOPOLY_SPEED / BANCO_SPEED / DOMINO_SPEED / ADEDONHA_SPEED / CARA_SPEED);
 //   • the real Next (`next dev`, :3000) talking to both;
 //   • real browsers (Puppeteer + system Chrome), one anonymous context per person, each one
 //     already "logged in" with a fake session in localStorage.
@@ -165,6 +165,8 @@ async function startStack({ speed = 8, next = true, persist } = {}) {
     "--var", `SUPABASE_URL:${SUPABASE_URL}`, "--var", "SUPABASE_ANON_KEY:test", "--var", `SUPABASE_SERVICE_ROLE_KEY:${SERVICE_KEY}`,
     "--var", `MONOPOLY_SPEED:${speed}`, "--var", `BANCO_SPEED:${speed}`,
     "--var", `DOMINO_SPEED:${speed}`, "--var", `ADEDONHA_SPEED:${speed}`,
+    // Capped at 4: the Cara a Cara round end overlay (12 s) must stay up long enough for the suite to read it.
+    "--var", `CARA_SPEED:${Math.min(speed, 4)}`,
   ], { env: { WRANGLER_SEND_METRICS: "false", CI: "1" } });
   await waitFor(() => /Ready on/i.test(party.text()), 120000, "o wrangler (room servers)");
 
@@ -197,7 +199,7 @@ async function startStack({ speed = 8, next = true, persist } = {}) {
       killPorts([PORTS.next]);
     }
     // compiles the routes on the first visit (otherwise the test's first navigation times out)
-    for (const p of ["/gate", "/lobby", "/lobby/monopoly", "/lobby/banco", "/monopoly/WARM", "/banco/WARM", "/lobby/domino", "/domino/WARM", "/lobby/adedonha", "/adedonha/WARM"]) {
+    for (const p of ["/gate", "/lobby", "/lobby/monopoly", "/lobby/banco", "/monopoly/WARM", "/banco/WARM", "/lobby/domino", "/domino/WARM", "/lobby/adedonha", "/adedonha/WARM", "/lobby/cara", "/cara/WARM"]) {
       try {
         await fetch(`${BASE}${p}`, { headers: { cookie: `fodinha_gate=${GATE_COOKIE_VALUE}` }, redirect: "manual" });
       } catch {}

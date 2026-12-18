@@ -13,6 +13,7 @@ describe("histórico de partidas: de que jogo é cada linha", () => {
     expect(gameOf("BANCO:K3K3")).toBe("banco");
     expect(gameOf("DOMINO:K3K3")).toBe("domino");
     expect(gameOf("ADEDONHA:K3K3")).toBe("adedonha");
+    expect(gameOf("CARA:K3K3")).toBe("cara");
     expect(gameOf("ABCD")).toBe("fodinha");
     // "LUDO" without the colon is not Ludo (a Fodinha room code can be LUDO)
     expect(gameOf("LUDO")).toBe("fodinha");
@@ -29,6 +30,7 @@ describe("histórico de partidas: de que jogo é cada linha", () => {
     expect(roomCodeOf("BANCO:ABCD")).toBe("ABCD");
     expect(roomCodeOf("DOMINO:ABCD")).toBe("ABCD");
     expect(roomCodeOf("ADEDONHA:ABCD")).toBe("ABCD");
+    expect(roomCodeOf("CARA:ABCD")).toBe("ABCD");
     expect(roomCodeOf("ABCD")).toBe("ABCD");
   });
 });
@@ -59,6 +61,11 @@ describe("describeResult — Uno e Forca", () => {
     expect(describeResult("uno", { name: "Ana", score: 0 })).toBe("Ana (zerou a mão)");
     expect(describeResult("uno", { name: "Bia", score: 1 })).toBe("Bia (1 carta)");
     expect(describeResult("uno", { name: "Cris", score: 9 })).toBe("Cris (9 cartas)");
+  });
+
+  it("Cara a Cara: rodadas vencidas, com singular", () => {
+    expect(describeResult("cara", { name: "Ana", score: 2 })).toBe("Ana (2 rodadas)");
+    expect(describeResult("cara", { name: "Bia", score: 1 })).toBe("Bia (1 rodada)");
   });
 
   it("Forca: pontos", () => {

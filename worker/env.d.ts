@@ -11,6 +11,7 @@ declare namespace Cloudflare {
     Banco: DurableObjectNamespace;
     Domino: DurableObjectNamespace;
     Adedonha: DurableObjectNamespace;
+    Cara: DurableObjectNamespace;
     SUPABASE_URL: string;
     SUPABASE_ANON_KEY: string;
     // Optional: lets the Worker restore a paused Supabase project (party/supabaseWake.ts). A personal access token
@@ -31,5 +32,6 @@ declare namespace Cloudflare {
     BANCO_SPEED?: string;
     DOMINO_SPEED?: string;
     ADEDONHA_SPEED?: string;
+    CARA_SPEED?: string;
   }
 }

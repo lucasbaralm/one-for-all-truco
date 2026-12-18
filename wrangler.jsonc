@@ -20,7 +20,8 @@
       { "name": "Monopoly", "class_name": "Monopoly" },
       { "name": "Banco", "class_name": "Banco" },
       { "name": "Domino", "class_name": "Domino" },
-      { "name": "Adedonha", "class_name": "Adedonha" }
+      { "name": "Adedonha", "class_name": "Adedonha" },
+      { "name": "Cara", "class_name": "Cara" }
     ]
   },
   // Each new class goes into a new migration (v2, v3...); never edit v1 after the deploy.
@@ -28,7 +29,8 @@
     { "tag": "v1", "new_sqlite_classes": ["Main", "Ludo", "Dobble", "Uno", "Forca"] },
     { "tag": "v2", "new_sqlite_classes": ["Mimica"] },
     { "tag": "v3", "new_sqlite_classes": ["Monopoly", "Banco"] },
-    { "tag": "v4", "new_sqlite_classes": ["Domino", "Adedonha"] }
+    { "tag": "v4", "new_sqlite_classes": ["Domino", "Adedonha"] },
+    { "tag": "v5", "new_sqlite_classes": ["Cara"] }
   ],
 
   // SUPABASE_URL and SUPABASE_ANON_KEY are NOT kept here:

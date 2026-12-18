@@ -1,0 +1,319 @@
+// "cara" suite: two people play Cara a Cara (Guess Who) THROUGH THE SCREEN, each in their own Chrome, and what the
+// screen shows is checked against the server at every step. It covers:
+//   • the lobby page creating a room with the chosen deck (?deck=anime), only the host changing deck / best of;
+//   • each player's secret character and flipped cards staying with them (the other player, a spectator and the
+//     raw view over the wire never see them), and both secrets revealed once the round is over;
+//   • a question, its answer, flipping cards (kept across a reload), the questions log on both screens;
+//   • a right guess winning the round, a wrong guess handing it to the other player, the starter alternating;
+//   • the round end overlay, "ready" from both skipping the countdown, the game over and the match_history row;
+//   • the anime deck showing the pictures hotlinked from the Fandom wikis, the Pokémon deck showing real artwork,
+//     and a walkover claimed after the other player left;
+//   • the layout of the asking and answering screens at real usable screen sizes (PNGs in e2e/out/).
+//   node e2e/run.cjs cara
+
+const { BASE, suite, check, newUser, waitSel, sleep, shot, peek, waitFor } = require("../kit.cjs");
+
+const VIEWPORTS = [
+  { name: "1536x730", w: 1536, h: 730 },
+  { name: "1366x633", w: 1366, h: 633 },
+  { name: "960x945", w: 960, h: 945 },
+  { name: "412x780", w: 412, h: 780 },
+  { name: "360x650", w: 360, h: 650 },
+];
+const DESKTOP = { width: 1536, height: 730 };
+
+const rid = () => "C" + Math.random().toString(36).slice(2, 5).toUpperCase();
+const view = (room, name) => peek(room, "cara", name);
+const attr = (page, sel, name) => page.$eval(sel, (e, n) => e.getAttribute(n), name).catch(() => null);
+// The room lobby is its own screen (no data-cara-phase): it counts as phase "lobby".
+const phaseOf = async (page) => ((await page.$("[data-cara-lobby]")) ? "lobby" : attr(page, "[data-cara-phase]", "data-cara-phase"));
+const card = (id) => `[data-cara-board] [data-cara-card="${id}"]`;
+// Image requests that fail are handled by the card itself (fallback sprite, then initials): not a page error.
+const realErrors = (u) => u.errors.filter((e) => !/Failed to load resource|favicon|WebSocket|ERR_/.test(e));
+
+async function waitPhase(users, phase, ms = 60000) {
+  for (const u of users) await waitFor(async () => (await phaseOf(u.page)) === phase, ms, `${u.name} na fase "${phase}"`);
+}
+
+async function clickWhenReady(page, sel, ms = 10000) {
+  await waitFor(() => page.$eval(sel, (e) => !e.disabled).catch(() => false), ms, `${sel} habilitado`);
+  await page.$eval(sel, (e) => e.scrollIntoView({ block: "center" }));
+  await page.click(sel);
+}
+
+/** Asks `text` through the screen of whoever's turn it is, and answers it through the other's screen. */
+async function askAndAnswer(asker, answerer, text, answer) {
+  await waitSel(asker.page, "[data-cara-ask-input]", 15000);
+  await asker.page.$eval("[data-cara-ask-input]", (e) => e.scrollIntoView({ block: "center" }));
+  await asker.page.click("[data-cara-ask-input]", { clickCount: 3 });
+  await asker.page.type("[data-cara-ask-input]", text);
+  await clickWhenReady(asker.page, "[data-cara-ask-submit]");
+  await clickWhenReady(answerer.page, `[data-cara-answer="${answer}"]`, 15000);
+}
+
+/** Guesses `characterId` through `user`'s screen: open the guess mode, pick the card, confirm. */
+async function guessThrough(user, characterId) {
+  try {
+    // The previous round's reveal fades out over the board: wait until nothing covers it.
+    await waitFor(async () => !(await user.page.$("[data-cara-roundend]")), 5000, "o fim da rodada sumir");
+    await clickWhenReady(user.page, "[data-cara-guess-open]");
+    await waitSel(user.page, "[data-cara-guessing]", 5000);
+    await clickWhenReady(user.page, card(characterId));
+    await clickWhenReady(user.page, "[data-cara-guess-confirm]");
+  } catch (e) {
+    await shot(user.page, `cara-falha-chute-${user.name}.png`).catch(() => {});
+    throw e;
+  }
+}
+
+/** At one size: nothing overflows sideways, the whole board fits on screen with readable cards, and each selector is reachable. */
+async function layoutAt(page, vp, sels, label) {
+  await page.setViewport({ width: vp.w, height: vp.h });
+  await sleep(700);
+  const m = await page.evaluate((sels) => {
+    // The Next.js dev tools badge (bottom left) only exists in `next dev`: it is not part of the game screen.
+    document.querySelectorAll("nextjs-portal").forEach((e) => (e.style.display = "none"));
+    window.scrollTo(0, 0);
+    const cards = [...document.querySelectorAll("[data-cara-board] [data-cara-card]")].map((c) => c.getBoundingClientRect());
+    const out = {
+      overflowX: document.documentElement.scrollWidth - window.innerWidth,
+      cards: cards.length,
+      cardsOff: cards.filter((r) => r.left < -1 || r.top < -1 || r.right > window.innerWidth + 1 || r.bottom > window.innerHeight + 1).length,
+      minCard: Math.round(Math.min(...cards.map((r) => Math.min(r.width, r.height)))),
+      items: {},
+    };
+    for (const s of sels) {
+      const el = document.querySelector(s);
+      if (!el) {
+        out.items[s] = "não existe";
+        continue;
+      }
+      el.scrollIntoView({ block: "center", inline: "center" });
+      const r = el.getBoundingClientRect();
+      const onScreen = r.width > 0 && r.height > 0 && r.left >= -1 && r.top >= -1 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1;
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      out.items[s] = onScreen && hit && (hit === el || el.contains(hit)) ? "ok" : `fora ou coberto ${JSON.stringify({ l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) })} hit=${hit ? hit.outerHTML.slice(0, 90) : null}`;
+    }
+    window.scrollTo(0, 0);
+    return out;
+  }, sels);
+  check(`${label} @${vp.name}: nada vaza pro lado`, m.overflowX <= 1, m.overflowX);
+  check(`${label} @${vp.name}: as 30 cartas cabem inteiras na tela`, m.cards === 30 && m.cardsOff === 0, { cards: m.cards, fora: m.cardsOff });
+  check(`${label} @${vp.name}: cartas de pelo menos 36 px`, m.minCard >= 36, m.minCard);
+  for (const [s, v] of Object.entries(m.items)) check(`${label} @${vp.name}: ${s} na tela e clicável`, v === "ok", v);
+  await shot(page, `cara-${label}-${vp.name}.png`);
+}
+
+module.exports = async function cara({ browser, stack }) {
+  const alice = await newUser(browser, "Alice");
+  const bruno = await newUser(browser, "Bruno");
+  const carla = await newUser(browser, "Carla");
+  const users = { Alice: alice, Bruno: bruno };
+  const both = [alice, bruno];
+  try {
+    // ── lobby page ──────────────────────────────────────────────────────────
+    suite("Cara a Cara: página do jogo");
+    await alice.page.goto(`${BASE}/lobby/cara`, { waitUntil: "domcontentloaded" });
+    await waitSel(alice.page, '[data-cara-create="anime"]', 90000);
+    check("dá pra criar sala com os dois baralhos", await alice.page.$('[data-cara-create="pokemon"]').then(Boolean));
+    await sleep(800);
+    await shot(alice.page, "cara-pagina-1536x730.png");
+    await Promise.all([alice.page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 60000 }), alice.page.click('[data-cara-create="anime"]')]);
+    const url = alice.page.url();
+    check("'Criar sala' do anime abre /cara/CÓDIGO?deck=anime", /\/cara\/[A-Z0-9]{4,}\?deck=anime$/.test(url), url);
+    const room = url.split("/cara/")[1].split("?")[0];
+
+    // ── room lobby ──────────────────────────────────────────────────────────
+    suite("Cara a Cara: sala");
+    await waitSel(alice.page, "[data-cara-start]", 90000);
+    await waitFor(async () => (await view(room, "Alice")).deck === "anime", 15000, "o baralho anime no servidor").catch(() => {});
+    let v = await view(room, "Alice");
+    check("quem criou é o host e o baralho da URL vale", v.hostId === "Alice" && v.deck === "anime", { host: v.hostId, deck: v.deck });
+    check("começa com melhor de 3", v.bestOf === 3 && v.winsNeeded === 2, { bestOf: v.bestOf, winsNeeded: v.winsNeeded });
+    check("sozinho não dá pra começar", await alice.page.$eval("[data-cara-start]", (b) => b.disabled));
+    await bruno.page.goto(`${BASE}/cara/${room}`, { waitUntil: "domcontentloaded" });
+    await waitSel(bruno.page, "[data-cara-lobby]", 90000);
+    await waitFor(async () => (await view(room, "Alice")).players.length === 2, 20000, "2 pessoas na sala");
+    v = await view(room, "Bruno");
+    check("quem entrou depois pelo link sem ?deck não troca o baralho", v.deck === "anime", v.deck);
+    const brunoCanChange = await bruno.page.$eval('[data-cara-deck="pokemon"]', (b) => !b.disabled).catch(() => false);
+    const brunoCanStart = await bruno.page.$eval("[data-cara-start]", (b) => !b.disabled).catch(() => false);
+    check("quem não é host não troca baralho nem começa", !brunoCanChange && !brunoCanStart, { brunoCanChange, brunoCanStart });
+    await clickWhenReady(alice.page, '[data-cara-bestof="1"]');
+    await waitFor(async () => (await view(room, "Bruno")).bestOf === 1, 8000, "melhor de 1").catch(() => {});
+    await clickWhenReady(alice.page, '[data-cara-bestof="3"]');
+    await waitFor(async () => (await view(room, "Bruno")).bestOf === 3, 8000, "melhor de 3 de novo").catch(() => {});
+    check("o host troca o melhor de N e chega no outro", (await view(room, "Bruno")).bestOf === 3);
+    await shot(alice.page, "cara-sala-1536x730.png");
+    await clickWhenReady(alice.page, "[data-cara-start]");
+
+    // ── round 1: question, flips, secrecy, right guess ─────────────────────
+    suite("Cara a Cara: rodada 1 (pergunta, cartas baixadas, chute certo)");
+    await waitPhase(both, "playing");
+    const va = await view(room, "Alice");
+    const vb = await view(room, "Bruno");
+    check("as duas pessoas veem o mesmo tabuleiro de 30 personagens do anime", va.board.length === 30 && va.board.join() === vb.board.join() && va.board.every((id) => !/^p\d+$/.test(id)), va.board.slice(0, 4));
+    check("cada um tem um personagem secreto do tabuleiro, e são diferentes", !!va.mySecret && !!vb.mySecret && va.mySecret !== vb.mySecret && va.board.includes(va.mySecret) && va.board.includes(vb.mySecret), { a: va.mySecret, b: vb.mySecret });
+    check("ninguém recebe o segredo do outro (a lista de segredos só vem no fim da rodada)", va.secrets === null && vb.secrets === null);
+    const secretOnScreen = { Alice: await attr(alice.page, "[data-cara-secret]", "data-cara-secret"), Bruno: await attr(bruno.page, "[data-cara-secret]", "data-cara-secret") };
+    check("a tela de cada um mostra o próprio segredo", secretOnScreen.Alice === va.mySecret && secretOnScreen.Bruno === vb.mySecret, secretOnScreen);
+    const boardCount = await alice.page.$$eval("[data-cara-board] [data-cara-card]", (c) => c.length);
+    check("o tabuleiro na tela tem 30 cartas", boardCount === 30, boardCount);
+    // The anime pictures are hotlinked from the Fandom wikis: they must load on a page from another site.
+    const animeImgs = () => alice.page.$$eval("[data-cara-board] img", (is) => is.map((i) => ({ done: i.complete, ok: i.naturalWidth > 0, src: i.currentSrc })));
+    await waitFor(async () => {
+      const is = await animeImgs();
+      return is.length >= 30 && is.every((i) => i.done);
+    }, 30000, "as 30 fotos do anime carregarem").catch(() => {});
+    const aImgs = await animeImgs();
+    check("as cartas do anime mostram a foto de cada personagem (Fandom)", aImgs.filter((i) => i.ok && /static\.wikia\.nocookie\.net/.test(i.src)).length >= 28, aImgs.filter((i) => !i.ok).slice(0, 3));
+
+    // a spectator
+    await carla.page.goto(`${BASE}/cara/${room}`, { waitUntil: "domcontentloaded" });
+    await waitFor(async () => (await phaseOf(carla.page)) === "playing", 60000, "a Carla vendo a partida");
+    const vc = await view(room, "Carla");
+    check("quem só assiste não recebe nenhum segredo", vc.mySecret === null && vc.secrets === null && vc.myDown.length === 0, { mySecret: vc.mySecret });
+    check("a tela de quem assiste não tem segredo nem formulário de pergunta", !(await carla.page.$("[data-cara-secret]")) && !(await carla.page.$("[data-cara-ask-input]")));
+    check("e a Carla não ganhou lugar na partida", (await view(room, "Alice")).players.length === 2);
+
+    const s1 = va.turnId;
+    const o1 = s1 === "Alice" ? "Bruno" : "Alice";
+    check("quem começa tem a vez de perguntar", va.step === "ask" && !!users[s1]);
+    await askAndAnswer(users[s1], users[o1], "É do X-Men?", "no");
+    await waitFor(async () => {
+      const s = await view(room, s1);
+      return s.questions.length === 1 && s.questions[0].answer === "no";
+    }, 10000, "a pergunta respondida no servidor");
+    let q = (await view(room, s1)).questions[0];
+    check("a pergunta e a resposta chegam no servidor", q.by === s1 && q.text === "É do X-Men?" && q.answer === "no", q);
+    for (const u of both) {
+      const n = await waitFor(async () => (await attr(u.page, "[data-cara-questions]", "data-cara-questions")) === "1", 8000, `${u.name} ver a pergunta`).catch(() => false);
+      check(`${u.name} vê a pergunta no histórico`, !!n && (await u.page.evaluate(() => document.body.innerText.includes("É do X-Men?"))));
+    }
+    let vs = await view(room, s1);
+    check("depois da resposta a vez de perguntar passa pro outro", vs.turnId === o1 && vs.step === "ask", { turn: vs.turnId, step: vs.step });
+
+    // the starter flips three cards that are not their opponent's secret
+    const opponentSecret = { [s1]: (await view(room, o1)).mySecret, [o1]: (await view(room, s1)).mySecret };
+    const toFlip = va.board.filter((id) => id !== opponentSecret[s1]).slice(0, 3);
+    for (const id of toFlip) await clickWhenReady(users[s1].page, card(id));
+    await waitFor(async () => (await view(room, s1)).myDown.length === 3, 8000, "as 3 cartas baixadas no servidor").catch(() => {});
+    vs = await view(room, s1);
+    check("as cartas baixadas ficam guardadas no servidor", toFlip.every((id) => vs.myDown.includes(id)), vs.myDown);
+    const downOnScreen = await users[s1].page.$$eval("[data-cara-board] [data-cara-card][data-down='true']", (c) => c.map((x) => x.getAttribute("data-cara-card")));
+    check("e aparecem baixadas na tela de quem baixou", toFlip.every((id) => downOnScreen.includes(id)), downOnScreen);
+    const otherSees = await users[o1].page.$$eval("[data-cara-board] [data-cara-card][data-down='true']", (c) => c.length);
+    check("o outro não vê as cartas que você baixou", otherSees === 0 && (await view(room, o1)).myDown.length === 0, otherSees);
+    await clickWhenReady(users[s1].page, card(toFlip[2]));
+    await waitFor(async () => (await view(room, s1)).myDown.length === 2, 8000, "levantar uma carta").catch(() => {});
+    check("clicar de novo levanta a carta", (await view(room, s1)).myDown.length === 2);
+    await users[s1].page.reload({ waitUntil: "domcontentloaded" });
+    await waitFor(async () => (await phaseOf(users[s1].page)) === "playing", 60000, "voltar depois de recarregar");
+    await sleep(600);
+    const afterReload = await users[s1].page.$$eval("[data-cara-board] [data-cara-card][data-down='true']", (c) => c.map((x) => x.getAttribute("data-cara-card")));
+    check("recarregar a página mantém as cartas baixadas", afterReload.length === 2 && toFlip.slice(0, 2).every((id) => afterReload.includes(id)), afterReload);
+
+    // layout: the asking screen (o1's turn) and the answering screen, at every size
+    suite("Cara a Cara: layout da partida");
+    await users[o1].page.type("[data-cara-ask-input]", "Usa óculos?");
+    for (const vp of VIEWPORTS) await layoutAt(users[o1].page, vp, ["[data-cara-secret]", "[data-cara-ask-input]", "[data-cara-ask-submit]", "[data-cara-guess-open]"], "pergunta");
+    await users[o1].page.setViewport(DESKTOP);
+    await clickWhenReady(users[o1].page, "[data-cara-ask-submit]");
+    await waitSel(users[s1].page, '[data-cara-answer="yes"]', 10000);
+    for (const vp of VIEWPORTS) await layoutAt(users[s1].page, vp, ['[data-cara-answer="yes"]', '[data-cara-answer="no"]', '[data-cara-answer="unsure"]'], "resposta");
+    await users[s1].page.setViewport(DESKTOP);
+    await clickWhenReady(users[s1].page, '[data-cara-answer="unsure"]');
+    await waitFor(async () => (await view(room, o1)).questions[1]?.answer === "unsure", 8000, "a resposta 'não sei'").catch(() => {});
+    check("'Não sei' também é uma resposta", (await view(room, o1)).questions[1]?.answer === "unsure");
+
+    // o1 answered, so it's s1's turn again: s1 guesses right
+    await waitFor(async () => (await view(room, s1)).turnId === s1, 8000, "a vez voltar pra quem começou");
+    await guessThrough(users[s1], opponentSecret[s1]);
+    await waitPhase(both, "round_end", 15000);
+    const roundEndWinner = await attr(alice.page, "[data-cara-roundend]", "data-cara-roundend");
+    check("chute certo: quem chutou leva a rodada", roundEndWinner === s1, roundEndWinner);
+    vs = await view(room, o1);
+    check("no fim da rodada os dois segredos são revelados pros dois", vs.secrets && vs.secrets[s1] === opponentSecret[o1] && vs.secrets[o1] === opponentSecret[s1], vs.secrets);
+    check("o placar conta 1 rodada pra quem acertou", vs.players.find((p) => p.id === s1).wins === 1 && vs.players.find((p) => p.id === o1).wins === 0);
+    const endText = await users[o1].page.evaluate(() => document.querySelector("[data-cara-roundend]")?.innerText || "");
+    check("o fim da rodada diz quem chutou o quê", endText.includes("acertou") && endText.includes("levou a rodada"), endText.slice(0, 200));
+    await shot(users[o1].page, "cara-fim-rodada-1536x730.png");
+    for (const u of both) await clickWhenReady(u.page, "[data-cara-ready]", 5000).catch(() => {});
+
+    // ── round 2: the other starts, wrong guess hands the round over ────────
+    suite("Cara a Cara: rodada 2 (chute errado)");
+    await waitPhase(both, "playing", 20000);
+    let r2 = await view(room, "Alice");
+    check("a rodada 2 começa com outro tabuleiro e quem não começou antes", r2.roundNo === 2 && r2.turnId === o1 && r2.questions.length === 0 && r2.myDown.length === 0, { round: r2.roundNo, turn: r2.turnId });
+    const secret2 = { [s1]: (await view(room, s1)).mySecret, [o1]: (await view(room, o1)).mySecret };
+    const wrong = r2.board.find((id) => id !== secret2[s1] && id !== secret2[o1]);
+    await guessThrough(users[o1], wrong);
+    await waitPhase(both, "round_end", 15000);
+    const w2 = await attr(alice.page, "[data-cara-roundend]", "data-cara-roundend");
+    check("chute errado: a rodada vai pro outro", w2 === s1, w2);
+    for (const u of both) await clickWhenReady(u.page, "[data-cara-ready]", 5000).catch(() => {});
+
+    // ── game over ───────────────────────────────────────────────────────────
+    suite("Cara a Cara: fim da partida");
+    await waitPhase(both, "game_over", 20000);
+    const fv = await view(room, "Alice");
+    check("2 rodadas num melhor de 3 encerram a partida", fv.winnerId === s1 && fv.players.find((p) => p.id === s1).wins === 2, { winner: fv.winnerId });
+    for (const u of both) {
+      const txt = await u.page.evaluate(() => document.body.innerText);
+      check(`${u.name} vê o resultado do próprio ponto de vista`, u.name === s1 ? /Você venceu/i.test(txt) : /Você ficou em 2º/i.test(txt) && txt.includes(`${s1} venceu`), txt.slice(0, 160));
+    }
+    await shot(alice.page, "cara-fim-1536x730.png");
+    await waitFor(() => stack.mock.history.some((h) => h.room_id === `CARA:${room}`), 10000, "a linha do histórico").catch(() => {});
+    const row = stack.mock.history.find((h) => h.room_id === `CARA:${room}`);
+    check("a partida foi pro histórico com o prefixo CARA:", !!row);
+    if (row) check("o histórico tem o vencedor e as rodadas de cada um", row.winner_name === s1 && row.players_summary.some((p) => p.name === s1 && p.score === 2) && row.players_summary.some((p) => p.name === o1 && p.score === 0), row);
+
+    // ── Pokémon deck: real artwork, then a walkover ────────────────────────
+    suite("Cara a Cara: baralho Pokémon e W.O.");
+    // The game over panel animates in: click through the DOM once the button exists. One click brings both back.
+    await waitFor(
+      () => alice.page.evaluate(() => {
+        const b = [...document.querySelectorAll("button")].find((x) => x.textContent.includes("Voltar para a sala"));
+        if (b) b.click();
+        return !!b;
+      }),
+      8000,
+      "o botão de voltar pra sala"
+    );
+    await waitPhase(both, "lobby", 15000);
+    check("'Voltar para a sala' leva os dois de volta pra sala", true);
+    await clickWhenReady(alice.page, '[data-cara-deck="pokemon"]');
+    await clickWhenReady(alice.page, '[data-cara-bestof="1"]');
+    await waitFor(async () => {
+      const s = await view(room, "Bruno");
+      return s.deck === "pokemon" && s.bestOf === 1 && s.players.length === 2;
+    }, 10000, "baralho Pokémon, melhor de 1").catch(() => {});
+    await clickWhenReady(alice.page, "[data-cara-start]");
+    await waitPhase(both, "playing");
+    const pv = await view(room, "Alice");
+    check("o tabuleiro Pokémon tem 30 Pokémon diferentes", pv.board.length === 30 && new Set(pv.board).size === 30 && pv.board.every((id) => /^p\d+$/.test(id)), pv.board.slice(0, 5));
+    // kit.waitFor only returns true: read the images once they are all done loading.
+    const boardImgs = () => alice.page.$$eval("[data-cara-board] img", (is) => is.map((i) => ({ done: i.complete, ok: i.naturalWidth > 0, src: i.currentSrc })));
+    await waitFor(async () => {
+      const is = await boardImgs();
+      return is.length >= 30 && is.every((i) => i.done);
+    }, 30000, "as 30 artes carregarem").catch(() => {});
+    const imgs = await boardImgs();
+    check("as cartas mostram a arte oficial de cada Pokémon", !!imgs && imgs.filter((i) => i.ok && /official-artwork/.test(i.src)).length >= 28, imgs ? imgs.filter((i) => !i.ok).slice(0, 3) : "sem imagens");
+    await shot(alice.page, "cara-pokemon-1536x730.png");
+
+    await bruno.close(); // Bruno's whole Chrome goes away (the socket closes for sure)
+    await waitSel(alice.page, "[data-cara-away]", 15000);
+    check("quando o outro sai, aparece o aviso de ausência", true);
+    await waitSel(alice.page, "[data-cara-claim]", 30000);
+    await clickWhenReady(alice.page, "[data-cara-claim]");
+    await waitPhase([alice], "game_over", 15000);
+    const wo = await view(room, "Alice");
+    check("o W.O. encerra a partida com vitória de quem ficou", wo.winnerId === "Alice" && wo.walkover === true, { winner: wo.winnerId, walkover: wo.walkover });
+    check("a tela diz que foi por W.O.", await alice.page.evaluate(() => /W\.O\./.test(document.body.innerText)));
+
+    for (const u of [alice, bruno, carla]) check(`${u.name}: nenhum erro no console`, realErrors(u).length === 0, realErrors(u).slice(0, 3));
+  } finally {
+    for (const u of [alice, bruno, carla]) await u.close();
+  }
+};

@@ -17,6 +17,7 @@ const BADGE: Record<Game, { label: string; className: string }> = {
   banco: { label: "Banco Imobiliário", className: "bg-lime-500/20 text-lime-300" },
   domino: { label: "Dominó", className: "bg-amber-500/20 text-amber-200" },
   adedonha: { label: "Adedonha", className: "bg-cyan-500/20 text-cyan-300" },
+  cara: { label: "Cara a Cara", className: "bg-rose-500/20 text-rose-300" },
 };
 
 interface MatchRow {
