@@ -1,0 +1,140 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import CaraRoom from "./cara";
+import { FakeConn, makeHarness, stubSupabase } from "./test-utils";
+import { CARA_VERSION, createLobby } from "../src/lib/cara/engine";
+import type { CaraState, CaraView } from "../src/lib/cara/engine";
+import { TIMING } from "../src/lib/cara/timing";
+
+// Cara a Cara room server with fake connections: what the base does not cover. Each person's secret character and
+// flipped cards reach only them (never the other player or a spectator) until the round ends, the room keeps 2
+// players, and the match result goes to the history.
+
+let history: { room_id: string; winner_name: string; players_summary: { name: string; score: number }[] }[] = [];
+
+beforeEach(() => {
+  history = [];
+  stubSupabase(history);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+type StateMsg = { type: string; state: CaraView; now: number };
+const view = (c: FakeConn) => c.last<StateMsg>("state")?.state;
+const ctlOf = (h: ReturnType<typeof makeHarness>) => (h.server as unknown as { controller: { state: CaraState } }).controller;
+const allJson = (c: FakeConn) => c.sent.map((m) => JSON.stringify(m)).join("\n");
+
+async function match(bestOf = 1) {
+  const h = makeHarness(CaraRoom);
+  const ana = await h.connect("Ana");
+  const bia = await h.connect("Bia");
+  const zed = await h.connect("Zed");
+  await h.say(ana, { type: "join", name: "x" });
+  await h.say(bia, { type: "join", name: "Bia" });
+  await h.say(zed, { type: "join", name: "Zed" });
+  await h.say(ana, { type: "set_best_of", bestOf });
+  await h.say(ana, { type: "start" });
+  return { ...h, ana, bia, zed };
+}
+
+describe("sala", () => {
+  it("2 jogadores; o 3º assiste; só o host começa", async () => {
+    const h = makeHarness(CaraRoom);
+    const ana = await h.connect("Ana");
+    const bia = await h.connect("Bia");
+    const zed = await h.connect("Zed");
+    await h.say(ana, { type: "join", name: "x" });
+    await h.say(ana, { type: "start" });
+    expect(ana.sent.pop()).toEqual({ type: "error", error: "not_enough_players" });
+    await h.say(bia, { type: "join", name: "Bia" });
+    await h.say(zed, { type: "join", name: "Zed" });
+    expect(zed.sent.pop()).toEqual({ type: "error", error: "room_full" });
+    expect(view(zed)!.players.map((p) => p.id)).toEqual(["Ana", "Bia"]);
+    await h.say(bia, { type: "start" });
+    expect(bia.sent.pop()).toEqual({ type: "error", error: "not_host" });
+    await h.say(ana, { type: "set_deck", deck: "anime" });
+    await h.say(ana, { type: "start" });
+    expect(view(bia)!).toMatchObject({ phase: "playing", deck: "anime" });
+    expect(view(bia)!.board).toHaveLength(30);
+  });
+});
+
+describe("segredo pela rede", () => {
+  it("o personagem e as cartas viradas de cada um só chegam pra ele", async () => {
+    const h = await match();
+    const st = ctlOf(h).state;
+    const secretA = st.round!.secrets.Ana;
+    const secretB = st.round!.secrets.Bia;
+    const filler = st.round!.board.filter((c) => c !== secretA && c !== secretB);
+    await h.say(h.ana, { type: "flip", characterId: filler[0], down: true });
+    await h.say(h.bia, { type: "flip", characterId: filler[1], down: true });
+    await h.say(h.bia, { type: "flip", characterId: filler[2], down: true });
+
+    expect(view(h.ana)!.mySecret).toBe(secretA);
+    expect(view(h.bia)!.mySecret).toBe(secretB);
+    expect(view(h.ana)!.myDown).toEqual([filler[0]]);
+    expect(view(h.bia)!.myDown).toEqual([filler[1], filler[2]]);
+    expect(view(h.zed)!.mySecret).toBeNull();
+    expect(view(h.ana)!.players.map((p) => p.standing)).toEqual([29, 28]);
+
+    // In everything each one received, the other's secret only ever shows up inside the board list.
+    const outsideBoard = (c: FakeConn) => c.sent.map((m) => (m.type === "state" ? JSON.stringify({ ...(m.state as object), board: [] }) : JSON.stringify(m))).join("\n");
+    expect(outsideBoard(h.ana)).not.toContain(`"${secretB}"`);
+    expect(outsideBoard(h.bia)).not.toContain(`"${secretA}"`);
+    expect(outsideBoard(h.zed)).not.toContain(`"${secretA}"`);
+    expect(outsideBoard(h.zed)).not.toContain(`"${secretB}"`);
+    // Bia's flipped cards never reach Ana (only the count does).
+    expect(outsideBoard(h.ana)).not.toContain(`"${filler[1]}"`);
+    expect(outsideBoard(h.ana)).not.toContain(`"${filler[2]}"`);
+  });
+
+  it("pergunta, resposta e chute certo; o fim da partida vai pro histórico", async () => {
+    const h = await match(1);
+    const st = ctlOf(h).state;
+    const asker = st.turnId === "Ana" ? h.ana : h.bia;
+    const answerer = st.turnId === "Ana" ? h.bia : h.ana;
+    await h.say(asker, { type: "ask", text: "É do tipo Fogo?" });
+    expect(view(answerer)!.questions).toEqual([{ by: asker === h.ana ? "Ana" : "Bia", text: "É do tipo Fogo?", answer: null }]);
+    await h.say(asker, { type: "answer", answer: "yes" });
+    expect(asker.sent.pop()).toEqual({ type: "error", error: "not_your_turn" });
+    await h.say(answerer, { type: "answer", answer: "no" });
+    expect(view(h.zed)!.questions[0].answer).toBe("no");
+    // now the answerer asks or guesses: guesses right
+    const target = ctlOf(h).state.round!.secrets[asker === h.ana ? "Ana" : "Bia"];
+    await h.say(answerer, { type: "guess", characterId: target });
+    expect(view(h.zed)!.phase).toBe("round_end");
+    expect(view(h.zed)!.secrets).toEqual(ctlOf(h).state.round!.secrets);
+    await h.say(h.ana, { type: "ready" });
+    await h.say(h.bia, { type: "ready" });
+    expect(view(h.ana)!.phase).toBe("game_over");
+    await vi.waitFor(() => expect(history).toHaveLength(1));
+    const winner = answerer === h.ana ? "Ana" : "Bia";
+    expect(history[0]).toMatchObject({ room_id: "CARA:ABCD", winner_name: winner });
+    expect(history[0].players_summary[0]).toEqual({ name: winner, score: 1 });
+  });
+
+  it("W.O.: com o outro fora por 1 minuto, quem ficou encerra e leva", async () => {
+    vi.useFakeTimers();
+    const h = await match(3);
+    h.drop(h.bia);
+    await h.say(h.ana, { type: "claim_walkover" });
+    expect(h.ana.sent.pop()).toEqual({ type: "error", error: "cannot_claim" });
+    vi.advanceTimersByTime(TIMING.WALKOVER_MS);
+    await h.say(h.ana, { type: "claim_walkover" });
+    expect(view(h.ana)!).toMatchObject({ phase: "game_over", winnerId: "Ana", walkover: true });
+  });
+});
+
+describe("salvar e restaurar", () => {
+  it("sala de formato antigo volta pro lobby; sala atual volta com todo mundo desconectado", async () => {
+    const old = makeHarness(CaraRoom, { storage: { state: { version: 0, phase: "playing" } } });
+    await old.server.onStart!();
+    expect(ctlOf(old).state.phase).toBe("lobby");
+
+    const saved: CaraState = { ...createLobby(), version: CARA_VERSION, players: [{ id: "Ana", name: "Ana", connected: true, wins: 1, awaySince: null }] };
+    const h = makeHarness(CaraRoom, { storage: { state: saved } });
+    await h.server.onStart!();
+    expect(ctlOf(h).state.players[0]).toMatchObject({ connected: false, wins: 1 });
+  });
+});

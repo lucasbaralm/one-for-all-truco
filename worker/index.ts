@@ -1,5 +1,6 @@
 import { routePartykitRequest } from "partyserver";
 import AdedonhaRoom from "../party/adedonha";
+import CaraRoom from "../party/cara";
 import DobbleRoom from "../party/dobble";
 import DominoRoom from "../party/domino";
 import FodinhaRoom from "../party/server";
@@ -20,6 +21,7 @@ import { partyServer } from "./adapter";
 //   /parties/forca/<sala>  Forca         /parties/mimica/<sala> Mímica
 //   /parties/monopoly/<sala> Monopoly     /parties/banco/<sala>   Banco Imobiliário
 //   /parties/domino/<sala> Dominó         /parties/adedonha/<sala> Adedonha
+//   /parties/cara/<sala>   Cara a Cara
 export const Main = partyServer(FodinhaRoom);
 export const Ludo = partyServer(LudoRoom);
 export const Dobble = partyServer(DobbleRoom);
@@ -30,6 +32,7 @@ export const Monopoly = partyServer(MonopolyRoom);
 export const Banco = partyServer(BancoRoom);
 export const Domino = partyServer(DominoRoom);
 export const Adedonha = partyServer(AdedonhaRoom);
+export const Cara = partyServer(CaraRoom);
 
 export default {
   async fetch(request, env) {

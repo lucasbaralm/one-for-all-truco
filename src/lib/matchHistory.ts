@@ -3,7 +3,7 @@
 
 import { money } from "./monopoly/labels";
 
-export type Game = "fodinha" | "ludo" | "dobble" | "uno" | "forca" | "mimica" | "monopoly" | "banco" | "domino" | "adedonha";
+export type Game = "fodinha" | "ludo" | "dobble" | "uno" | "forca" | "mimica" | "monopoly" | "banco" | "domino" | "adedonha" | "cara";
 
 export const HISTORY_PREFIX: Record<Exclude<Game, "fodinha">, string> = {
   ludo: "LUDO:",
@@ -15,6 +15,7 @@ export const HISTORY_PREFIX: Record<Exclude<Game, "fodinha">, string> = {
   banco: "BANCO:",
   domino: "DOMINO:",
   adedonha: "ADEDONHA:",
+  cara: "CARA:",
 };
 
 /** The games with a prefix (all but Fodinha). */
@@ -46,6 +47,8 @@ export function describeResult(game: Game, p: Summary): string {
   if (game === "uno") return `${p.name} (${p.score === 0 ? "zerou a mão" : `${p.score} ${p.score === 1 ? "carta" : "cartas"}`})`;
   if (game === "forca" || game === "mimica" || game === "adedonha") return `${p.name} (${p.score} pts)`;
   // Dominó: points of the pair (or of the person, with 2 or 3 at the table): 1 per simple win, 2 carroça, 3 lá-e-lô, 4 cruzada.
+  // Cara a Cara: rounds won in the match (best of 1, 3 or 5).
+  if (game === "cara") return `${p.name} (${p.score} ${p.score === 1 ? "rodada" : "rodadas"})`;
   if (game === "domino") return `${p.name} (${p.score} ${p.score === 1 ? "ponto" : "pontos"})`;
   // Monopoly / Banco Imobiliário: the score is net worth at the end (money + properties + buildings).
   if (game === "monopoly" || game === "banco") return `${p.name} (patrimônio ${money(game, p.score)})`;

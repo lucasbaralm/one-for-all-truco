@@ -1,0 +1,427 @@
+/* Cara a Cara
+   The stage measures the space left under the header and lays everything out inside it (same idea as Forca/Adedonha).
+   • Narrow or portrait: players and your character in a strip on top, the board in the middle, the action panel at
+     the bottom.
+   • Wide landscape: the board takes the left, a column on the right holds the players, your character, the action
+     panel and the round's questions.
+   The board picks its own shape (10x3, 6x5, 5x6 or 3x10) from the aspect of the box it gets, so the 30 cards are always
+   as big as they can be without scrolling. Each card measures ITSELF (inline-size container) for its text. */
+
+.cara-stage {
+  container-type: size;
+  container-name: cara-stage;
+  display: grid;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+}
+
+.cara-layout {
+  --gap: 0.5rem;
+  display: grid;
+  gap: var(--gap);
+  width: 100cqw;
+  height: 100cqh;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "top"
+    "board"
+    "panel";
+}
+
+/* ── top strip: players + my character ─────────────────────────────────── */
+
+.cara-top {
+  grid-area: top;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+}
+.cara-players {
+  display: flex;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.cara-tile {
+  flex: 1 1 0%;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+}
+.cara-secret {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+}
+.cara-secret .cara-secret-card {
+  width: 3.4rem;
+}
+
+/* ── board ─────────────────────────────────────────────────────────────── */
+
+.cara-boardbox {
+  grid-area: board;
+  container-type: size;
+  container-name: cara-board;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+}
+.cara-grid {
+  /* --a = width/height of one card */
+  --a: 0.78;
+  --c: 6;
+  --r: 5;
+  --g: clamp(0.2rem, 0.8cqmin, 0.5rem);
+  display: grid;
+  gap: var(--g);
+  grid-template-columns: repeat(var(--c), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--r), minmax(0, 1fr));
+  width: min(100cqw, calc((100cqh - (var(--r) - 1) * var(--g)) / var(--r) * var(--a) * var(--c) + (var(--c) - 1) * var(--g)));
+  height: min(100cqh, calc((100cqw - (var(--c) - 1) * var(--g)) / var(--c) / var(--a) * var(--r) + (var(--r) - 1) * var(--g)));
+}
+/* Thresholds where another shape gives bigger cards (see the header). */
+@container cara-board (min-aspect-ratio: 156/100) {
+  .cara-grid {
+    --c: 10;
+    --r: 3;
+  }
+}
+@container cara-board (max-aspect-ratio: 78/100) {
+  .cara-grid {
+    --c: 5;
+    --r: 6;
+  }
+}
+@container cara-board (max-aspect-ratio: 39/100) {
+  .cara-grid {
+    --c: 3;
+    --r: 10;
+  }
+}
+
+/* ── card ──────────────────────────────────────────────────────────────── */
+
+.cara-card {
+  container-type: inline-size;
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 0.55rem;
+  perspective: 700px;
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+button.cara-card {
+  cursor: pointer;
+}
+.cara-secret-card,
+.cara-big-card {
+  aspect-ratio: 0.78;
+  /* The card's faces are absolutely positioned: the grid stretches the card to the wrapper's box. */
+  display: grid;
+}
+.cara-card-inner {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform-style: preserve-3d;
+  transition: transform 0.38s cubic-bezier(0.3, 0.9, 0.35, 1.15);
+}
+.cara-card[data-down="true"] .cara-card-inner {
+  transform: rotateY(180deg);
+}
+.cara-face,
+.cara-back {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.cara-face {
+  background: #fafaf9;
+  border: 2px solid #e7e5e4;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.cara-back {
+  transform: rotateY(180deg);
+  align-items: center;
+  justify-content: center;
+  gap: 4cqi;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+}
+.cara-back-pokemon {
+  background:
+    radial-gradient(circle at 50% 50%, #fafafa 0 13cqi, #27272a 13cqi 17cqi, transparent 17cqi),
+    linear-gradient(180deg, #dc2626 0 46%, #27272a 46% 54%, #e4e4e7 54% 100%);
+}
+.cara-back-anime {
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.18), transparent 45%),
+    repeating-linear-gradient(45deg, #3b0764 0 6px, #4c1d95 6px 12px);
+}
+.cara-back-logo {
+  font-size: 22cqi;
+  font-weight: 900;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  line-height: 1;
+}
+.cara-back-pokemon .cara-back-logo {
+  color: #27272a;
+  text-shadow: none;
+  font-size: 12cqi;
+}
+.cara-back-name {
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 0.5cqi 4cqi;
+  font-size: clamp(0.45rem, 9cqi, 0.7rem);
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.cara-pic {
+  position: relative;
+  flex: 1 1 0%;
+  min-height: 0;
+  display: block;
+  overflow: hidden;
+}
+.cara-pic-pokemon {
+  background: radial-gradient(circle at 50% 42%, #ffffff 0 35%, #e0f2fe 70%, #bae6fd 100%);
+}
+.cara-pic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.cara-pic-pokemon img {
+  object-fit: contain;
+  padding: 6% 6% 3%;
+}
+.cara-pic-anime img {
+  object-fit: cover;
+  object-position: 50% 12%;
+}
+.cara-initials {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 34cqi;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.cara-name {
+  flex: 0 0 auto;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1.5cqi 4cqi 2.5cqi;
+  font-size: clamp(0.5rem, 12.5cqi, 0.95rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: #18181b;
+  text-align: center;
+  background: #fafaf9;
+}
+.cara-dex {
+  position: absolute;
+  top: 2cqi;
+  left: 3cqi;
+  font-size: clamp(0.4rem, 8.5cqi, 0.65rem);
+  font-weight: 800;
+  color: #52525b;
+}
+.cara-series {
+  position: absolute;
+  top: 2cqi;
+  left: 3cqi;
+  font-size: clamp(0.5rem, 11cqi, 0.9rem);
+  line-height: 1;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+.cara-types {
+  position: absolute;
+  left: 3cqi;
+  right: 3cqi;
+  bottom: calc(clamp(0.5rem, 12.5cqi, 0.95rem) * 1.15 + 5cqi);
+  display: flex;
+  justify-content: center;
+  gap: 2cqi;
+}
+.cara-type {
+  border-radius: 999px;
+  padding: 0.3cqi 3.5cqi;
+  font-size: clamp(0.38rem, 7.5cqi, 0.6rem);
+  font-weight: 800;
+  line-height: 1.35;
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+/* Tiny cards (phones): the type pills become colored dots. */
+@container (max-width: 64px) {
+  .cara-type {
+    font-size: 0;
+    width: 9cqi;
+    height: 9cqi;
+    padding: 0;
+  }
+  .cara-dex {
+    display: none;
+  }
+}
+.cara-mark {
+  position: absolute;
+  top: 2cqi;
+  right: 2cqi;
+  border-radius: 999px;
+  padding: 0.5cqi 3.5cqi;
+  font-size: clamp(0.4rem, 8cqi, 0.62rem);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.cara-mark-mine {
+  background: #22c55e;
+  color: #052e16;
+}
+.cara-mark-theirs {
+  background: #f43f5e;
+  color: #fff;
+}
+
+/* States */
+button.cara-card:hover .cara-face {
+  border-color: #facc15;
+}
+button.cara-card:focus-visible {
+  outline: 3px solid #facc15;
+  outline-offset: 2px;
+}
+.cara-card[data-choosing="true"] .cara-face {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.55);
+  animation: cara-pulse 1.4s ease-in-out infinite;
+}
+.cara-card[data-choosing="true"]:hover .cara-face {
+  border-color: #fde047;
+  box-shadow: 0 0 0 3px #fde047, 0 0 18px rgba(253, 224, 71, 0.7);
+  animation: none;
+}
+.cara-card[data-highlight="true"] .cara-face {
+  border-color: #facc15;
+  box-shadow: 0 0 0 3px #facc15, 0 0 22px rgba(250, 204, 21, 0.65);
+}
+.cara-card[data-dim="true"] {
+  opacity: 0.35;
+}
+@keyframes cara-pulse {
+  50% {
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.9);
+  }
+}
+
+/* ── action panel ──────────────────────────────────────────────────────── */
+
+.cara-panel {
+  grid-area: panel;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.cara-action {
+  flex: 0 0 auto;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.6);
+  padding: 0.6rem;
+}
+.cara-log-wide {
+  display: none;
+  flex: 1 1 0%;
+  min-height: 0;
+  flex-direction: column;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.45);
+  padding: 0.5rem;
+}
+.cara-log-list {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.cara-chips {
+  display: flex;
+  gap: 0.3rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cara-chips::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── wide landscape ────────────────────────────────────────────────────────
+   Last in the file on purpose: a container query adds no specificity, so these overrides must come after the base
+   rules they change. */
+@container cara-stage (min-width: 50rem) and (min-aspect-ratio: 5/4) {
+  .cara-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(17rem, 28cqw, 23rem);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "board top"
+      "board panel";
+  }
+  .cara-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cara-top .cara-players {
+    width: 100%;
+  }
+  .cara-secret {
+    flex-direction: row;
+  }
+  .cara-secret .cara-secret-card {
+    width: 5.5rem;
+  }
+  .cara-panel {
+    min-height: 0;
+  }
+  .cara-log-wide {
+    display: flex;
+  }
+  .cara-log-button {
+    display: none;
+  }
+}

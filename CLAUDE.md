@@ -1,1 +1,114 @@
 @AGENTS.md
+
+# Implementing games in this repo
+
+Notes for adding or changing a game. The README has the player-facing rules; this is how the code is put together.
+
+## Stack and commands
+
+- Next.js 16 (App Router; read `node_modules/next/dist/docs/` before using a Next API), React 19, Tailwind v4, framer-motion, lucide-react.
+- Room servers: PartyServer on Cloudflare Workers + Durable Objects, all games in ONE Worker (`worker/index.ts`, `wrangler.jsonc`).
+  Supabase is only for login (token checked by the room server) and the `match_history` table.
+- `npm run dev` (Next :3000) · `npm run party:dev` (rooms :1999) · `npm test` (vitest, all unit and room tests) ·
+  `npx tsc --noEmit -p .` (browser types) · `npm run typecheck:worker` (Worker types) · `npm run e2e` (real stack, see Testing).
+
+## The mold every room game follows
+
+Pure rules, then a controller, then a thin room server, then the screens. Fodinha is the odd one out (see below).
+
+| Layer | Where | What it does |
+| --- | --- | --- |
+| Rules | `src/lib/<game>/engine.ts` | Pure functions `(state, ...) => state` (or `{ok,state}` / `{ok:false,error}`). Lobby, start, every move, `toView(state, viewerId)` (what one person may see). A `<GAME>_VERSION` constant in the state lets the room drop an incompatible saved state. |
+| Timings | `src/lib/<game>/timing.ts` | Every delay in one object (`TIMING`). |
+| Controller | `src/lib/<game>/controller.ts` | Permissions (host, turn, seat), dispatch of client messages, timers for what happens on its own (bots, countdowns, round end). Injected `rng`, `now`, `setTimer`/`clearTimer` and `speed` (divides the clock: `clock() = now() * speed`). Must not commit when nothing changed. `setPaused(false)` refreshes deadlines after an empty room. |
+| Protocol | `src/lib/<game>/protocol.ts` | `<Game>ClientMessage` / `<Game>ServerMessage` unions and `<GAME>_ERROR_LABEL` (error code to Portuguese text). |
+| History feed | `src/lib/<game>/feed.ts` | `diff<Game>(prev, next, {me})` turns two views into feed lines (pure, tested). |
+| Texts | `summary.ts`, `labels.ts` | End-of-game rows and chips (`resultLabel`, `standingLine`, `myChips`), names. |
+| Room server | `party/<game>.ts` | `class <Game>Room extends GameRoom<State>`: `createController` (reads `<GAME>_SPEED`), `perViewer()`, `stateMessage(state, viewer)` (`toView` + server clock), `isLobby`, `isGameOver`, `findPlayer`, `markHumansDisconnected` (version check, then everyone disconnected), `historyPrefix()`, `historyRow()`. |
+| Session hook | `src/components/<game>/use<Game>Session.ts` | Wraps `usePartyRoom` (token, join, close codes), keeps the view, diffs the feed, estimates server time (offset + rate) for countdowns. |
+| Screens | `src/components/<game>/` | `<Game>Room.tsx` (connect, kicked, `ConnectionProblem`), `<Game>LobbyRoom.tsx`, `<Game>Game.tsx`, rules dialog, `sfx.ts`, `<game>.css`. |
+| Routes | `src/app/lobby/<game>/page.tsx`, `src/app/<game>/[roomId]/page.tsx` | Game page (create room, join by code, rules, `<MatchHistory game="<game>">`) and the match. |
+
+`party/game-room.ts` (`GameRoom<S>`) already handles: Supabase token auth (close 4001 refused, 4002 Supabase unreachable),
+the verified name as identity, lobby grace (15 s), "disconnected" mid game, several tabs of one player, pausing an empty room,
+storage persistence and restore, kicking, reactions, WebRTC signal relay (`supportsCall()`), and writing `match_history` with
+the server key and `room_id = historyPrefix() + roomCode`. With `perViewer()` true it sends one message per connection
+(`stateMessage(state, viewerId)`); viewer `null` = someone only watching.
+
+### Secrets
+
+Anything a player must not see (hands, secret word, secret character, flipped cards, other people's answers, the deck) never
+leaves the server: it is cut in `toView(state, viewerId)` and checked by a room test that reads the raw messages of the other
+player and of a spectator. Reveal it in `toView` only when the phase allows (round end, game over).
+
+### Adding a new game (checklist)
+
+1. `src/lib/<game>/` engine, timing, controller, protocol, feed, summary + their tests.
+2. `party/<game>.ts` + `party/<game>.test.ts` (use `makeHarness` and `stubSupabase` from `party/test-utils.ts`; token `user:<name>`).
+3. `worker/index.ts`: import and `export const <Binding> = partyServer(<Game>Room)`. `worker/env.d.ts`: the binding and `<GAME>_SPEED`.
+4. `wrangler.jsonc`: a binding (its NAME is the URL segment `/parties/<binding lowercased>/<room>`, the client's `party:`)
+   and a NEW migration tag listing the class. Never edit an existing tag. Used: v1 Main/Ludo/Dobble/Uno/Forca, v2 Mimica,
+   v3 Monopoly/Banco, v4 Domino/Adedonha, v5 Cara. Next game: v6.
+5. `src/lib/matchHistory.ts`: add to `Game`, `HISTORY_PREFIX` (`"<GAME>:"`) and `describeResult`; `src/components/lobby/MatchHistory.tsx`:
+   a `BADGE`; cases in `src/lib/matchHistory.test.ts`.
+6. Menu card in `src/app/lobby/page.tsx` (`GameCard` with an art component, accent color, chips, animation delay). The grid is
+   6 columns on `lg` with each card spanning 2; keep the last row centered with `lg:col-start-*`.
+7. E2E: `e2e/suites/<game>.cjs`, register it in `e2e/run.cjs` (`SUITES` and the header), pass `<GAME>_SPEED` in `e2e/kit.cjs`
+   (`startStack`) and warm the routes there, bump the game count in `e2e/suites/menu.cjs`.
+8. README: title, game table, a section, speed knobs, E2E table, migration note. Then update this file.
+
+## Each game
+
+- **Fodinha** (`party/server.ts`, binding `Main`, `/game/[sala]`, `src/lib/game/`, `src/components/game/`): the first game, NOT on `GameRoom`;
+  its own `RoomHandler` with a state machine (`state-machine.ts`), rules (`rules.ts`) and `view.ts` (`fodinhaView`: only your own
+  cards, except the blind one card round, where it is the opposite). Test mode bots are players whose id has a fixed prefix and no
+  connection. History rows have NO prefix.
+- **Ludo** (`ludo`): bots (`?bots=3&level=hard&color=red`), `board.ts` geometry (SVG), `trail.ts` (last move path), 3D die. Public state.
+- **Dobble** (`dobble`): `cards.ts` builds the 55 card deck from a projective plane of order 7 (any two cards share one symbol);
+  modes Torre/Poço; the deck never leaves the server; each click carries the round number so a late click doesn't count; reaction
+  time is measured on the server.
+- **Uno** (`uno`): `perViewer` hands (others only get counts), bots, the server checks the +4 rule, catching a forgotten UNO.
+- **Forca** (`forca`): no bots; a person types the word, which only exists on the server (`perViewer`), 40 s per move with an
+  automatic guess, `words.ts` normalization (accents, phrases).
+- **Mímica Love Songs** (`mimica`): `perViewer` (the card only to the actor), `songs.ts` catalog of 600 (header says how it was curated),
+  `titles.ts` fuzzy matching (one typo, never another song's title), WebRTC mesh call (`src/lib/call/`, `src/components/call/`,
+  `supportsCall()`), TURN credentials from `POST /api/turn`. E2E needs a `.y4m` fake camera.
+- **Monopoly / Banco Imobiliário** (`monopoly` + `banco`, both in `party/monopoly.ts`): ONE engine (`src/lib/monopoly/`) and two editions as
+  data (`editions/`), two bindings and prefixes. `actionsFor(state, id)` drives both the screen and the bots; `engine.fuzz.test.ts` checks
+  invariants over thousands of random actions; `geometry.ts` maps the 40 squares; a dropped player becomes a bot. `monopoly.css`
+  makes the board the largest square that fits.
+- **Dominó** (`domino`): pairs with 4 (host arranges seats), boneyard with 2 or 3, automatic passes, bots (easy/medium/hard),
+  `perViewer` hands; `chainLayout.ts` lays the snake of tiles (pure, tested never to overlap or leave the table).
+- **Adedonha** (`adedonha`): no bots, 2 to 10; `categories.ts`; answers are `perViewer` while writing and saved as the person types (a
+  reload loses nothing); after STOP the server accepts answers for a 1.5 s network grace window (not sped up by `ADEDONHA_SPEED`);
+  majority "não vale" voting.
+- **Cara a Cara** (`cara`): 2 players, no bots, best of 1/3/5. Decks in `src/lib/cara/catalog.ts`: Pokémon (30 of 1025 per round,
+  artwork from the PokeAPI sprites repo, names/types in `pokemonData.ts` generated by `scripts/build-cara-pokemon.mjs`) and Anime
+  (86 characters; pictures hotlinked from the Fandom wikis via `ANIME_PHOTOS` with an optional per-picture focus, initials on the
+  series color when one fails). Secret character and flipped cards are
+  `perViewer`; the other side only gets a count of cards still up; secrets revealed at round end. No turn timer: after 60 s away
+  the other player can claim a walkover. The board grid picks 10x3, 6x5, 5x6 or 3x10 from its container's aspect (`cara.css`).
+
+## Screens and layout
+
+- Layout with container queries on a stage that measures the space under the header (`container-type: size`), not tuned `vh`
+  values. A container query adds no specificity: put overrides AFTER the base rules they change.
+- Verify at real usable viewports: 1536x730 (the owner's), 1366x633, 960x945, 412x780, 360x650. Nothing overflows sideways, the
+  main button is on screen and clickable (`elementFromPoint`), and look at the screenshots, not only the numbers.
+- Shared pieces: `GameOverPanel` + `resultHeadline` (`src/lib/gameResult.ts`), `EventFeed` (`src/lib/feed.ts`), `ConnectionProblem`,
+  `useTurnAlert`, `src/lib/audio.ts` (one sound switch), `REACTION_EMOJIS`, themes in `src/lib/themes.ts`.
+
+## Testing
+
+- Unit: engine (every rule and corner), controller with `manualClock()` and `mulberry32` from `src/lib/testing/clock.ts` (no real
+  waiting), feed, summary, simulations of whole matches. Room: `party/<game>.test.ts` with fake connections against the real server.
+- E2E (`e2e/`, `node e2e/run.cjs <suites>`): fake Supabase on :4010 (token `user:<name>`, keeps the history rows in
+  `stack.mock.history`), `wrangler dev` :1999 with `*_SPEED` vars, `next dev` :3000, one system Chrome per person (`kit.newUser`).
+  `kit.peek(room, party, name)` reads one person's raw view without taking a seat; check the screen against it. Ports are killed
+  and `.next` is deleted on start. A Next compile error looks like a timeout: run `node e2e/stack.cjs` and open the page.
+  Screenshots go to `e2e/out/`.
+
+## Style
+
+- Player-facing text in Brazilian Portuguese; code comments, README and this file in English.
+- No em or en dashes in player-facing text (use a comma, colon or parentheses).

@@ -8,6 +8,7 @@ import { ProfileHeader } from "@/components/lobby/ProfileHeader";
 import { MatchHistory } from "@/components/lobby/MatchHistory";
 import { LUDO_COLORS } from "@/components/ludo/colors";
 import { GROUP_COLOR } from "@/lib/monopoly/editions";
+import { pokemonArtwork } from "@/lib/cara/catalog";
 
 // Initial menu after login: here the person decides which game to play.
 // Each game has its own lobby (rooms, join by code, against bots).
@@ -340,6 +341,51 @@ function BoardArt({ edition }: { edition: "monopoly" | "banco" }) {
   );
 }
 
+/** Three character cards: a Pokémon face up, one flipped down and an anime one. */
+function CaraArt() {
+  const cards = [
+    { rot: -14, x: -40, kind: "pokemon" as const },
+    { rot: 0, x: 0, kind: "back" as const },
+    { rot: 14, x: 40, kind: "anime" as const },
+  ];
+  return (
+    <div className="relative flex h-32 items-center justify-center">
+      {cards.map((c, i) => (
+        <motion.div
+          key={c.kind}
+          className="absolute flex h-24 w-[4.6rem] flex-col overflow-hidden rounded-lg border-2 border-white bg-white shadow-xl"
+          style={{ x: c.x, rotate: c.rot, zIndex: i === 1 ? 2 : 1 }}
+          animate={c.kind === "back" ? { rotateY: [0, 180, 180, 0] } : { rotate: [c.rot, c.rot + (i - 1) * 4, c.rot] }}
+          transition={c.kind === "back" ? { duration: 5, repeat: Infinity, times: [0, 0.2, 0.7, 0.9] } : { duration: 4 + i, repeat: Infinity, ease: "easeInOut" }}
+        >
+          {c.kind === "pokemon" && (
+            <>
+              <span className="grid flex-1 place-items-center bg-sky-100">
+                {/* eslint-disable-next-line @next/next/no-img-element -- remote PokeAPI artwork */}
+                <img src={pokemonArtwork(25)} alt="" className="h-14 w-14 object-contain" />
+              </span>
+              <span className="bg-white py-0.5 text-center text-[0.6rem] font-black text-zinc-900">Pikachu</span>
+            </>
+          )}
+          {c.kind === "back" && (
+            <span className="grid flex-1 place-items-center text-3xl font-black text-white" style={{ background: "repeating-linear-gradient(45deg, #9f1239 0 6px, #be123c 6px 12px)" }}>
+              ?
+            </span>
+          )}
+          {c.kind === "anime" && (
+            <>
+              <span className="grid flex-1 place-items-center text-2xl font-black text-white" style={{ background: "linear-gradient(160deg, #8b5cf6, #18181b 85%)" }}>
+                🧪
+              </span>
+              <span className="bg-white py-0.5 text-center text-[0.6rem] font-black text-zinc-900">Jinx</span>
+            </>
+          )}
+        </motion.div>
+      ))}
+    </div>
+  );
+}
+
 function GameCard({
   href,
   title,
@@ -499,7 +545,7 @@ export default function GameMenu() {
             art={<BoardArt edition="monopoly" />}
             delay={0.65}
             offline={offline}
-            className="lg:col-span-2 lg:col-start-2"
+            className="lg:col-span-2"
           />
           <GameCard
             href="/lobby/banco"
@@ -521,7 +567,7 @@ export default function GameMenu() {
             art={<DominoArt />}
             delay={0.85}
             offline={offline}
-            className="lg:col-span-2 lg:col-start-2"
+            className="lg:col-span-2"
           />
           <GameCard
             href="/lobby/adedonha"
@@ -531,6 +577,17 @@ export default function GameMenu() {
             accent="#06b6d4"
             art={<AdedonhaArt />}
             delay={0.95}
+            offline={offline}
+            className="lg:col-span-2 lg:col-start-2"
+          />
+          <GameCard
+            href="/lobby/cara"
+            title="Cara a Cara"
+            tagline="Cada um tem um personagem secreto: pergunte, vire quem não combina e chute antes do outro. Pokémon ou anime."
+            chips={["2 jogadores", "Online", "Pokémon e Anime"]}
+            accent="#e11d48"
+            art={<CaraArt />}
+            delay={1.05}
             offline={offline}
             className="lg:col-span-2"
           />

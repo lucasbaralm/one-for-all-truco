@@ -14,7 +14,7 @@ module.exports = async function menu({ browser }) {
 
   const cards = await page.$$eval('a[href^="/lobby/"]', (as) => as.map((a) => ({ href: a.getAttribute("href"), text: a.textContent })));
   const hrefs = cards.map((c) => c.href);
-  check("o menu tem os 10 jogos", cards.length >= 10 && ["fodinha", "ludo", "dobble", "uno", "forca", "mimica", "monopoly", "banco", "domino", "adedonha"].every((g) => hrefs.includes(`/lobby/${g}`)), hrefs);
+  check("o menu tem os 11 jogos", cards.length >= 11 && ["fodinha", "ludo", "dobble", "uno", "forca", "mimica", "monopoly", "banco", "domino", "adedonha", "cara"].every((g) => hrefs.includes(`/lobby/${g}`)), hrefs);
   const mono = cards.find((c) => c.href === "/lobby/monopoly");
   const banco = cards.find((c) => c.href === "/lobby/banco");
   check("cartão do Monopoly tem título, resumo e chips", /Monopoly/.test(mono.text) && /leilões|falência/i.test(mono.text) && /2 a 6 jogadores/.test(mono.text) && /Contra bots/.test(mono.text), mono.text);
