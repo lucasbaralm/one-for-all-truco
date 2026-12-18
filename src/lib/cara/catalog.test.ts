@@ -1,6 +1,11 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ANIME_PHOTOS, POKEMON_TYPES, SERIES, animePhoto, characterOf, deckPool, initials, pokemonArtwork } from "./catalog";
+import { POKEMON_TYPES, SERIES, animePicture, characterOf, deckPool, initials, pokemonArtwork } from "./catalog";
 import { BOARD_SIZE } from "./engine";
+
+/** The file under public/ that a picture path like /cara/anime/x.webp points to. */
+const publicFile = (src: string) => path.join(process.cwd(), "public", ...src.split("/").filter(Boolean));
 
 describe("baralho Pokémon", () => {
   const pool = deckPool("pokemon");
@@ -24,6 +29,12 @@ describe("baralho Pokémon", () => {
     const names = pool.map((id) => characterOf(id)!.name);
     expect(new Set(names).size).toBe(names.length);
   });
+
+  it("toda arte está no próprio site (public/cara/pokemon), nada vem de fora", () => {
+    expect(pokemonArtwork(25)).toBe("/cara/pokemon/25.webp");
+    const missing = pool.map((id) => characterOf(id)!.image!).filter((src) => !src.startsWith("/cara/pokemon/") || !fs.existsSync(publicFile(src)));
+    expect(missing).toEqual([]);
+  });
 });
 
 describe("baralho Anime", () => {
@@ -46,22 +57,16 @@ describe("baralho Anime", () => {
     for (const id of ["jojo-jonathan", "jojo-joseph", "jojo-jotaro", "jojo-josuke", "jojo-giorno", "jojo-jolyne", "jojo-johnny", "jojo-gappy", "jojo-jodio"]) expect(pool).toContain(id);
   });
 
-  it("fotos só para personagens que existem", () => {
-    for (const id of Object.keys(ANIME_PHOTOS)) expect(pool).toContain(id);
+  it("todo personagem de anime tem foto no próprio site (public/cara/anime), nada vem de fora", () => {
+    expect(animePicture("arcane-jinx")).toBe("/cara/anime/arcane-jinx.webp");
+    const missing = pool.map((id) => characterOf(id)!.image!).filter((src) => !src.startsWith("/cara/anime/") || !fs.existsSync(publicFile(src)));
+    expect(missing).toEqual([]);
   });
 
-  it("todo personagem de anime tem foto: miniatura do Fandom, com a imagem inteira de reserva", () => {
-    for (const id of pool) {
-      const c = characterOf(id)!;
-      expect(c.image, id).toMatch(/^https:\/\/static\.wikia\.nocookie\.net\/[^/]+\/images\/.+\/revision\/latest\/scale-to-width-down\/\d+\?cb=\d+$/);
-      expect(c.fallbackImage, id).toBe(c.image!.replace(/\/scale-to-width-down\/\d+/, ""));
-    }
-    // wide film stills get a bigger thumbnail (the card shows a narrow slice), and a custom focus where needed
-    expect(characterOf("spider-miles")!.image).toContain("/scale-to-width-down/1000?");
-    expect(characterOf("csm-denji")!.image).toContain("/scale-to-width-down/400?");
-    expect(characterOf("spider-pavitr")!.imagePosition).toBe("18% 40%");
-    expect(characterOf("jojo-jotaro")!.imagePosition).toBeUndefined();
-    expect(animePhoto("nao-existe")).toBeNull();
+  it("o script das imagens cobre exatamente os personagens do baralho", () => {
+    const script = fs.readFileSync(path.join(process.cwd(), "scripts", "build-cara-images.mjs"), "utf8");
+    const ids = [...script.matchAll(/^ {2}"([a-z0-9-]+)": \[/gm)].map((m) => m[1]);
+    expect(ids.sort()).toEqual([...pool].sort());
   });
 
   it("iniciais para a carta sem foto", () => {

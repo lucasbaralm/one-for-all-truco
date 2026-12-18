@@ -361,7 +361,7 @@ function CaraArt() {
           {c.kind === "pokemon" && (
             <>
               <span className="grid flex-1 place-items-center bg-sky-100">
-                {/* eslint-disable-next-line @next/next/no-img-element -- remote PokeAPI artwork */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- small pre-sized WebP from public/cara */}
                 <img src={pokemonArtwork(25)} alt="" className="h-14 w-14 object-contain" />
               </span>
               <span className="bg-white py-0.5 text-center text-[0.6rem] font-black text-zinc-900">Pikachu</span>
