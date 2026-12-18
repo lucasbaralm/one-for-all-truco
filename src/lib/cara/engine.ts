@@ -52,11 +52,15 @@ export interface CaraPlayer {
   awaySince: number | null;
 }
 
+/** How a question ended: answered on screen, or "aloud" = asked and answered outside the game (a call, in person). */
+export type QuestionResult = Answer | "aloud";
+
 export interface Question {
   by: string;
+  /** Empty for a question asked aloud. */
   text: string;
   /** null = still waiting for the answer. */
-  answer: Answer | null;
+  answer: QuestionResult | null;
 }
 
 export interface FinalGuess {
@@ -83,6 +87,8 @@ export type CaraEvent =
   | { t: "round"; n: number; starter: string }
   | { t: "ask"; p: string; text: string }
   | { t: "answer"; p: string; asker: string; answer: Answer; text: string }
+  /** `p` asked aloud and `by` (either player) tapped that it was answered: the turn passed. */
+  | { t: "aloud"; p: string; by: string }
   | { t: "guess"; p: string; character: string; correct: boolean }
   | { t: "round_won"; p: string; reason: "right" | "wrong" }
   | { t: "walkover"; p: string };
@@ -297,6 +303,32 @@ export function answer(state: CaraState, playerId: string, value: unknown): Resu
     turnId: playerId,
     step: "ask",
     events: [{ t: "answer", p: playerId, asker: last.by, answer: given, text: last.text }],
+    eventSeq: state.eventSeq + 1,
+  });
+}
+
+/**
+ * A question asked and answered outside the game (on a call, in person): on the asker's turn either player taps it and
+ * the turn passes, as after a typed question and its answer. `seen` = how many questions the tapping screen showed:
+ * when both tap at once, the second tap finds the list already grown and changes nothing.
+ */
+export function passAloud(state: CaraState, playerId: string, seen: unknown): Result {
+  if (state.phase !== "playing" || !state.round) return fail("not_playing");
+  if (!state.players.some((p) => p.id === playerId)) return fail("not_a_player");
+  const questions = state.round.questions;
+  if (typeof seen !== "number" || !Number.isInteger(seen) || seen < 0 || seen > questions.length) return fail("no_question");
+  if (seen < questions.length) return ok(state); // the turn already moved on: nothing to do
+  if (state.step !== "ask" || !state.turnId) return fail("not_your_turn");
+  const asker = state.turnId;
+  const other = opponentOf(state, asker);
+  if (!other) return fail("not_playing");
+  return ok({
+    ...state,
+    round: { ...state.round, questions: [...questions, { by: asker, text: "", answer: "aloud" }] },
+    turnId: other.id,
+    step: "ask",
+    stats: bump(state.stats, asker, "questions"),
+    events: [{ t: "aloud", p: asker, by: playerId }],
     eventSeq: state.eventSeq + 1,
   });
 }

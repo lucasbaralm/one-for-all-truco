@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@/lib/testing/clock";
-import { CaraState, answer, ask, createLobby, guess, joinLobby, startGame, toView } from "./engine";
+import { CaraState, answer, ask, createLobby, guess, joinLobby, passAloud, startGame, toView } from "./engine";
 import { diffCara } from "./feed";
 import { myChips, resultLabel, standingLine } from "./summary";
 import { characterOf } from "./catalog";
@@ -42,6 +42,19 @@ describe("histórico", () => {
     d = diffCara(prev, toView(s, "ana"), { me: "ana" });
     expect(d.items[0].text).toBe(`💥 ${b === "ana" ? "Você" : "Bia"} chutou ${characterOf(wrong)!.name} e errou`);
     expect(d.items[1].text).toContain("levou a rodada (");
+  });
+
+  it("pergunta por voz vira uma linha dizendo quem passou a vez", () => {
+    let s = started();
+    const a = s.turnId!;
+    const b = a === "ana" ? "bia" : "ana";
+    const name = (id: string) => (id === "ana" ? "Você" : "Bia");
+    let prev = toView(s, "ana");
+    s = must(passAloud(s, b, 0));
+    expect(diffCara(prev, toView(s, "ana"), { me: "ana" }).items.map((i) => i.text)).toEqual([`🎙️ ${name(b)} respondeu por voz a pergunta de ${name(a)}`]);
+    prev = toView(s, "ana");
+    s = must(passAloud(s, b, 1));
+    expect(diffCara(prev, toView(s, "ana"), { me: "ana" }).items.map((i) => i.text)).toEqual([`🎙️ ${name(b)} perguntou por voz e passou a vez`]);
   });
 
   it("recarregar no meio da partida não reconta o que já passou", () => {

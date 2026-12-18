@@ -114,6 +114,22 @@ describe("segredo pela rede", () => {
     expect(history[0].players_summary[0]).toEqual({ name: winner, score: 1 });
   });
 
+  it("pergunta por voz: quem respondeu toca e a vez passa; o toque atrasado de quem perguntou não muda nada", async () => {
+    const h = await match(1);
+    const askerId = ctlOf(h).state.turnId!;
+    const asker = askerId === "Ana" ? h.ana : h.bia;
+    const answerer = askerId === "Ana" ? h.bia : h.ana;
+    const answererId = askerId === "Ana" ? "Bia" : "Ana";
+    await h.say(h.zed, { type: "aloud", seen: 0 });
+    expect(h.zed.sent.pop()).toEqual({ type: "error", error: "not_a_player" });
+    await h.say(answerer, { type: "aloud", seen: 0 });
+    expect(view(h.zed)!).toMatchObject({ turnId: answererId, step: "ask", questions: [{ by: askerId, text: "", answer: "aloud" }] });
+    const before = asker.sent.length;
+    await h.say(asker, { type: "aloud", seen: 0 });
+    expect(asker.sent.length).toBe(before); // no error and no new state: the turn had already passed
+    expect(ctlOf(h).state.turnId).toBe(answererId);
+  });
+
   it("W.O.: com o outro fora por 1 minuto, quem ficou encerra e leva", async () => {
     vi.useFakeTimers();
     const h = await match(3);
