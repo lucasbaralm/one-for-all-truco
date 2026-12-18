@@ -15,6 +15,7 @@ import {
   guess,
   joinLobby,
   markReady,
+  passAloud,
   refreshClocks,
   removePlayer,
   resetFlips,
@@ -131,6 +132,41 @@ describe("rodada", () => {
     expect(s).toMatchObject({ turnId: b, step: "ask" });
     expect(s.events).toEqual([{ t: "answer", p: b, asker: a, answer: "no", text: "É do tipo fogo?" }]);
     expect(s.stats[a].questions).toBe(1);
+  });
+
+  it("pergunta por voz: qualquer um dos dois passa a vez de quem pergunta; o segundo toque não passa de novo", () => {
+    let s = started();
+    const a = s.turnId!;
+    const b = otherOf(s, a);
+    // the one who answered taps "Respondi, minha vez"
+    s = must(passAloud(s, b, 0));
+    expect(s.round!.questions).toEqual([{ by: a, text: "", answer: "aloud" }]);
+    expect(s).toMatchObject({ turnId: b, step: "ask" });
+    expect(s.events).toEqual([{ t: "aloud", p: a, by: b }]);
+    expect(s.stats[a].questions).toBe(1);
+    // the asker taps "Perguntei por voz" at the same time: their screen still showed 0 questions, nothing changes
+    expect(passAloud(s, a, 0)).toEqual({ ok: true, state: s });
+    // now b asks aloud and taps it themself
+    s = must(passAloud(s, b, 1));
+    expect(s.round!.questions[1]).toEqual({ by: b, text: "", answer: "aloud" });
+    expect(s).toMatchObject({ turnId: a, step: "ask" });
+    expect(s.events).toEqual([{ t: "aloud", p: b, by: b }]);
+    // typed and aloud questions mix: a types one, and while it waits for the answer nobody can pass it aloud
+    s = must(ask(s, a, "É lendário?"));
+    expect(passAloud(s, b, 3)).toEqual({ ok: false, error: "not_your_turn" });
+    expect(passAloud(s, a, 3)).toEqual({ ok: false, error: "not_your_turn" });
+    s = must(answer(s, b, "yes"));
+    expect(s.round!.questions.map((q) => q.answer)).toEqual(["aloud", "aloud", "yes"]);
+  });
+
+  it("pergunta por voz: só jogadores, só com a rodada em andamento, contagem válida", () => {
+    const s = started();
+    const a = s.turnId!;
+    expect(passAloud(s, "zed", 0)).toEqual({ ok: false, error: "not_a_player" });
+    for (const bad of [-1, 1, 0.5, "0", null]) expect(passAloud(s, a, bad)).toEqual({ ok: false, error: "no_question" });
+    expect(passAloud(lobby(), "ana", 0)).toEqual({ ok: false, error: "not_playing" });
+    const over = must(guess(s, a, secretOf(s, otherOf(s, a)), 0));
+    expect(passAloud(over, a, 0)).toEqual({ ok: false, error: "not_playing" });
   });
 
   it("pergunta curta, longa ou que não é texto é recusada", () => {

@@ -87,7 +87,8 @@ player and of a spectator. Reveal it in `toView` only when the phase allows (rou
   files in `public/cara/` built by `scripts/build-cara-images.mjs` (the anime sources and focus points are listed there); nothing is
   loaded from other sites, and the E2E suite checks it. Secret character and flipped cards are `perViewer`; the other side only gets a
   count of cards still up; secrets revealed at round end. No turn timer: after 60 s away the other player can claim a walkover. Questions
-  and answers happen in the game (typed question, Sim/Não/Não sei buttons), so no call is needed. The board grid picks 10x3, 6x5, 5x6 or
+  and answers happen in the game (typed question, Sim/Não/Não sei buttons), so no call is needed; players who do talk (a call, side by
+  side) can skip typing: `passAloud` lets either one pass the asker's turn, with a `seen` question count so two taps pass only once. The board grid picks 10x3, 6x5, 5x6 or
   3x10 from its container's aspect (`cara.css`).
 
 ## Screens and layout

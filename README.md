@@ -181,6 +181,10 @@ Two people, no bots (`src/lib/cara/`, `party/cara.ts`, `src/components/cara/`). 
   question (typed, 3 to 140 characters; the screen offers suggestions) that the other answers with Sim, Não or Não sei, and then the turn passes; or
   you guess: right, you take the round; wrong, the round goes to the other. Flipping cards down is private, allowed at any time and survives a reload.
   Whoever started the previous round does not start the next one.
+- **Asking aloud (optional):** players on a call or side by side can skip the typing. On the asker's turn either one taps a button
+  ("Respondi, minha vez" for the one who answered, "Perguntei por voz" for the one who asked) and the turn passes (`passAloud`); the
+  round's log shows "pergunta por voz" in its place. Typed and spoken questions mix freely. The tap carries how many questions its
+  screen showed, so two taps at once (or a double tap) pass the turn only once.
 - **Round end:** both secrets are revealed for 12 s (or until both press the button), then the next round deals a new board.
 - **Secrecy:** `perViewer`. Your secret and the cards you flipped go only to you; the other side only gets how many cards you still have up.
   The secrets list reaches everyone only once the round is over. Anyone watching gets no secret at all.
@@ -297,7 +301,7 @@ node e2e/stack.cjs                     # only brings up the stack (to open the g
 | `errors` | no login, the site gate, login refused by the game server, lowercase code |
 | `domino` | me + 3 bots in pairs playing THROUGH THE SCREEN to the target, with the screen checked against the server before every move (hand, playable tiles, line, scoreboard) and the choice of end; other people's hands never arrive; layout at 6 sizes with the long line (tiles inside the table and not overlapping); then two people with a boneyard (Comprar, target chosen only by the host); history with the winning pair |
 | `adedonha` | three people, three rounds: lobby settings, secret answers (from others and from spectators), STOP only with everything filled, an answer typed at the instant of someone else's STOP counting, repeated 5, wrong letter 0, majority cancellation (1 vote out of 2 does not cancel), a round that ends on time, reloading in the middle without losing anything, screen points equal to the server's, end of game and history; layout while writing and checking at 5 sizes |
-| `cara` | two people play a best of 3 THROUGH THE SCREEN: the lobby page creating a room with the deck, only the host changing deck or best of, secrets and flipped cards never reaching the other player or a spectator, a question answered, flips kept across a reload, a right guess and a wrong guess, the round end reveal, game over and history; then a Pokémon board and a walkover after the other player leaves; every card picture comes from the site itself and the match makes no request to another host; layout of the asking and answering screens at 5 sizes (all 30 cards on screen) |
+| `cara` | two people play a best of 3 THROUGH THE SCREEN: the lobby page creating a room with the deck, only the host changing deck or best of, secrets and flipped cards never reaching the other player or a spectator, a question answered, a question asked aloud passed from each side, flips kept across a reload, a right guess and a wrong guess, the round end reveal, game over and history; then a Pokémon board and a walkover after the other player leaves; every card picture comes from the site itself and the match makes no request to another host; layout of the asking, answering and waiting (aloud button) screens at 5 sizes (all 30 cards on screen) |
 
 Prerequisites: Chrome installed and ports 3000/1999/4010 free (the suite kills whatever is on them and **deletes `.next`**, because Next caches what it
 embedded from `NEXT_PUBLIC_*`). Puppeteer comes as a transitive dependency (old version: no new features in the scripts). A Next

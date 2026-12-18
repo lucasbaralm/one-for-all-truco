@@ -15,6 +15,7 @@ import {
   guess,
   joinLobby,
   markReady,
+  passAloud,
   refreshClocks,
   removePlayer,
   resetFlips,
@@ -146,6 +147,9 @@ export class CaraController {
         break;
       case "answer":
         result = answer(s, actorId, message.answer);
+        break;
+      case "aloud":
+        result = passAloud(s, actorId, message.seen);
         break;
       case "guess":
         result = guess(s, actorId, message.characterId, this.clock());

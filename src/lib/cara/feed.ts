@@ -37,6 +37,13 @@ export function describeCaraEvents(view: Scene, events: CaraEvent[], ctx: FeedCt
           color: color(e.p),
         });
         break;
+      case "aloud":
+        out.push({
+          text: e.by === e.p ? `🎙️ ${nameOf(view, e.p, ctx)} perguntou por voz e passou a vez` : `🎙️ ${nameOf(view, e.by, ctx)} respondeu por voz a pergunta de ${nameOf(view, e.p, ctx)}`,
+          tone: "info",
+          color: color(e.p),
+        });
+        break;
       case "guess":
         out.push(
           e.correct

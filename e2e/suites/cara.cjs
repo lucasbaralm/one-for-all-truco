@@ -227,7 +227,7 @@ module.exports = async function cara({ browser, stack }) {
     // layout: the asking screen (o1's turn) and the answering screen, at every size
     suite("Cara a Cara: layout da partida");
     await users[o1].page.type("[data-cara-ask-input]", "Usa óculos?");
-    for (const vp of VIEWPORTS) await layoutAt(users[o1].page, vp, ["[data-cara-secret]", "[data-cara-ask-input]", "[data-cara-ask-submit]", "[data-cara-guess-open]"], "pergunta");
+    for (const vp of VIEWPORTS) await layoutAt(users[o1].page, vp, ["[data-cara-secret]", "[data-cara-ask-input]", "[data-cara-ask-submit]", "[data-cara-guess-open]", "[data-cara-aloud-asked]"], "pergunta");
     await users[o1].page.setViewport(DESKTOP);
     await clickWhenReady(users[o1].page, "[data-cara-ask-submit]");
     await waitSel(users[s1].page, '[data-cara-answer="yes"]', 10000);
@@ -237,8 +237,25 @@ module.exports = async function cara({ browser, stack }) {
     await waitFor(async () => (await view(room, o1)).questions[1]?.answer === "unsure", 8000, "a resposta 'não sei'").catch(() => {});
     check("'Não sei' também é uma resposta", (await view(room, o1)).questions[1]?.answer === "unsure");
 
-    // o1 answered, so it's s1's turn again: s1 guesses right
+    // Asking aloud (on a call or side by side): s1 asks out loud, o1 answers out loud and taps "Respondi, minha vez".
+    suite("Cara a Cara: pergunta por voz");
     await waitFor(async () => (await view(room, s1)).turnId === s1, 8000, "a vez voltar pra quem começou");
+    await waitSel(users[o1].page, "[data-cara-aloud-answered]", 10000);
+    for (const vp of VIEWPORTS) await layoutAt(users[o1].page, vp, ["[data-cara-aloud-answered]"], "voz");
+    await users[o1].page.setViewport(DESKTOP);
+    await clickWhenReady(users[o1].page, "[data-cara-aloud-answered]");
+    await waitFor(async () => (await view(room, s1)).turnId === o1, 8000, "a vez passar depois da resposta por voz").catch(() => {});
+    vs = await view(room, s1);
+    check("'Respondi, minha vez' passa a vez sem digitar nada", vs.turnId === o1 && vs.step === "ask" && vs.questions[2]?.by === s1 && vs.questions[2]?.answer === "aloud", vs.questions[2]);
+    await waitFor(() => users[s1].page.evaluate(() => document.body.innerText.includes("pergunta por voz")), 8000, "a pergunta por voz no histórico").catch(() => {});
+    check("a pergunta por voz aparece no histórico da rodada", await users[s1].page.evaluate(() => document.body.innerText.includes("pergunta por voz")));
+    // now o1 asks aloud and taps "Perguntei por voz" on their own screen
+    await clickWhenReady(users[o1].page, "[data-cara-aloud-asked]");
+    await waitFor(async () => (await view(room, s1)).turnId === s1, 8000, "a vez voltar depois da pergunta por voz").catch(() => {});
+    vs = await view(room, s1);
+    check("'Perguntei por voz' também passa a vez", vs.turnId === s1 && vs.questions.length === 4 && vs.questions[3]?.by === o1, { turn: vs.turnId, n: vs.questions.length });
+
+    // after the two aloud questions it's s1's turn again: s1 guesses right
     await guessThrough(users[s1], opponentSecret[s1]);
     await waitPhase(both, "round_end", 15000);
     const roundEndWinner = await attr(alice.page, "[data-cara-roundend]", "data-cara-roundend");

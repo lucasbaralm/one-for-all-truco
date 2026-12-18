@@ -6,13 +6,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Eye, HelpCircle, ListChecks, LogOut, RotateCcw, Send, SmilePlus, Target, Volume2, VolumeX, WifiOff, X } from "lucide-react";
+import { Eye, HelpCircle, ListChecks, LogOut, Mic, RotateCcw, Send, SmilePlus, Target, Volume2, VolumeX, WifiOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FeedHistoryButton } from "@/components/feed/EventFeed";
 import { GameOverPanel } from "@/components/GameOverPanel";
 import { PlayerAvatar } from "@/components/game/PlayerAvatar";
 import { DECK_LABEL, POKEMON_TYPES, SERIES, characterOf, dexLabel } from "@/lib/cara/catalog";
-import { Answer, CaraPlayerView, MAX_QUESTION_CHARS, Question, cleanQuestion, validQuestion } from "@/lib/cara/engine";
+import { Answer, CaraPlayerView, MAX_QUESTION_CHARS, Question, QuestionResult, cleanQuestion, validQuestion } from "@/lib/cara/engine";
 import { ANSWER_LABEL } from "@/lib/cara/feed";
 import { CARA_ERROR_LABEL } from "@/lib/cara/protocol";
 import { myChips, resultLabel, standingLine } from "@/lib/cara/summary";
@@ -196,6 +196,14 @@ export default function CaraGame({ session, onExit, title }: CaraGameProps) {
     sfx.unlock();
     session.send({ type: "ask", text });
     setQuestion("");
+  };
+
+  // Asked and answered outside the game (a call, in person): passes the turn. `seen` makes a double tap (or both
+  // players tapping at once) pass only once.
+  const sendAloud = () => {
+    if (!seated || !playing || view.step !== "ask") return;
+    sfx.unlock();
+    session.send({ type: "aloud", seen: view.questions.length });
   };
 
   const sendAnswer = (a: Answer) => {
@@ -456,10 +464,23 @@ export default function CaraGame({ session, onExit, title }: CaraGameProps) {
                           </button>
                         ))}
                       </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <Button type="button" size="sm" onClick={() => setGuessMode(true)} className="gap-1.5 bg-amber-500 font-bold text-black hover:bg-amber-400" data-cara-guess-open="">
-                          <Target className="h-3.5 w-3.5" /> Chutar quem é
-                        </Button>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button type="button" size="sm" onClick={() => setGuessMode(true)} className="gap-1.5 bg-amber-500 font-bold text-black hover:bg-amber-400" data-cara-guess-open="">
+                            <Target className="h-3.5 w-3.5" /> Chutar quem é
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={sendAloud}
+                            title="Perguntou numa chamada ou pessoalmente? Passa a vez sem digitar."
+                            className="gap-1.5 font-bold"
+                            data-cara-aloud-asked=""
+                          >
+                            <Mic className="h-3.5 w-3.5" /> Perguntei por voz
+                          </Button>
+                        </div>
                         <FlipTools down={down.size} onReset={() => session.send({ type: "reset_flips" })} />
                       </div>
                     </form>
@@ -472,12 +493,18 @@ export default function CaraGame({ session, onExit, title }: CaraGameProps) {
                         <p className="text-sm font-bold text-zinc-300">Esperando {other?.name ?? "o outro"} responder…</p>
                       </>
                     ) : (
-                      <p className="text-sm font-bold text-zinc-300">
-                        <motion.span animate={{ opacity: [0.4, 1, 0.4] }} transition={{ duration: 1.6, repeat: Infinity }}>
-                          💭
-                        </motion.span>{" "}
-                        {other?.name ?? "O outro"} está pensando numa pergunta…
-                      </p>
+                      <>
+                        <p className="text-sm font-bold text-zinc-300">
+                          <motion.span animate={{ opacity: [0.4, 1, 0.4] }} transition={{ duration: 1.6, repeat: Infinity }}>
+                            💭
+                          </motion.span>{" "}
+                          {other?.name ?? "O outro"} vai perguntar…
+                        </p>
+                        <Button onClick={sendAloud} className="h-10 w-full gap-1.5 bg-emerald-500 font-black text-black hover:bg-emerald-400" data-cara-aloud-answered="">
+                          <Mic className="h-4 w-4" /> Respondi, minha vez
+                        </Button>
+                        <p className="text-[0.7rem] font-semibold text-zinc-400">Perguntou por voz (chamada ou pessoalmente)? Responda por lá e toque aqui.</p>
+                      </>
                     )}
                     <div className="flex items-center justify-center">
                       <FlipTools down={down.size} onReset={() => session.send({ type: "reset_flips" })} />
@@ -692,8 +719,9 @@ function FlipTools({ down, onReset }: { down: number; onReset: () => void }) {
   );
 }
 
-function AnswerPill({ answer }: { answer: Answer | null }) {
+function AnswerPill({ answer }: { answer: QuestionResult | null }) {
   if (!answer) return <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[0.65rem] font-black text-zinc-300">…</span>;
+  if (answer === "aloud") return <span className="shrink-0 rounded-full bg-sky-500/20 px-2 py-0.5 text-[0.65rem] font-black uppercase text-sky-200">🎙️ por voz</span>;
   return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[0.65rem] font-black uppercase ${ANSWER_STYLE[answer]}`}>{ANSWER_LABEL[answer]}</span>;
 }
 
@@ -704,7 +732,7 @@ function QuestionBubble({ q, who, color, big = false, compact = false }: { q: Qu
         {!compact && <p className="text-[0.65rem] font-black uppercase tracking-wide text-zinc-400">{who} perguntou</p>}
         <p className={`${big ? "text-lg" : compact ? "truncate text-xs" : "text-sm"} font-bold text-white`}>
           {compact && <span className="text-zinc-400">{who}: </span>}
-          {q.text}
+          {q.answer === "aloud" ? <span className="italic text-zinc-400">pergunta por voz</span> : q.text}
         </p>
       </div>
       <AnswerPill answer={q.answer} />
@@ -725,7 +753,7 @@ function QuestionLog({ questions, nameOf, colorOf }: { questions: Question[]; na
       {questions.map((q, i) => (
         <div key={i} className="flex items-center gap-2 rounded-lg bg-black/40 px-2 py-1.5" style={{ borderLeft: `3px solid ${colorOf(q.by)}` }}>
           <p className="min-w-0 flex-1 text-xs font-semibold leading-snug text-zinc-200">
-            <span className="font-black text-white">{nameOf(q.by)}:</span> {q.text}
+            <span className="font-black text-white">{nameOf(q.by)}:</span> {q.answer === "aloud" ? <span className="italic text-zinc-400">pergunta por voz</span> : q.text}
           </p>
           <AnswerPill answer={q.answer} />
         </div>

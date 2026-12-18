@@ -16,6 +16,11 @@ export type CaraClientMessage =
   | { type: "ask"; text: string }
   /** The answer to the question you were asked. */
   | { type: "answer"; answer: Answer }
+  /**
+   * The question was asked and answered outside the game (a call, in person): passes the turn. Either player can send
+   * it on the asker's turn; `seen` = how many questions this screen showed, so a double tap only passes once.
+   */
+  | { type: "aloud"; seen: number }
   /** Names the other's character (on your turn): a wrong guess loses the round. */
   | { type: "guess"; characterId: string }
   /** Flips a card of your own board down (or back up). */
