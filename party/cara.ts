@@ -1,6 +1,6 @@
 import { REACTION_EMOJIS } from "../src/lib/party-codes";
 import { CaraController } from "../src/lib/cara/controller";
-import { CARA_VERSION, CaraState, createLobby, toView } from "../src/lib/cara/engine";
+import { CARA_VERSION, CaraState, createLobby, isBotId, toView } from "../src/lib/cara/engine";
 import type { CaraServerMessage } from "../src/lib/cara/protocol";
 import { ControllerHooks, GameRoom, RoomController } from "./game-room";
 
@@ -48,7 +48,8 @@ export default class CaraRoom extends GameRoom<CaraState> {
     // A room saved in another shape (an older version): incompatible, back to the lobby instead of crashing.
     if (!state || state.version !== CARA_VERSION || !Array.isArray(state.players)) return createLobby();
     // awaySince null = "gone since the restart": the walkover window only starts once someone is back (setPaused).
-    return { ...state, players: state.players.map((p) => ({ ...p, connected: false, awaySince: null })) };
+    // the test bot has no connection to lose: it stays seated and keeps playing
+    return { ...state, players: state.players.map((p) => (isBotId(p.id) ? p : { ...p, connected: false, awaySince: null })) };
   }
 
   protected historyPrefix() {
@@ -57,6 +58,8 @@ export default class CaraRoom extends GameRoom<CaraState> {
 
   protected historyRow(state: CaraState) {
     if (!state.standings || !state.winnerId) return null;
+    // a match against the test bot is only a test: it stays out of the history
+    if (state.players.some((p) => isBotId(p.id))) return null;
     const winner = state.players.find((p) => p.id === state.winnerId);
     return {
       winner_name: winner?.name ?? state.standings[0].name,

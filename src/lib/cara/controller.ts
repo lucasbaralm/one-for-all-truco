@@ -2,9 +2,11 @@
 // what happens on its own (moving from a finished round to the next one). Runs on the room server (party/cara.ts),
 // with the same "game" clock as the other games (clock(), sped up only in end to end tests).
 
+import { chooseBotMove } from "./bot";
 import {
   CaraState,
   Result,
+  addBot,
   advanceRound,
   answer,
   ask,
@@ -13,6 +15,7 @@ import {
   createLobby,
   flip,
   guess,
+  isBotId,
   joinLobby,
   markReady,
   passAloud,
@@ -26,12 +29,26 @@ import {
   startGame,
 } from "./engine";
 import type { CaraClientMessage } from "./protocol";
+import { TIMING } from "./timing";
 
 type Rng = () => number;
 
+export type AutoAction =
+  /** The round's result is over: next round (or the end of the match). */
+  | { delayMs: number; actorId: null; message: { type: "advance" } }
+  /** The test bot's move, sent as if the bot had sent it. */
+  | { delayMs: number; actorId: string; message: CaraClientMessage };
+
 /** What the game does on its own next (null = waits for a person). `now` = game clock, in ms. */
-export function nextAutoAction(state: CaraState, now: number): { delayMs: number; message: { type: "advance" } } | null {
-  if (state.phase === "round_end") return { delayMs: Math.max(0, state.nextAt - now), message: { type: "advance" } };
+export function nextAutoAction(state: CaraState, now: number, rng: Rng = Math.random): AutoAction | null {
+  if (state.phase === "round_end") return { delayMs: Math.max(0, state.nextAt - now), actorId: null, message: { type: "advance" } };
+  const botId = state.turnId;
+  if (state.phase === "playing" && botId && isBotId(botId) && state.players.some((p) => p.id === botId && p.connected)) {
+    const move = chooseBotMove(state, botId, rng);
+    if (!move) return null;
+    const delayMs = TIMING.BOT_THINK_MIN_MS + rng() * (TIMING.BOT_THINK_MAX_MS - TIMING.BOT_THINK_MIN_MS);
+    return { delayMs, actorId: botId, message: move };
+  }
   return null;
 }
 
@@ -114,10 +131,13 @@ export class CaraController {
     switch (message.type) {
       case "join": {
         // A finished room that became empty: whoever arrives later starts over in the lobby.
-        const stale = s.phase === "game_over" && !s.players.some((p) => p.id === actorId) && !s.players.some((p) => p.connected);
+        const stale = s.phase === "game_over" && !s.players.some((p) => p.id === actorId) && !s.players.some((p) => p.connected && !isBotId(p.id));
         result = joinLobby(stale ? returnToLobby(s) : s, { id: actorId, name: message.name, avatarUrl: message.avatarUrl });
         break;
       }
+      case "add_bot":
+        result = isHost ? addBot(s) : notHost;
+        break;
       case "set_deck":
         result = isHost ? setDeck(s, message.deck) : notHost;
         break;
@@ -198,10 +218,14 @@ export class CaraController {
   private reschedule() {
     this.cancelTimer();
     if (this.paused) return;
-    const auto = nextAutoAction(this.state, this.clock());
+    const auto = nextAutoAction(this.state, this.clock(), this.rng);
     if (!auto) return;
     this.timer = this.setTimer(() => {
       this.timer = null;
+      if (auto.actorId !== null) {
+        this.dispatch(auto.actorId, auto.message);
+        return;
+      }
       const r = advanceRound(this.state, this.rng);
       if (r.ok) this.commit(r.state);
     }, auto.delayMs / this.speed);

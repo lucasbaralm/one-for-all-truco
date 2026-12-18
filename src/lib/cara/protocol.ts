@@ -10,6 +10,8 @@ export type CaraClientMessage =
   | { type: "set_deck"; deck: DeckId }
   | { type: "set_best_of"; bestOf: number }
   | { type: "kick"; playerId: string }
+  /** Host only, in the lobby: seats the test bot (plays at random) in the free seat. Kick removes it. */
+  | { type: "add_bot" }
   | { type: "leave" }
   | { type: "start" }
   /** A yes/no question (on your turn). */
@@ -41,6 +43,7 @@ export type CaraServerMessage =
 
 export const CARA_ERROR_LABEL: Record<string, string> = {
   room_full: "A sala já tem 2 jogadores. Você está assistindo.",
+  no_seat_for_bot: "Não tem lugar pro robô: a sala já tem 2 jogadores.",
   game_in_progress: "A partida já começou. Você está assistindo.",
   not_host: "Só o host pode fazer isso.",
   not_enough_players: "Cara a Cara precisa de exatamente 2 jogadores.",

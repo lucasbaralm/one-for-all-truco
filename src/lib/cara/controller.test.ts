@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { manualClock, mulberry32 } from "@/lib/testing/clock";
 import { CaraController } from "./controller";
-import { CaraState, createLobby } from "./engine";
+import { BOT_ID, CaraState, createLobby } from "./engine";
 import { TIMING } from "./timing";
 
 function setup(seed = 1, speed = 1) {
@@ -58,6 +58,61 @@ describe("permissões", () => {
     const n = changes.length;
     expect(ctl.dispatch("ana", { type: "flip", characterId: card, down: true }).ok).toBe(true);
     expect(changes.length).toBe(n);
+  });
+});
+
+describe("robô de teste", () => {
+  it("só o host chama o robô; ele joga sozinho uma partida inteira contra uma pessoa", () => {
+    const { ctl, clock } = setup(21);
+    ctl.dispatch("ana", { type: "join", name: "Ana" });
+    expect(ctl.dispatch("zed", { type: "add_bot" })).toEqual({ ok: false, error: "not_host" });
+    expect(ctl.dispatch("ana", { type: "add_bot" }).ok).toBe(true);
+    ctl.dispatch("ana", { type: "set_best_of", bestOf: 3 });
+    expect(ctl.dispatch("ana", { type: "start" }).ok).toBe(true);
+    let botMoves = 0;
+    for (let step = 0; step < 400 && ctl.state.phase !== "game_over"; step++) {
+      const s = ctl.state;
+      if (s.phase === "playing" && s.turnId === "ana") {
+        // Ana asks twice per round, then guesses at random too
+        const mine = s.round!.questions.filter((q) => q.by === "ana").length;
+        if (s.step === "answer") ctl.dispatch("ana", { type: "answer", answer: "no" });
+        else if (mine < 2) {
+          ctl.dispatch("ana", { type: "ask", text: "É azul?" });
+          // the bot never answers faster than its think time
+          const seq = ctl.state.eventSeq;
+          clock.advance(TIMING.BOT_THINK_MIN_MS - 1);
+          expect(ctl.state.eventSeq).toBe(seq);
+        } else ctl.dispatch("ana", { type: "guess", characterId: s.round!.board[step % 30] });
+        continue;
+      }
+      if (s.phase === "playing") {
+        // the bot's turn: it moves within its think time
+        clock.advance(TIMING.BOT_THINK_MAX_MS);
+        expect(ctl.state.eventSeq).toBeGreaterThan(s.eventSeq);
+        botMoves++;
+      } else clock.advance(TIMING.ROUND_END_MS);
+    }
+    expect(ctl.state.phase).toBe("game_over");
+    expect(botMoves).toBeGreaterThan(2);
+    expect(ctl.state.players.find((p) => p.id === BOT_ID)!.connected).toBe(true);
+  });
+
+  it("revanche contra o robô: ele continua na sala", () => {
+    const { ctl, clock } = setup(4);
+    ctl.dispatch("ana", { type: "join", name: "Ana" });
+    ctl.dispatch("ana", { type: "add_bot" });
+    ctl.dispatch("ana", { type: "set_best_of", bestOf: 1 });
+    ctl.dispatch("ana", { type: "start" });
+    for (let i = 0; i < 50 && ctl.state.phase === "playing"; i++) {
+      if (ctl.state.turnId === "ana" && ctl.state.step === "ask") ctl.dispatch("ana", { type: "guess", characterId: ctl.state.round!.board[0] });
+      else clock.advance(TIMING.BOT_THINK_MAX_MS);
+      if (ctl.state.turnId === "ana" && ctl.state.step === "answer") ctl.dispatch("ana", { type: "answer", answer: "yes" });
+    }
+    clock.advance(TIMING.ROUND_END_MS);
+    expect(ctl.state.phase).toBe("game_over");
+    ctl.dispatch("ana", { type: "rematch" });
+    expect(ctl.state.phase).toBe("lobby");
+    expect(ctl.state.players.map((p) => p.id)).toEqual(["ana", BOT_ID]);
   });
 });
 

@@ -11,6 +11,7 @@ const RULES: { icon: string; title: string; text: string }[] = [
   { icon: "👇", title: "Virar as cartas", text: "Clique num personagem pra virá-lo pra baixo quando ele não combinar mais com as respostas (e clique de novo pra desvirar). Pode virar a qualquer hora da rodada. O outro só vê quantas cartas você ainda tem de pé, nunca quais." },
   { icon: "🎯", title: "Chutar", text: "Na sua vez, em vez de perguntar, você pode chutar quem é o personagem do outro. Acertou, leva a rodada. Errou, a rodada vai pro adversário. Pense bem!" },
   { icon: "🏆", title: "Partida", text: "Melhor de 1, 3 ou 5 rodadas (o host escolhe). Quem começa perguntando se alterna a cada rodada." },
+  { icon: "🤖", title: "Robô de teste", text: "Sozinho na sala? O host pode chamar o robô pra testar o jogo. Ele pergunta, responde e chuta ao acaso, então não dá pra confiar nas respostas dele. Partidas contra o robô não entram no histórico." },
   { icon: "📡", title: "Se alguém cair", text: "A partida espera a pessoa voltar. Se ela ficar fora por 1 minuto, quem ficou pode encerrar e levar a vitória por W.O." },
 ];
 

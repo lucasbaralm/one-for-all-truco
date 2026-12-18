@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Copy, Crown, Eye, LogOut, Play, UserX, WifiOff } from "lucide-react";
+import { Bot, Check, Copy, Crown, Eye, LogOut, Play, UserX, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlayerAvatar } from "@/components/game/PlayerAvatar";
 import { DECK_IDS, DeckId, SERIES, SeriesId, pokemonArtwork } from "@/lib/cara/catalog";
@@ -160,7 +160,13 @@ export default function CaraLobbyRoom({ session, roomId, onExit }: { session: Ca
               className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/45 p-3"
             >
               <div className="relative">
-                <PlayerAvatar avatarUrl={p.avatarUrl} name={p.name} className="h-11 w-11" />
+                {p.bot ? (
+                  <div className="grid h-11 w-11 place-items-center rounded-full bg-sky-700 text-white">
+                    <Bot className="h-6 w-6" />
+                  </div>
+                ) : (
+                  <PlayerAvatar avatarUrl={p.avatarUrl} name={p.name} className="h-11 w-11" />
+                )}
                 <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-zinc-900 ${p.connected ? "bg-emerald-400" : "bg-zinc-500"}`} />
               </div>
               <div className="min-w-0 flex-1">
@@ -169,13 +175,14 @@ export default function CaraLobbyRoom({ session, roomId, onExit }: { session: Ca
                   {p.id === me && <span className="text-xs font-semibold text-zinc-400">(você)</span>}
                   {p.id === view.hostId && <Crown className="h-4 w-4 shrink-0 text-yellow-400" />}
                 </p>
-                <p className="text-xs text-zinc-400">{p.connected ? "Pronto" : "Reconectando…"}</p>
+                <p className="text-xs text-zinc-400">{p.bot ? "Pergunta, responde e chuta ao acaso" : p.connected ? "Pronto" : "Reconectando…"}</p>
               </div>
               {isHost && p.id !== me && (
                 <button
                   onClick={() => session.send({ type: "kick", playerId: p.id })}
-                  aria-label="Expulsar jogador"
-                  title="Expulsar jogador"
+                  aria-label={p.bot ? "Tirar o robô" : "Expulsar jogador"}
+                  title={p.bot ? "Tirar o robô" : "Expulsar jogador"}
+                  data-cara-kick={p.id}
                   className="shrink-0 rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-red-400"
                 >
                   <UserX className="h-4 w-4" />
@@ -185,6 +192,16 @@ export default function CaraLobbyRoom({ session, roomId, onExit }: { session: Ca
           ))}
         </AnimatePresence>
         {!full && <p className="px-1 text-xs text-zinc-500">Falta 1 jogador. Manda o link!</p>}
+        {!full && isHost && (
+          <button
+            onClick={() => session.send({ type: "add_bot" })}
+            data-cara-add-bot=""
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-sky-400/50 bg-sky-500/10 px-3 py-2.5 text-sm font-bold text-sky-200 hover:bg-sky-500/20"
+          >
+            <Bot className="h-4 w-4" /> Testar contra o robô
+            <span className="font-semibold text-sky-300/70">(responde ao acaso)</span>
+          </button>
+        )}
       </div>
 
       {isHost ? (
