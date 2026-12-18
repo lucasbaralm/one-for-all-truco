@@ -12,7 +12,6 @@ export type CardMark = "mine" | "theirs" | "guessed" | null;
 
 /** The picture alone (also used in the dialogs and on the round result). */
 export function CharacterPicture({ character, className = "" }: { character: Character; className?: string }) {
-  const [src, setSrc] = useState(character.image);
   const [failed, setFailed] = useState(false);
   const series = character.series ? SERIES[character.series] : null;
   const isPokemon = character.deck === "pokemon";
@@ -21,20 +20,9 @@ export function CharacterPicture({ character, className = "" }: { character: Cha
       className={`cara-pic ${isPokemon ? "cara-pic-pokemon" : "cara-pic-anime"} ${className}`}
       style={series ? { background: `linear-gradient(160deg, ${series.color}, #18181b 85%)` } : undefined}
     >
-      {src && !failed ? (
-        // eslint-disable-next-line @next/next/no-img-element -- remote pictures (PokeAPI sprites, Fandom wikis) at many sizes: next/image would only add a quota to spend
-        <img
-          src={src}
-          alt=""
-          style={character.imagePosition ? { objectPosition: character.imagePosition } : undefined}
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-          onError={() => {
-            if (character.fallbackImage && src !== character.fallbackImage) setSrc(character.fallbackImage);
-            else setFailed(true);
-          }}
-        />
+      {character.image && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element -- small pre-sized WebP files from public/: next/image would add nothing
+        <img src={character.image} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(true)} />
       ) : (
         <span className="cara-initials" aria-hidden>
           {initials(character.name)}

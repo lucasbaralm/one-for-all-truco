@@ -6,8 +6,8 @@
 //   • a question, its answer, flipping cards (kept across a reload), the questions log on both screens;
 //   • a right guess winning the round, a wrong guess handing it to the other player, the starter alternating;
 //   • the round end overlay, "ready" from both skipping the countdown, the game over and the match_history row;
-//   • the anime deck showing the pictures hotlinked from the Fandom wikis, the Pokémon deck showing real artwork,
-//     and a walkover claimed after the other player left;
+//   • both decks showing their pictures from the site itself (public/cara, nothing from other hosts), and a
+//     walkover claimed after the other player left;
 //   • the layout of the asking and answering screens at real usable screen sizes (PNGs in e2e/out/).
 //   node e2e/run.cjs cara
 
@@ -28,7 +28,7 @@ const attr = (page, sel, name) => page.$eval(sel, (e, n) => e.getAttribute(n), n
 // The room lobby is its own screen (no data-cara-phase): it counts as phase "lobby".
 const phaseOf = async (page) => ((await page.$("[data-cara-lobby]")) ? "lobby" : attr(page, "[data-cara-phase]", "data-cara-phase"));
 const card = (id) => `[data-cara-board] [data-cara-card="${id}"]`;
-// Image requests that fail are handled by the card itself (fallback sprite, then initials): not a page error.
+// Image requests that fail are handled by the card itself (initials on the series color): not a page error.
 const realErrors = (u) => u.errors.filter((e) => !/Failed to load resource|favicon|WebSocket|ERR_/.test(e));
 
 async function waitPhase(users, phase, ms = 60000) {
@@ -110,6 +110,17 @@ module.exports = async function cara({ browser, stack }) {
   const carla = await newUser(browser, "Carla");
   const users = { Alice: alice, Bruno: bruno };
   const both = [alice, bruno];
+  // Every request the two players' pages make to a host other than this machine (the site, the room server and the
+  // fake Supabase all run on localhost): the game must not depend on anything outside.
+  const outside = new Set();
+  for (const u of both) {
+    u.page.on("request", (r) => {
+      const url = r.url();
+      if (/^(data|blob|about|chrome):/.test(url)) return;
+      const host = new URL(url).hostname;
+      if (host !== "localhost" && host !== "127.0.0.1") outside.add(host);
+    });
+  }
   try {
     // ── lobby page ──────────────────────────────────────────────────────────
     suite("Cara a Cara: página do jogo");
@@ -159,14 +170,14 @@ module.exports = async function cara({ browser, stack }) {
     check("a tela de cada um mostra o próprio segredo", secretOnScreen.Alice === va.mySecret && secretOnScreen.Bruno === vb.mySecret, secretOnScreen);
     const boardCount = await alice.page.$$eval("[data-cara-board] [data-cara-card]", (c) => c.length);
     check("o tabuleiro na tela tem 30 cartas", boardCount === 30, boardCount);
-    // The anime pictures are hotlinked from the Fandom wikis: they must load on a page from another site.
+    // Every picture is served by the site itself (public/cara): nothing is loaded from other hosts.
     const animeImgs = () => alice.page.$$eval("[data-cara-board] img", (is) => is.map((i) => ({ done: i.complete, ok: i.naturalWidth > 0, src: i.currentSrc })));
     await waitFor(async () => {
       const is = await animeImgs();
       return is.length >= 30 && is.every((i) => i.done);
     }, 30000, "as 30 fotos do anime carregarem").catch(() => {});
     const aImgs = await animeImgs();
-    check("as cartas do anime mostram a foto de cada personagem (Fandom)", aImgs.filter((i) => i.ok && /static\.wikia\.nocookie\.net/.test(i.src)).length >= 28, aImgs.filter((i) => !i.ok).slice(0, 3));
+    check("as cartas do anime mostram a foto de cada personagem, servida pelo próprio site", aImgs.length === 30 && aImgs.every((i) => i.ok && i.src.startsWith(`${BASE}/cara/anime/`)), aImgs.filter((i) => !i.ok || !i.src.startsWith(`${BASE}/cara/anime/`)).slice(0, 3));
 
     // a spectator
     await carla.page.goto(`${BASE}/cara/${room}`, { waitUntil: "domcontentloaded" });
@@ -299,7 +310,7 @@ module.exports = async function cara({ browser, stack }) {
       return is.length >= 30 && is.every((i) => i.done);
     }, 30000, "as 30 artes carregarem").catch(() => {});
     const imgs = await boardImgs();
-    check("as cartas mostram a arte oficial de cada Pokémon", !!imgs && imgs.filter((i) => i.ok && /official-artwork/.test(i.src)).length >= 28, imgs ? imgs.filter((i) => !i.ok).slice(0, 3) : "sem imagens");
+    check("as cartas mostram a arte oficial de cada Pokémon, servida pelo próprio site", imgs.length === 30 && imgs.every((i) => i.ok && i.src.startsWith(`${BASE}/cara/pokemon/`)), imgs.filter((i) => !i.ok || !i.src.startsWith(`${BASE}/cara/pokemon/`)).slice(0, 3));
     await shot(alice.page, "cara-pokemon-1536x730.png");
 
     await bruno.close(); // Bruno's whole Chrome goes away (the socket closes for sure)
@@ -312,6 +323,7 @@ module.exports = async function cara({ browser, stack }) {
     check("o W.O. encerra a partida com vitória de quem ficou", wo.winnerId === "Alice" && wo.walkover === true, { winner: wo.winnerId, walkover: wo.walkover });
     check("a tela diz que foi por W.O.", await alice.page.evaluate(() => /W\.O\./.test(document.body.innerText)));
 
+    check("a partida inteira não fez nenhuma chamada pra fora (nem imagens)", outside.size === 0, [...outside]);
     for (const u of [alice, bruno, carla]) check(`${u.name}: nenhum erro no console`, realErrors(u).length === 0, realErrors(u).slice(0, 3));
   } finally {
     for (const u of [alice, bruno, carla]) await u.close();

@@ -70,12 +70,8 @@ export interface Character {
   id: string;
   name: string;
   deck: DeckId;
-  /** Picture URL (null = no picture yet: the card draws the initials on the series color). */
+  /** Picture under public/ (null = none: the card draws the initials on the series color). */
   image: string | null;
-  /** Another picture to try when `image` fails to load. */
-  fallbackImage?: string;
-  /** Where to center the crop of the picture (CSS object-position), when the default misses the character. */
-  imagePosition?: string;
   /** Pokémon only. */
   dex?: number;
   types?: PokemonType[];
@@ -85,9 +81,9 @@ export interface Character {
 
 // ── Pokémon ─────────────────────────────────────────────────────────────
 
-const ARTWORK = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon";
-export const pokemonArtwork = (dex: number) => `${ARTWORK}/other/official-artwork/${dex}.png`;
-const pokemonSprite = (dex: number) => `${ARTWORK}/${dex}.png`;
+// Every card picture lives in public/cara/ (built by scripts/build-cara-images.mjs): the game loads nothing from
+// other sites. Pokémon: the official artwork as a 192x192 WebP.
+export const pokemonArtwork = (dex: number) => `/cara/pokemon/${dex}.webp`;
 
 let pokemon: Character[] | null = null;
 function pokemonList(): Character[] {
@@ -102,7 +98,6 @@ function pokemonList(): Character[] {
           name,
           deck: "pokemon",
           image: pokemonArtwork(dex),
-          fallbackImage: pokemonSprite(dex),
           dex,
           types: types.split(",") as PokemonType[],
         } satisfies Character;
@@ -209,132 +204,13 @@ const ANIME_LIST: [string, string, SeriesId][] = [
   ["jojo-okuyasu", "Okuyasu", "jojo"],
 ];
 
-/**
- * Pictures of the anime characters, hotlinked from each series' Fandom wiki (static.wikia.nocookie.net serves them to
- * other sites). Each entry: [image path on the wiki CDN, its cache key (`cb`), thumbnail width (default 400; 1000 for
- * wide film stills, since the card only shows a narrow slice of them), focus (CSS object-position; default top center)].
- * A character missing here, or whose picture fails to load, shows its initials on the series color.
- * To swap a picture: open the file on the wiki, copy the image URL
- * (https://static.wikia.nocookie.net/<path>/revision/latest?cb=<cb>) and split it into path and cb.
- */
-export const ANIME_PHOTOS: Record<string, [path: string, cb: string, width?: number, focus?: string]> = {
-  "arcane-jinx": ["arcane/images/7/71/JinxS2End.png", "20250420160319"],
-  "arcane-vi": ["arcane/images/c/ca/ViFinaleSitting.jpg", "20250315071641"],
-  "arcane-caitlyn": ["arcane/images/4/49/CaitlynFinale.jpg", "20250315073154"],
-  "arcane-jayce": ["arcane/images/f/f6/Astral_Jayce.png", "20250203233045"],
-  "arcane-viktor": ["arcane/images/e/e2/AstralViktor.png", "20250323005235"],
-  "arcane-ekko": ["arcane/images/5/5a/EkkoS2End.png", "20250420160534"],
-  "arcane-silco": ["arcane/images/4/46/Silco2_Arcane_Render.png", "20240524011310"],
-  "arcane-vander": ["arcane/images/5/5d/Vader_%28Human%29.png", "20241202111630"],
-  "arcane-mel": ["arcane/images/a/ab/Mel_Noxus_Arcane_Season_2_Render.png", "20250322141047"],
-  "arcane-heimerdinger": ["arcane/images/1/19/Heimer_Full.jpeg", "20250131022948"],
-  "arcane-sevika": ["arcane/images/d/d7/Sevika_Arcane_Season_2_Renderpng.png", "20260215134459"],
-  "arcane-ambessa": ["arcane/images/1/14/AmbessaS2ACT1-3.jpg", "20250315084814"],
-  "csm-denji": ["chainsaw-man/images/b/b0/Denji_Reze_Arc_anime_design.png", "20250324010006"],
-  "csm-power": ["chainsaw-man/images/a/ac/Power_anime_design_2.png", "20231006042039"],
-  "csm-aki": ["chainsaw-man/images/c/cb/Aki_Reze_Arc_anime_design.png", "20250323073818"],
-  "csm-makima": ["chainsaw-man/images/5/54/Makima_Reze_Arc_anime_design.png", "20250323073730"],
-  "csm-pochita": ["chainsaw-man/images/5/54/Pochita_anime_design.png", "20220919121110"],
-  "csm-himeno": ["chainsaw-man/images/9/91/Himeno_anime_design.png", "20220919121139"],
-  "csm-kobeni": ["chainsaw-man/images/3/3c/Kobeni_Reze_Arc_anime_design.png", "20250323073910"],
-  "csm-kishibe": ["chainsaw-man/images/3/32/Kishibe_anime_design.png", "20220919121203"],
-  "csm-reze": ["chainsaw-man/images/8/8a/Reze_Reze_Arc_anime_design.png", "20250323073718"],
-  "csm-angel": ["chainsaw-man/images/8/8a/Angel_Devil_Reze_Arc_anime_design.png", "20250323073923"],
-  "csm-beam": ["chainsaw-man/images/f/fc/Beam_Reze_Arc_anime_design.png", "20250323073917"],
-  "csm-asa": ["chainsaw-man/images/9/9b/Volume_20_%28Textless%29.png", "20250503033800"],
-  "xmen-wolverine": ["marveldatabase/images/3/30/James_Howlett_%28Earth-92131%29_from_X-Men_%2797_Season_1_002.jpg", "20251115171437"],
-  "xmen-cyclops": ["marveldatabase/images/f/f4/X-Men_%2797_Promotional_006.jpg", "20260909081159"],
-  "xmen-jean": ["marveldatabase/images/1/16/X-Men_%2797_Promotional_004.jpg", "20260909084248"],
-  "xmen-storm": ["marveldatabase/images/e/ea/Ororo_Munroe_%28Earth-92131%29_from_X-Men_%2797_Season_1_002.jpg", "20251115170450"],
-  "xmen-rogue": ["marveldatabase/images/2/27/X-Men_%2797_Promotional_001.jpg", "20260909092325"],
-  "xmen-gambit": ["marveldatabase/images/f/fb/Remy_LeBeau_%28Earth-92131%29_from_X-Men_%2797_Season_1_001.jpg", "20240222044201"],
-  "xmen-beast": ["marveldatabase/images/6/68/Henry_McCoy_%28Earth-92131%29_from_X-Men_%2797_001.jpg", "20260909125131"],
-  "xmen-jubilee": ["marveldatabase/images/e/e0/X-Men_%2797_Promotional_003.jpg", "20260909084350"],
-  "xmen-magneto": ["marveldatabase/images/7/72/X-Men_%2797_Promotional_005.jpg", "20260909083305"],
-  "xmen-xavier": ["marveldatabase/images/e/ea/Charles_Xavier_%28Earth-92131%29_from_X-Men_%2797_002.jpg", "20261210104853"],
-  "xmen-nightcrawler": ["marveldatabase/images/c/c1/X-Men_%2797_Promotional_007.jpg", "20260908170232"],
-  "xmen-morph": ["marveldatabase/images/e/ef/Morph_%28Earth-92131%29_from_X-Men_%2797_Season_1_002.jpg", "20251115170016"],
-  "frieren-frieren": ["frieren/images/3/35/Frieren_anime_profile.png", "20230521074853"],
-  "frieren-fern": ["frieren/images/3/3a/Fern_anime_profile.png", "20230807091524"],
-  "frieren-stark": ["frieren/images/4/45/Stark_anime_profile.png", "20230807091552"],
-  "frieren-himmel": ["frieren/images/9/92/Himmel_anime_profile.png", "20230714204210"],
-  "frieren-heiter": ["frieren/images/f/f2/Heiter_anime_profile.png", "20230714205913"],
-  "frieren-eisen": ["frieren/images/9/97/Eisen_anime_profile.png", "20230714205930"],
-  "frieren-sein": ["frieren/images/8/8d/Sein_anime_profile.png", "20231128092945"],
-  "frieren-ubel": ["frieren/images/9/97/%C3%9Cbel_anime_profile.png", "20240122054527"],
-  "frieren-denken": ["frieren/images/1/16/Denken_anime_profile.png", "20240122054418"],
-  "frieren-serie": ["frieren/images/6/6a/Serie_anime_profile.png", "20240201093453"],
-  "frieren-aura": ["frieren/images/e/e3/Aura_anime_profile.png", "20231013174846"],
-  "frieren-methode": ["frieren/images/2/20/Methode_anime_profile.png", "20240213200512"],
-  "spider-miles": ["intothespiderverse/images/d/d1/MilesStare.jpg", "20250401050232", 1000],
-  "spider-gwen": ["intothespiderverse/images/0/02/Gwen_Stacy_%28Earth-65%29_from_Spider-Man_Across_the_Spider-Verse_004.png", "20230818034627", 1000],
-  "spider-peterb": ["intothespiderverse/images/4/41/Peterbparkeratsv.jpg", "20230918230747", 1000],
-  "spider-miguel": ["intothespiderverse/images/b/bd/GH0khxnXkAABQR1.jpg", "20240318075815", 1000],
-  "spider-hobie": ["intothespiderverse/images/4/48/Hobiebrown.jpg", "20231001044404", 1000],
-  "spider-pavitr": ["intothespiderverse/images/4/43/Pavitr_Prabhakar.jpg", "20240616005027", 1000, "18% 40%"],
-  "spider-peni": ["intothespiderverse/images/b/b0/Peni_Parker_and_SPdr_ITSV_render.png", "20230729004647"],
-  "spider-noir": ["intothespiderverse/images/a/a3/SpiderManNoir-BeyondtheSpiderVerse.png", "20261207135912"],
-  "spider-ham": ["intothespiderverse/images/c/c2/Spider-Ham_1.png", "20230510183249", 1000],
-  "spider-jessica": ["intothespiderverse/images/9/9b/JessicDrewSmile.jpg", "20240616005724", 1000],
-  "spider-spot": ["intothespiderverse/images/9/9b/Thespotfinallook.jpg", "20230917200127", 1000],
-  "spider-prowler": ["intothespiderverse/images/2/2a/Aaron_Davis_%28E-1610%29_001.png", "20210612141105", 1000],
-  "fc-fionna": ["adventuretimewithfinnandjake/images/3/33/Fionna_Unedited.png", "20251227025249"],
-  "fc-cake": ["adventuretimewithfinnandjake/images/0/09/Cake_the_Cat_%28Prismo_the_Wishmaster%29.png", "20230927124446", 400, "0% 15%"],
-  "fc-simon": ["adventuretimewithfinnandjake/images/3/3d/Young_Ice_King_without_crown.png", "20260116090049"],
-  "fc-gary": ["adventuretimewithfinnandjake/images/4/47/Gary_Prince_render.png", "20230909085728"],
-  "fc-marshall": ["adventuretimewithfinnandjake/images/8/89/Human_Marshall_Lee.png", "20230909064337"],
-  "fc-scarab": ["adventuretimewithfinnandjake/images/f/f6/Scarab_Cutout.png", "20230908013548"],
-  "fc-prismo": ["adventuretimewithfinnandjake/images/9/93/Prismo.png", "20130131131715", 1000, "0% 55%"],
-  "fc-icequeen": ["adventuretimewithfinnandjake/images/f/f6/Ice_Queen_Human.png", "20230918134624"],
-  "fc-betty": ["adventuretimewithfinnandjake/images/c/c9/BettyRender.png", "20141120020644"],
-  "fc-huntress": ["adventuretimewithfinnandjake/images/6/6f/Huntress.png", "20251204190958"],
-  "fc-flameprince": ["adventuretimewithfinnandjake/images/7/74/Dj_flame.png", "20230929222343"],
-  "fc-winterking": ["adventuretimewithfinnandjake/images/d/d0/Winter_King_with_Crown.png", "20231207000726"],
-  "jojo-jonathan": ["jjba/images/f/fd/Jonathan_Joestar_Menacing.png", "20230206214104"],
-  "jojo-joseph": ["jjba/images/f/fc/Joseph_Infobox.jpg", "20190628200225"],
-  "jojo-jotaro": ["jjba/images/0/01/JotaroProfile.png", "20191125014406"],
-  "jojo-josuke": ["jjba/images/2/28/JOsuke4_infobox_manga.jpg", "20200520183708"],
-  "jojo-giorno": ["jjba/images/c/c3/Screen_Shot_2020-01-10_at_9.23.23_am.png", "20230528225838"],
-  "jojo-jolyne": ["jjba/images/3/3e/Jolyne_infobox_manga.jpg", "20181124040209"],
-  "jojo-johnny": ["jjba/images/d/d9/Johnny_Joestar_Part_7.jpg", "20181104035833"],
-  "jojo-gappy": ["jjba/images/3/3a/Josuke_JJL_Infobox_Manga.png", "20231225183650"],
-  "jojo-jodio": ["jjba/images/0/08/Jodio_Joestar_Manga.png", "20240620164812"],
-  "jojo-kakyoin": ["jjba/images/5/50/Kakyoin01.jpg", "20140914113930"],
-  "jojo-polnareff": ["jjba/images/7/78/Polnareff_manga_profile.png", "20191217153714"],
-  "jojo-bucciarati": ["jjba/images/a/ac/Screen_Shot_2020-01-10_at_8.36.26_am.png", "20200110083656"],
-  "jojo-gyro": ["jjba/images/d/df/GyroP.png", "20180906002754"],
-  "jojo-okuyasu": ["jjba/images/4/44/Okuyasu_Manga.jpg", "20191224161329"],
-};
-
-const FANDOM_CDN = "https://static.wikia.nocookie.net";
-
-/** An anime character's picture (null = none yet): a thumbnail, with the full size image as the fallback. */
-export function animePhoto(id: string): { image: string; fallbackImage: string; focus?: string } | null {
-  const photo = ANIME_PHOTOS[id];
-  if (!photo) return null;
-  const [path, cb, width = 400, focus] = photo;
-  return {
-    image: `${FANDOM_CDN}/${path}/revision/latest/scale-to-width-down/${width}?cb=${cb}`,
-    fallbackImage: `${FANDOM_CDN}/${path}/revision/latest?cb=${cb}`,
-    ...(focus ? { focus } : {}),
-  };
-}
+/** An anime character's picture: cropped to the card from its Fandom wiki picture by scripts/build-cara-images.mjs. */
+export const animePicture = (id: string) => `/cara/anime/${id}.webp`;
 
 let anime: Character[] | null = null;
 function animeList(): Character[] {
   if (!anime) {
-    anime = ANIME_LIST.map(([id, name, series]) => {
-      const photo = animePhoto(id);
-      return {
-        id,
-        name,
-        deck: "anime",
-        series,
-        image: photo?.image ?? null,
-        ...(photo ? { fallbackImage: photo.fallbackImage } : {}),
-        ...(photo?.focus ? { imagePosition: photo.focus } : {}),
-      } satisfies Character;
-    });
+    anime = ANIME_LIST.map(([id, name, series]) => ({ id, name, deck: "anime", series, image: animePicture(id) }) satisfies Character);
   }
   return anime;
 }

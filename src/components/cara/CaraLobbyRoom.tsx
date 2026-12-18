@@ -18,7 +18,7 @@ export function DeckPreview({ deck, compact = false }: { deck: DeckId; compact?:
         <span className="flex -space-x-3">
           {[25, 6, 94].map((dex) => (
             <span key={dex} className="grid h-11 w-11 place-items-center rounded-full border-2 border-white/80 bg-sky-100 shadow">
-              {/* eslint-disable-next-line @next/next/no-img-element -- remote PokeAPI artwork */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- small pre-sized WebP from public/cara */}
               <img src={pokemonArtwork(dex)} alt="" className="h-9 w-9 object-contain" loading="lazy" />
             </span>
           ))}
