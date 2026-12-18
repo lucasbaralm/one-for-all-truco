@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { FeedHistoryButton } from "@/components/feed/EventFeed";
 import { GameOverPanel } from "@/components/GameOverPanel";
 import { PlayerAvatar } from "@/components/game/PlayerAvatar";
-import { DECK_LABEL, POKEMON_TYPES, SERIES, characterOf, dexLabel } from "@/lib/cara/catalog";
+import { DECK_LABEL, POKEMON_TYPES, QUESTION_IDEAS, SERIES, characterOf, dexLabel } from "@/lib/cara/catalog";
 import { Answer, CaraPlayerView, MAX_QUESTION_CHARS, Question, QuestionResult, cleanQuestion, validQuestion } from "@/lib/cara/engine";
 import { ANSWER_LABEL } from "@/lib/cara/feed";
 import { CARA_ERROR_LABEL } from "@/lib/cara/protocol";
@@ -34,11 +34,6 @@ interface CaraGameProps {
 }
 
 /** Question ideas for each deck: a click fills the field (the player can still edit it). */
-const SUGGESTIONS: Record<"pokemon" | "anime", string[]> = {
-  pokemon: ["É do tipo Fogo?", "É do tipo Água?", "Tem dois tipos?", "É lendário?", "Tem asas?", "É azul?", "Tem cauda?", "É da 1ª geração?"],
-  anime: ["É de JoJo?", "É de Arcane?", "É mulher?", "Usa óculos?", "Tem cabelo preto?", "É vilão?", "Tem poderes?", "Usa chapéu?"],
-};
-
 const ANSWER_STYLE: Record<Answer, string> = {
   yes: "bg-emerald-500 text-emerald-950",
   no: "bg-red-500 text-white",
@@ -77,6 +72,8 @@ export default function CaraGame({ session, onExit, title }: CaraGameProps) {
   const eventSeq = view?.eventSeq ?? 0;
   const mine = view?.players.find((p) => p.id === me);
   const other = view?.players.find((p) => p.id !== me);
+  // Against the test bot there is nobody to talk to: no "out loud" buttons.
+  const otherIsBot = !!other?.bot;
   const seated = !!mine;
   const playing = phase === "playing";
   const myTurnAsk = playing && view?.step === "ask" && view.turnId === me;
@@ -458,7 +455,7 @@ export default function CaraGame({ session, onExit, title }: CaraGameProps) {
                         </Button>
                       </div>
                       <div className="cara-chips">
-                        {SUGGESTIONS[view.deck].map((s) => (
+                        {QUESTION_IDEAS[view.deck].map((s) => (
                           <button key={s} type="button" onClick={() => setQuestion(s)} className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[0.7rem] font-semibold text-zinc-300 hover:bg-white/10">
                             {s}
                           </button>
@@ -469,17 +466,19 @@ export default function CaraGame({ session, onExit, title }: CaraGameProps) {
                           <Button type="button" size="sm" onClick={() => setGuessMode(true)} className="gap-1.5 bg-amber-500 font-bold text-black hover:bg-amber-400" data-cara-guess-open="">
                             <Target className="h-3.5 w-3.5" /> Chutar quem é
                           </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            onClick={sendAloud}
-                            title="Perguntou numa chamada ou pessoalmente? Passa a vez sem digitar."
-                            className="gap-1.5 font-bold"
-                            data-cara-aloud-asked=""
-                          >
-                            <Mic className="h-3.5 w-3.5" /> Perguntei por voz
-                          </Button>
+                          {!otherIsBot && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={sendAloud}
+                              title="Perguntou numa chamada ou pessoalmente? Passa a vez sem digitar."
+                              className="gap-1.5 font-bold"
+                              data-cara-aloud-asked=""
+                            >
+                              <Mic className="h-3.5 w-3.5" /> Perguntei por voz
+                            </Button>
+                          )}
                         </div>
                         <FlipTools down={down.size} onReset={() => session.send({ type: "reset_flips" })} />
                       </div>
@@ -500,10 +499,14 @@ export default function CaraGame({ session, onExit, title }: CaraGameProps) {
                           </motion.span>{" "}
                           {other?.name ?? "O outro"} vai perguntar…
                         </p>
-                        <Button onClick={sendAloud} className="h-10 w-full gap-1.5 bg-emerald-500 font-black text-black hover:bg-emerald-400" data-cara-aloud-answered="">
-                          <Mic className="h-4 w-4" /> Respondi, minha vez
-                        </Button>
-                        <p className="text-[0.7rem] font-semibold text-zinc-400">Perguntou por voz (chamada ou pessoalmente)? Responda por lá e toque aqui.</p>
+                        {!otherIsBot && (
+                          <>
+                            <Button onClick={sendAloud} className="h-10 w-full gap-1.5 bg-emerald-500 font-black text-black hover:bg-emerald-400" data-cara-aloud-answered="">
+                              <Mic className="h-4 w-4" /> Respondi, minha vez
+                            </Button>
+                            <p className="text-[0.7rem] font-semibold text-zinc-400">Perguntou por voz (chamada ou pessoalmente)? Responda por lá e toque aqui.</p>
+                          </>
+                        )}
                       </>
                     )}
                     <div className="flex items-center justify-center">

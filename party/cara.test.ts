@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CaraRoom from "./cara";
 import { FakeConn, makeHarness, stubSupabase } from "./test-utils";
-import { CARA_VERSION, createLobby } from "../src/lib/cara/engine";
+import { BOT_ID, CARA_VERSION, createLobby } from "../src/lib/cara/engine";
 import type { CaraState, CaraView } from "../src/lib/cara/engine";
 import { TIMING } from "../src/lib/cara/timing";
 
@@ -142,15 +142,69 @@ describe("segredo pela rede", () => {
   });
 });
 
+describe("robô de teste", () => {
+  it("o host chama o robô, ele joga pela rede e a partida contra ele não vai pro histórico", async () => {
+    vi.useFakeTimers();
+    const h = makeHarness(CaraRoom);
+    const ana = await h.connect("Ana");
+    const zed = await h.connect("Zed");
+    await h.say(ana, { type: "join", name: "Ana" });
+    await h.say(zed, { type: "add_bot" });
+    expect(zed.sent.pop()).toEqual({ type: "error", error: "not_host" });
+    await h.say(ana, { type: "add_bot" });
+    expect(view(ana)!.players.map((p) => [p.id, p.bot])).toEqual([["Ana", false], [BOT_ID, true]]);
+    await h.say(ana, { type: "set_best_of", bestOf: 1 });
+    await h.say(ana, { type: "start" });
+    expect(view(ana)!.phase).toBe("playing");
+    // whoever starts, the bot moves on its own within its think time
+    if (ctlOf(h).state.turnId === BOT_ID) {
+      vi.advanceTimersByTime(TIMING.BOT_THINK_MAX_MS);
+      expect(view(ana)!).toMatchObject({ turnId: "Ana", step: "answer" });
+      await h.say(ana, { type: "answer", answer: "yes" });
+    }
+    await h.say(ana, { type: "ask", text: "É do tipo Fogo?" });
+    vi.advanceTimersByTime(TIMING.BOT_THINK_MAX_MS);
+    expect(["yes", "no", "unsure"]).toContain(view(ana)!.questions.at(-1)!.answer);
+    expect(view(ana)!.mySecret).not.toBeNull();
+    // the bot's secret stays on the server too (its id is on the public board, so look for it as a secret)
+    const botSecret = ctlOf(h).state.round!.secrets[BOT_ID];
+    for (const c of [ana, zed]) {
+      expect(allJson(c)).not.toContain(`"mySecret":"${botSecret}"`);
+      expect(allJson(c)).not.toContain(`"${BOT_ID}":"${botSecret}"`);
+    }
+    // having answered, the bot asks next (one of the deck's ideas); Ana answers and it is her turn again
+    vi.advanceTimersByTime(TIMING.BOT_THINK_MAX_MS);
+    expect(view(ana)!).toMatchObject({ turnId: "Ana", step: "answer" });
+    expect(view(ana)!.questions.at(-1)!.by).toBe(BOT_ID);
+    await h.say(ana, { type: "answer", answer: "no" });
+    // Ana guesses wrong: the bot takes the match, which stays out of the history
+    const wrong = ctlOf(h).state.round!.board.find((c) => c !== ctlOf(h).state.round!.secrets[BOT_ID])!;
+    await h.say(ana, { type: "guess", characterId: wrong });
+    await h.say(ana, { type: "ready" });
+    expect(view(ana)!).toMatchObject({ phase: "game_over", winnerId: BOT_ID });
+    vi.useRealTimers();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(history).toHaveLength(0);
+  });
+});
+
 describe("salvar e restaurar", () => {
   it("sala de formato antigo volta pro lobby; sala atual volta com todo mundo desconectado", async () => {
     const old = makeHarness(CaraRoom, { storage: { state: { version: 0, phase: "playing" } } });
     await old.server.onStart!();
     expect(ctlOf(old).state.phase).toBe("lobby");
 
-    const saved: CaraState = { ...createLobby(), version: CARA_VERSION, players: [{ id: "Ana", name: "Ana", connected: true, wins: 1, awaySince: null }] };
+    const saved: CaraState = {
+      ...createLobby(),
+      version: CARA_VERSION,
+      players: [
+        { id: "Ana", name: "Ana", connected: true, wins: 1, awaySince: null },
+        { id: BOT_ID, name: "Robô (teste)", connected: true, wins: 0, awaySince: null },
+      ],
+    };
     const h = makeHarness(CaraRoom, { storage: { state: saved } });
     await h.server.onStart!();
     expect(ctlOf(h).state.players[0]).toMatchObject({ connected: false, wins: 1 });
+    expect(ctlOf(h).state.players[1]).toMatchObject({ id: BOT_ID, connected: true }); // the bot has no connection to lose
   });
 });

@@ -246,3 +246,9 @@ export function initials(name: string): string {
 }
 
 export const DECK_LABEL: Record<DeckId, string> = { pokemon: "Pokémon", anime: "Anime" };
+
+/** Question ideas per deck: the chips under the question box, and what the test bot asks. */
+export const QUESTION_IDEAS: Record<DeckId, readonly string[]> = {
+  pokemon: ["É do tipo Fogo?", "É do tipo Água?", "Tem dois tipos?", "É lendário?", "Tem asas?", "É azul?", "Tem cauda?", "É da 1ª geração?"],
+  anime: ["É de JoJo?", "É de Arcane?", "É mulher?", "Usa óculos?", "Tem cabelo preto?", "É vilão?", "Tem poderes?", "Usa chapéu?"],
+};

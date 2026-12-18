@@ -3,8 +3,10 @@ import { mulberry32 } from "@/lib/testing/clock";
 import { deckPool } from "./catalog";
 import {
   BOARD_SIZE,
+  BOT_ID,
   CaraState,
   MAX_QUESTION_CHARS,
+  addBot,
   advanceRound,
   answer,
   ask,
@@ -80,6 +82,37 @@ describe("lobby", () => {
 
   it("melhor de 1/3/5 = 1/2/3 vitórias", () => {
     expect([1, 3, 5].map(winsNeeded)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("robô de teste", () => {
+  it("senta na vaga livre, só no lobby e só um; nunca vira host; conta como conectado", () => {
+    let s = must(joinLobby(createLobby(), { id: "ana", name: "ANA" }));
+    s = must(addBot(s));
+    expect(s.players[1]).toMatchObject({ id: BOT_ID, name: "Robô (teste)", connected: true });
+    expect(s.hostId).toBe("ana");
+    expect(addBot(s)).toEqual({ ok: false, error: "no_seat_for_bot" });
+    expect(joinLobby(s, { id: "bia", name: "BIA" })).toEqual({ ok: false, error: "room_full" });
+    expect(addBot(lobby())).toEqual({ ok: false, error: "no_seat_for_bot" });
+    const playing = must(startGame(s, mulberry32(3)));
+    expect(addBot(playing)).toEqual({ ok: false, error: "not_in_lobby" });
+    expect(toView(playing, "ana").players.map((p) => p.bot)).toEqual([false, true]);
+  });
+
+  it("quem sai do lobby deixando só o robô esvazia a sala; tirar o robô abre a vaga de novo", () => {
+    const s = must(addBot(must(joinLobby(createLobby(), { id: "ana", name: "ANA" }))));
+    expect(removePlayer(s, "ana", 0)).toMatchObject({ players: [], hostId: null });
+    const without = removePlayer(s, BOT_ID, 0);
+    expect(without.players.map((p) => p.id)).toEqual(["ana"]);
+    expect(must(joinLobby(without, { id: "bia", name: "BIA" })).players).toHaveLength(2);
+  });
+
+  it("no fim da rodada o robô está sempre pronto: o 'Próxima rodada' da pessoa já adianta", () => {
+    let s = must(startGame(must(addBot(must(joinLobby(createLobby(), { id: "ana", name: "ANA" })))), mulberry32(4)));
+    if (s.turnId === BOT_ID) s = must(answer(must(ask(s, BOT_ID, "É azul?")), "ana", "no"));
+    s = must(guess(s, "ana", wrongFor(s, "ana"), 0));
+    expect(s.phase).toBe("round_end");
+    expect(must(markReady(s, "ana", mulberry32(1))).phase).toBe("playing");
   });
 });
 

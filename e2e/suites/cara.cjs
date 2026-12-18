@@ -8,6 +8,7 @@
 //   • the round end overlay, "ready" from both skipping the countdown, the game over and the match_history row;
 //   • both decks showing their pictures from the site itself (public/cara, nothing from other hosts), and a
 //     walkover claimed after the other player left;
+//   • a best of 1 against the test bot (it asks and answers on its own; no history row);
 //   • the layout of the asking and answering screens at real usable screen sizes (PNGs in e2e/out/).
 //   node e2e/run.cjs cara
 
@@ -339,6 +340,61 @@ module.exports = async function cara({ browser, stack }) {
     const wo = await view(room, "Alice");
     check("o W.O. encerra a partida com vitória de quem ficou", wo.winnerId === "Alice" && wo.walkover === true, { winner: wo.winnerId, walkover: wo.walkover });
     check("a tela diz que foi por W.O.", await alice.page.evaluate(() => /W\.O\./.test(document.body.innerText)));
+
+    // ── Test bot: Alice alone in a new room plays a best of 1 against it ──────
+    suite("Cara a Cara: robô de teste");
+    const botRoom = rid();
+    await alice.page.goto(`${BASE}/cara/${botRoom}`, { waitUntil: "domcontentloaded" });
+    await clickWhenReady(alice.page, "[data-cara-add-bot]", 30000);
+    await waitFor(async () => (await view(botRoom, "Alice")).players.length === 2, 10000, "o robô sentar").catch(() => {});
+    let bv = await view(botRoom, "Alice");
+    check("o host chama o robô pra vaga livre", bv.players.length === 2 && bv.players[1].bot === true && bv.players[1].name === "Robô (teste)", bv.players);
+    const buttonGone = await waitFor(async () => !(await alice.page.$("[data-cara-add-bot]")), 8000, "o botão do robô sumir").catch(() => false);
+    check("com o robô a sala fica cheia e o botão some", !!buttonGone);
+    await sleep(700); // the new row slides in
+    await shot(alice.page, "cara-robo-sala.png");
+    await clickWhenReady(alice.page, '[data-cara-bestof="1"]');
+    await waitFor(async () => (await view(botRoom, "Alice")).bestOf === 1, 8000, "melhor de 1").catch(() => {});
+    await clickWhenReady(alice.page, "[data-cara-start]");
+    await waitPhase([alice], "playing");
+    // Whoever starts: Alice asks once, answers what the robot asks, then guesses.
+    let aliceAsked = false;
+    let robotAsked = false;
+    let noAloud = true;
+    const until = Date.now() + 60000;
+    while (Date.now() < until) {
+      bv = await view(botRoom, "Alice");
+      if (bv.phase !== "playing") break;
+      const seq = bv.eventSeq;
+      if (bv.turnId === "Alice" && bv.step === "answer") {
+        await clickWhenReady(alice.page, '[data-cara-answer="yes"]', 15000);
+        robotAsked = true;
+      } else if (bv.turnId === "Alice" && !aliceAsked) {
+        await waitSel(alice.page, "[data-cara-ask-input]", 15000);
+        noAloud = noAloud && !(await alice.page.$("[data-cara-aloud-asked]"));
+        await alice.page.type("[data-cara-ask-input]", "É de JoJo?");
+        await clickWhenReady(alice.page, "[data-cara-ask-submit]");
+        aliceAsked = true;
+      } else if (bv.turnId === "Alice" && robotAsked) {
+        await shot(alice.page, "cara-robo-1536x730.png");
+        await guessThrough(alice, bv.board.find((id) => id !== bv.mySecret));
+      } else {
+        // the robot's turn: wait for its move (no "out loud" button against it)
+        noAloud = noAloud && !(await alice.page.$("[data-cara-aloud-answered]"));
+        await sleep(250);
+        continue;
+      }
+      await waitFor(async () => (await view(botRoom, "Alice")).eventSeq !== seq, 15000, "o lance chegar no servidor").catch(() => {});
+    }
+    bv = await view(botRoom, "Alice");
+    const aliceQ = bv.questions.find((q) => q.by === "Alice");
+    check("o robô responde a pergunta (Sim, Não ou Não sei)", !!aliceQ && ["yes", "no", "unsure"].includes(aliceQ.answer), aliceQ);
+    check("o robô faz pergunta também", bv.questions.some((q) => q.by === "bot:1" && q.text.length > 0), bv.questions);
+    check("contra o robô não aparecem os botões de pergunta por voz", noAloud);
+    await waitPhase([alice], "game_over", 30000);
+    check("a partida contra o robô chega ao fim", (await view(botRoom, "Alice")).phase === "game_over");
+    await sleep(1500);
+    check("partida contra o robô não vai pro histórico", !stack.mock.history.some((h) => h.room_id === `CARA:${botRoom}`));
 
     check("a partida inteira não fez nenhuma chamada pra fora (nem imagens)", outside.size === 0, [...outside]);
     for (const u of [alice, bruno, carla]) check(`${u.name}: nenhum erro no console`, realErrors(u).length === 0, realErrors(u).slice(0, 3));

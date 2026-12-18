@@ -158,9 +158,20 @@ export const winsNeeded = (bestOf: number) => Math.floor(bestOf / 2) + 1;
 
 // ── Lobby ──────────────────────────────────────────────────────────────────
 
+/**
+ * The test bot: a seat with this id prefix has no connection and is always "connected"; the controller plays its moves
+ * at random (bot.ts). Only for trying the game alone: its matches do not go to the history.
+ */
+export const BOT_PREFIX = "bot:";
+export const BOT_ID = `${BOT_PREFIX}1`;
+export const BOT_NAME = "Robô (teste)";
+export const isBotId = (id: string) => id.startsWith(BOT_PREFIX);
+const isHuman = (p: CaraPlayer) => !isBotId(p.id);
+
+/** The host is always a person: the bot cannot start the match or change the settings. */
 function pickHost(players: CaraPlayer[], current: string | null): string | null {
-  if (players.some((p) => p.id === current)) return current;
-  return players[0]?.id ?? null;
+  if (current && !isBotId(current) && players.some((p) => p.id === current)) return current;
+  return players.find(isHuman)?.id ?? null;
 }
 
 export function joinLobby(state: CaraState, who: { id: string; name: string; avatarUrl?: string | null }): Result {
@@ -184,11 +195,23 @@ export function setPlayerConnected(state: CaraState, id: string, connected: bool
   return { ...state, players: state.players.map((x) => (x.id === id ? { ...x, connected, awaySince: connected ? null : now } : x)) };
 }
 
-/** Removes from the lobby; in a running match it only marks the player as gone (the other may claim the walkover later). */
+/**
+ * Removes from the lobby; in a running match it only marks the player as gone (the other may claim the walkover later).
+ * When the last person leaves the lobby the bot goes too: a room never stays with the bot alone.
+ */
 export function removePlayer(state: CaraState, id: string, now: number): CaraState {
   if (state.phase !== "lobby") return setPlayerConnected(state, id, false, now);
-  const players = state.players.filter((p) => p.id !== id);
+  let players = state.players.filter((p) => p.id !== id);
+  if (!players.some(isHuman)) players = [];
   return { ...state, players, hostId: pickHost(players, state.hostId) };
+}
+
+/** Seats the test bot in the free seat (lobby only). */
+export function addBot(state: CaraState): Result {
+  if (state.phase !== "lobby") return fail("not_in_lobby");
+  if (state.players.length >= PLAYERS || state.players.some((p) => isBotId(p.id))) return fail("no_seat_for_bot");
+  const bot: CaraPlayer = { id: BOT_ID, name: BOT_NAME, avatarUrl: null, connected: true, wins: 0, awaySince: null };
+  return ok({ ...state, players: [...state.players, bot] });
 }
 
 export function setDeck(state: CaraState, deck: unknown): Result {
@@ -412,12 +435,12 @@ export function advanceRound(state: CaraState, rng: Rng): Result {
   return ok(beginRound(state, state.roundNo + 1, nextStarter, rng));
 }
 
-/** "Próxima rodada": when every connected player pressed it, the round ends right away. */
+/** "Próxima rodada": when every connected person pressed it, the round ends right away (the bot is always ready). */
 export function markReady(state: CaraState, playerId: string, rng: Rng): Result {
   if (state.phase !== "round_end") return fail("not_round_end");
   if (!state.players.some((p) => p.id === playerId)) return fail("not_a_player");
   const ready = state.ready.includes(playerId) ? state.ready : [...state.ready, playerId];
-  const everyone = state.players.filter((p) => p.connected).every((p) => ready.includes(p.id));
+  const everyone = state.players.filter((p) => p.connected && isHuman(p)).every((p) => ready.includes(p.id));
   if (everyone) return advanceRound({ ...state, ready }, rng);
   return ok({ ...state, ready });
 }
@@ -478,6 +501,8 @@ export interface CaraPlayerView {
   awaySince: number | null;
   /** How many cards are still standing on this player's board (public, like the back of the real board). */
   standing: number;
+  /** The test bot (plays at random). */
+  bot: boolean;
 }
 
 export interface CaraView {
@@ -525,6 +550,7 @@ export function toView(state: CaraState, viewerId: string | null): CaraView {
       wins: p.wins,
       awaySince: p.awaySince,
       standing: round ? round.board.length - (round.down[p.id]?.length ?? 0) : 0,
+      bot: isBotId(p.id),
     })),
     hostId: state.hostId,
     deck: state.deck,
