@@ -6,9 +6,14 @@ import { Bot, Check, Copy, Crown, Eye, LogOut, Play, UserX, WifiOff } from "luci
 import { Button } from "@/components/ui/button";
 import { PlayerAvatar } from "@/components/game/PlayerAvatar";
 import { DECK_IDS, DeckId, SERIES, SeriesId, pokemonArtwork } from "@/lib/cara/catalog";
-import { BEST_OF_CHOICES, PLAYERS, winsNeeded } from "@/lib/cara/engine";
+import { BEST_OF_CHOICES, GUESS_MODES, GuessMode, PLAYERS, winsNeeded } from "@/lib/cara/engine";
 import { CaraRulesList } from "./CaraRules";
 import type { CaraSession } from "./useCaraSession";
+
+const GUESS_MODE_INFO: Record<GuessMode, { label: string; text: string }> = {
+  single: { label: "Chute único", text: "Errou o chute, perdeu a rodada." },
+  free: { label: "Chute livre", text: "Errou o chute, só passa a vez (e o personagem chutado é virado)." },
+};
 
 /** The two decks as big buttons: a peek at what comes in each. */
 export function DeckPreview({ deck, compact = false }: { deck: DeckId; compact?: boolean }) {
@@ -143,6 +148,27 @@ export default function CaraLobbyRoom({ session, roomId, onExit }: { session: Ca
               className={`h-8 rounded-md px-2.5 text-sm font-bold transition-colors disabled:cursor-default ${view.bestOf === n ? "bg-white text-black" : "text-zinc-400 hover:text-white disabled:hover:text-zinc-400"}`}
             >
               Melhor de {n}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/45 p-3">
+        <div className="min-w-0">
+          <p className="font-bold text-white">Chute</p>
+          <p className="text-xs text-zinc-400">{GUESS_MODE_INFO[view.guessMode].text}</p>
+        </div>
+        <div className="inline-flex rounded-lg bg-black/40 p-0.5">
+          {GUESS_MODES.map((m) => (
+            <button
+              key={m}
+              disabled={!isHost}
+              onClick={() => session.send({ type: "set_guess_mode", guessMode: m })}
+              data-cara-guessmode={m}
+              aria-pressed={view.guessMode === m}
+              className={`h-8 rounded-md px-2.5 text-sm font-bold transition-colors disabled:cursor-default ${view.guessMode === m ? "bg-white text-black" : "text-zinc-400 hover:text-white disabled:hover:text-zinc-400"}`}
+            >
+              {GUESS_MODE_INFO[m].label}
             </button>
           ))}
         </div>

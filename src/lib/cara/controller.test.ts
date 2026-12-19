@@ -38,6 +38,9 @@ describe("permissões", () => {
     ctl.dispatch("bia", { type: "join", name: "Bia" });
     expect(ctl.dispatch("bia", { type: "set_deck", deck: "anime" })).toEqual({ ok: false, error: "not_host" });
     expect(ctl.dispatch("bia", { type: "set_best_of", bestOf: 5 })).toEqual({ ok: false, error: "not_host" });
+    expect(ctl.dispatch("bia", { type: "set_guess_mode", guessMode: "free" })).toEqual({ ok: false, error: "not_host" });
+    expect(ctl.dispatch("ana", { type: "set_guess_mode", guessMode: "free" }).ok).toBe(true);
+    expect(ctl.state.guessMode).toBe("free");
     expect(ctl.dispatch("bia", { type: "start" })).toEqual({ ok: false, error: "not_host" });
     expect(ctl.dispatch("ana", { type: "set_deck", deck: "anime" }).ok).toBe(true);
     expect(ctl.state.deck).toBe("anime");

@@ -3,12 +3,14 @@
 // and flipped cards only go to you.
 
 import type { DeckId } from "./catalog";
-import type { Answer, CaraView } from "./engine";
+import type { Answer, CaraView, GuessMode } from "./engine";
 
 export type CaraClientMessage =
   | { type: "join"; name: string; avatarUrl?: string | null }
   | { type: "set_deck"; deck: DeckId }
   | { type: "set_best_of"; bestOf: number }
+  /** What a wrong guess costs: the round ("single") or only the turn ("free"). */
+  | { type: "set_guess_mode"; guessMode: GuessMode }
   | { type: "kick"; playerId: string }
   /** Host only, in the lobby: seats the test bot (plays at random) in the free seat. Kick removes it. */
   | { type: "add_bot" }
@@ -57,4 +59,6 @@ export const CARA_ERROR_LABEL: Record<string, string> = {
   cannot_claim: "Ainda não dá pra encerrar: o outro jogador pode voltar.",
   bad_deck: "Escolha Pokémon ou Anime.",
   bad_best_of: "Escolha melhor de 1, 3 ou 5.",
+  bad_guess_mode: "Escolha chute único ou chute livre.",
+  already_guessed: "Você já chutou esse personagem nesta rodada.",
 };

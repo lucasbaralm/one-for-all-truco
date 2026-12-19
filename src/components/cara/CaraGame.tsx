@@ -96,6 +96,7 @@ export default function CaraGame({ session, onExit, title }: CaraGameProps) {
       else if (e.t === "ask") sfx.ask();
       else if (e.t === "answer") (e.answer === "yes" ? sfx.yes : e.answer === "no" ? sfx.no : sfx.unsure)();
       else if (e.t === "guess") (e.correct ? sfx.right : sfx.wrong)();
+      else if (e.t === "miss") sfx.wrong();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventSeq]);
@@ -273,7 +274,7 @@ export default function CaraGame({ session, onExit, title }: CaraGameProps) {
             <LogOut className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sair</span>
           </Button>
           <span className="min-w-0 flex-1 truncate text-sm font-black tracking-wide text-white/90">
-            {title} · {DECK_LABEL[view.deck]} · Rodada {view.roundNo} <span className="font-semibold text-white/60">(melhor de {view.bestOf})</span>
+            {title} · {DECK_LABEL[view.deck]} · Rodada {view.roundNo} <span className="font-semibold text-white/60">(melhor de {view.bestOf}, chute {view.guessMode === "free" ? "livre" : "único"})</span>
           </span>
           {session.status === "reconnecting" && (
             <span className="flex items-center gap-1 rounded-full bg-red-500/20 px-2 py-0.5 text-xs font-bold text-red-300">
@@ -424,7 +425,9 @@ export default function CaraGame({ session, onExit, title }: CaraGameProps) {
                   guessMode ? (
                     <div className="space-y-2 text-center" data-cara-guessing="">
                       <p className="text-sm font-black text-amber-300">🎯 Clique no personagem de {other?.name ?? "o outro"}.</p>
-                      <p className="text-xs font-semibold text-zinc-400">Acertou, leva a rodada. Errou, a rodada vai pro outro.</p>
+                      <p className="text-xs font-semibold text-zinc-400">
+                        {view.guessMode === "free" ? "Acertou, leva a rodada. Errou, a vez passa pro outro." : "Acertou, leva a rodada. Errou, a rodada vai pro outro."}
+                      </p>
                       <Button size="sm" variant="secondary" onClick={() => setGuessMode(false)} className="gap-1">
                         <X className="h-3.5 w-3.5" /> Cancelar chute
                       </Button>
@@ -585,7 +588,9 @@ export default function CaraGame({ session, onExit, title }: CaraGameProps) {
                   <CharacterCard id={guessPick} down={false} />
                 </div>
               </div>
-              <p className="mb-4 text-sm text-zinc-400">Se errar, a rodada vai pra {other?.name ?? "o outro"}.</p>
+              <p className="mb-4 text-sm text-zinc-400">
+                {view.guessMode === "free" ? `Se errar, a vez passa pra ${other?.name ?? "o outro"}.` : `Se errar, a rodada vai pra ${other?.name ?? "o outro"}.`}
+              </p>
               <div className="flex gap-2">
                 <Button variant="secondary" className="flex-1" onClick={() => setGuessPick(null)}>
                   Voltar
@@ -725,7 +730,15 @@ function FlipTools({ down, onReset }: { down: number; onReset: () => void }) {
 function AnswerPill({ answer }: { answer: QuestionResult | null }) {
   if (!answer) return <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[0.65rem] font-black text-zinc-300">…</span>;
   if (answer === "aloud") return <span className="shrink-0 rounded-full bg-sky-500/20 px-2 py-0.5 text-[0.65rem] font-black uppercase text-sky-200">🎙️ por voz</span>;
+  if (answer === "miss") return <span className="shrink-0 rounded-full bg-orange-500/25 px-2 py-0.5 text-[0.65rem] font-black uppercase text-orange-200">💨 errou</span>;
   return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[0.65rem] font-black uppercase ${ANSWER_STYLE[answer]}`}>{ANSWER_LABEL[answer]}</span>;
+}
+
+/** What a log entry says: the question, "pergunta por voz", or the character a missed guess named. */
+function QuestionText({ q }: { q: Question }) {
+  if (q.answer === "aloud") return <span className="italic text-zinc-400">pergunta por voz</span>;
+  if (q.answer === "miss") return <span className="text-orange-200">chutou {characterOf(q.characterId ?? "")?.name ?? "?"}</span>;
+  return <>{q.text}</>;
 }
 
 function QuestionBubble({ q, who, color, big = false, compact = false }: { q: Question; who: string; color: string; big?: boolean; compact?: boolean }) {
@@ -735,7 +748,7 @@ function QuestionBubble({ q, who, color, big = false, compact = false }: { q: Qu
         {!compact && <p className="text-[0.65rem] font-black uppercase tracking-wide text-zinc-400">{who} perguntou</p>}
         <p className={`${big ? "text-lg" : compact ? "truncate text-xs" : "text-sm"} font-bold text-white`}>
           {compact && <span className="text-zinc-400">{who}: </span>}
-          {q.answer === "aloud" ? <span className="italic text-zinc-400">pergunta por voz</span> : q.text}
+          <QuestionText q={q} />
         </p>
       </div>
       <AnswerPill answer={q.answer} />
@@ -756,7 +769,7 @@ function QuestionLog({ questions, nameOf, colorOf }: { questions: Question[]; na
       {questions.map((q, i) => (
         <div key={i} className="flex items-center gap-2 rounded-lg bg-black/40 px-2 py-1.5" style={{ borderLeft: `3px solid ${colorOf(q.by)}` }}>
           <p className="min-w-0 flex-1 text-xs font-semibold leading-snug text-zinc-200">
-            <span className="font-black text-white">{nameOf(q.by)}:</span> {q.answer === "aloud" ? <span className="italic text-zinc-400">pergunta por voz</span> : q.text}
+            <span className="font-black text-white">{nameOf(q.by)}:</span> <QuestionText q={q} />
           </p>
           <AnswerPill answer={q.answer} />
         </div>

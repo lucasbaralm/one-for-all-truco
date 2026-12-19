@@ -3,7 +3,7 @@
 // the controller decides when (TIMING.BOT_THINK_*) and sends the move as if the bot had sent it.
 
 import { QUESTION_IDEAS } from "./catalog";
-import { ANSWERS, CaraState } from "./engine";
+import { ANSWERS, CaraState, missedBy } from "./engine";
 import type { CaraClientMessage } from "./protocol";
 
 type Rng = () => number;
@@ -22,8 +22,10 @@ export function chooseBotMove(state: CaraState, botId: string, rng: Rng): CaraCl
   if (state.step === "answer") return { type: "answer", answer: pick(ANSWERS, rng) };
   const asked = round.questions.filter((q) => q.by === botId).length;
   if (asked >= BOT_MIN_QUESTIONS && rng() < BOT_GUESS_CHANCE) {
-    // any card but its own secret (which can never be the other's)
-    return { type: "guess", characterId: pick(round.board.filter((id) => id !== round.secrets[botId]), rng) };
+    // any card but its own secret (which can never be the other's) and the ones it already missed (free guess mode)
+    const missed = missedBy(round, botId);
+    const options = round.board.filter((id) => id !== round.secrets[botId] && !missed.includes(id));
+    if (options.length > 0) return { type: "guess", characterId: pick(options, rng) };
   }
   return { type: "ask", text: pick(QUESTION_IDEAS[state.deck], rng) };
 }
