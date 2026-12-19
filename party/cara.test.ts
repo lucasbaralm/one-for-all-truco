@@ -168,6 +168,29 @@ describe("chute livre", () => {
   });
 });
 
+describe("Sim, pergunta de novo", () => {
+  it("o host liga na sala; pela rede, um Sim deixa a vez com quem perguntou", async () => {
+    const h = makeHarness(CaraRoom);
+    const ana = await h.connect("Ana");
+    const bia = await h.connect("Bia");
+    await h.say(ana, { type: "join", name: "Ana" });
+    await h.say(bia, { type: "join", name: "Bia" });
+    await h.say(bia, { type: "set_yes_again", yesAgain: true });
+    expect(bia.sent.pop()).toEqual({ type: "error", error: "not_host" });
+    await h.say(ana, { type: "set_yes_again", yesAgain: true });
+    expect(view(bia)!.yesAgain).toBe(true);
+    await h.say(ana, { type: "start" });
+    const askerId = ctlOf(h).state.turnId!;
+    const [asker, answerer] = askerId === "Ana" ? [ana, bia] : [bia, ana];
+    await h.say(asker, { type: "ask", text: "É azul?" });
+    await h.say(answerer, { type: "answer", answer: "yes" });
+    expect(view(answerer)!).toMatchObject({ turnId: askerId, step: "ask" });
+    await h.say(asker, { type: "ask", text: "Tem asas?" });
+    await h.say(answerer, { type: "answer", answer: "no" });
+    expect(view(asker)!.turnId).not.toBe(askerId);
+  });
+});
+
 describe("robô de teste", () => {
   it("o host chama o robô, ele joga pela rede e a partida contra ele não vai pro histórico", async () => {
     vi.useFakeTimers();

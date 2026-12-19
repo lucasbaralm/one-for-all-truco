@@ -11,7 +11,7 @@ export interface FeedCtx {
   me: string | null;
 }
 
-type Scene = Pick<CaraView, "players">;
+type Scene = Pick<CaraView, "players"> & Partial<Pick<CaraView, "yesAgain">>;
 
 export const ANSWER_LABEL: Record<Answer, string> = { yes: "Sim", no: "Não", unsure: "Não sei" };
 const ANSWER_ICON: Record<Answer, string> = { yes: "✅", no: "❌", unsure: "🤷" };
@@ -32,7 +32,9 @@ export function describeCaraEvents(view: Scene, events: CaraEvent[], ctx: FeedCt
         break;
       case "answer":
         out.push({
-          text: `${ANSWER_ICON[e.answer]} ${nameOf(view, e.p, ctx)} respondeu ${ANSWER_LABEL[e.answer].toUpperCase()}`,
+          text:
+            `${ANSWER_ICON[e.answer]} ${nameOf(view, e.p, ctx)} respondeu ${ANSWER_LABEL[e.answer].toUpperCase()}` +
+            (e.answer === "yes" && view.yesAgain ? `: ${e.asker === ctx.me ? "você pergunta" : `${nameOf(view, e.asker, ctx)} pergunta`} de novo` : ""),
           tone: e.asker === ctx.me ? (e.answer === "unsure" ? "info" : "good") : "info",
           color: color(e.p),
         });

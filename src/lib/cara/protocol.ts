@@ -11,6 +11,8 @@ export type CaraClientMessage =
   | { type: "set_best_of"; bestOf: number }
   /** What a wrong guess costs: the round ("single") or only the turn ("free"). */
   | { type: "set_guess_mode"; guessMode: GuessMode }
+  /** On: a "Sim" lets whoever asked ask again; off: every answer passes the turn. */
+  | { type: "set_yes_again"; yesAgain: boolean }
   | { type: "kick"; playerId: string }
   /** Host only, in the lobby: seats the test bot (plays at random) in the free seat. Kick removes it. */
   | { type: "add_bot" }
@@ -60,5 +62,6 @@ export const CARA_ERROR_LABEL: Record<string, string> = {
   bad_deck: "Escolha Pokémon ou Anime.",
   bad_best_of: "Escolha melhor de 1, 3 ou 5.",
   bad_guess_mode: "Escolha chute único ou chute livre.",
+  bad_yes_again: "Escolha se o Sim passa a vez ou dá outra pergunta.",
   already_guessed: "Você já chutou esse personagem nesta rodada.",
 };

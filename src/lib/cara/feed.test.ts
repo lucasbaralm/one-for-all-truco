@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@/lib/testing/clock";
-import { CaraState, answer, ask, createLobby, guess, joinLobby, passAloud, setGuessMode, startGame, toView } from "./engine";
+import { CaraState, answer, ask, createLobby, guess, joinLobby, passAloud, setGuessMode, setYesAgain, startGame, toView } from "./engine";
 import { diffCara } from "./feed";
 import { myChips, resultLabel, standingLine } from "./summary";
 import { characterOf } from "./catalog";
@@ -68,6 +68,20 @@ describe("histórico", () => {
     const prev = toView(s, "ana");
     s = must(guess(s, a, wrong, 0));
     expect(diffCara(prev, toView(s, "ana"), { me: "ana" }).items.map((i) => i.text)).toEqual([`💨 ${a === "ana" ? "Você" : "Bia"} chutou ${characterOf(wrong)!.name} e errou: a vez passa`]);
+  });
+
+  it("Sim, pergunta de novo: a linha do Sim diz que quem perguntou continua", () => {
+    let s = createLobby();
+    s = must(joinLobby(s, { id: "ana", name: "Ana" }));
+    s = must(joinLobby(s, { id: "bia", name: "Bia" }));
+    s = must(startGame(must(setYesAgain(s, true)), mulberry32(5)));
+    const a = s.turnId!;
+    const b = a === "ana" ? "bia" : "ana";
+    s = must(ask(s, a, "É azul?"));
+    const prev = toView(s, "ana");
+    s = must(answer(s, b, "yes"));
+    const line = a === "ana" ? "✅ Bia respondeu SIM: você pergunta de novo" : "✅ Você respondeu SIM: Bia pergunta de novo";
+    expect(diffCara(prev, toView(s, "ana"), { me: "ana" }).items.map((i) => i.text)).toEqual([line]);
   });
 
   it("recarregar no meio da partida não reconta o que já passou", () => {

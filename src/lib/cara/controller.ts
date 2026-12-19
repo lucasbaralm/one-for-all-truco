@@ -27,6 +27,7 @@ import {
   setDeck,
   setGuessMode,
   setPlayerConnected,
+  setYesAgain,
   startGame,
 } from "./engine";
 import type { CaraClientMessage } from "./protocol";
@@ -147,6 +148,9 @@ export class CaraController {
         break;
       case "set_guess_mode":
         result = isHost ? setGuessMode(s, message.guessMode) : notHost;
+        break;
+      case "set_yes_again":
+        result = isHost ? setYesAgain(s, message.yesAgain) : notHost;
         break;
       case "kick": {
         const target = s.players.find((p) => p.id === message.playerId);

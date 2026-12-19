@@ -355,11 +355,15 @@ module.exports = async function cara({ browser, stack }) {
     // Free guess mode: a miss only passes the turn, so Alice keeps guessing until someone gets it right.
     await clickWhenReady(alice.page, '[data-cara-bestof="1"]');
     await clickWhenReady(alice.page, '[data-cara-guessmode="free"]');
+    await clickWhenReady(alice.page, '[data-cara-yesagain="true"]');
     await waitFor(async () => {
       const v = await view(botRoom, "Alice");
-      return v.bestOf === 1 && v.guessMode === "free";
-    }, 8000, "melhor de 1 e chute livre").catch(() => {});
-    check("o host escolhe o chute livre na sala", (await view(botRoom, "Alice")).guessMode === "free");
+      return v.bestOf === 1 && v.guessMode === "free" && v.yesAgain === true;
+    }, 8000, "melhor de 1, chute livre e Sim repete a vez").catch(() => {});
+    const settings = await view(botRoom, "Alice");
+    check("o host escolhe o chute livre na sala", settings.guessMode === "free");
+    check("o host liga 'Depois de um Sim: pergunta de novo' na sala", settings.yesAgain === true);
+    await sleep(400); // the buttons' color fade
     await shot(alice.page, "cara-robo-sala.png");
     await alice.page.setViewport({ width: 412, height: 780 });
     await sleep(400);
@@ -368,20 +372,29 @@ module.exports = async function cara({ browser, stack }) {
     await alice.page.setViewport(DESKTOP);
     await clickWhenReady(alice.page, "[data-cara-start]");
     await waitPhase([alice], "playing");
-    check("o cabeçalho da partida diz que é chute livre", await alice.page.evaluate(() => document.body.innerText.includes("chute livre")));
+    check("o cabeçalho da partida diz que é chute livre e que o Sim repete a vez", await alice.page.evaluate(() => document.body.innerText.includes("chute livre, Sim repete a vez")));
     // Whoever starts: Alice asks once, answers what the robot asks, then guesses on each of her turns.
     let aliceAsked = false;
     let robotAsked = false;
     let noAloud = true;
     let firstMiss = null; // what the first guess did: "miss" (turn passed) or "right"
+    let yesIndex = -1; // the robot's question Alice answered Sim (it keeps the turn)
     const until = Date.now() + 150000;
     while (Date.now() < until) {
       bv = await view(botRoom, "Alice");
       if (bv.phase !== "playing") break;
       const seq = bv.eventSeq;
       if (bv.turnId === "Alice" && bv.step === "answer") {
-        await clickWhenReady(alice.page, '[data-cara-answer="yes"]', 15000);
+        // the first answer is Sim (the robot keeps the turn), the others Não so the round moves on
+        const first = yesIndex < 0;
+        if (first) yesIndex = bv.questions.length - 1;
+        await clickWhenReady(alice.page, `[data-cara-answer="${first ? "yes" : "no"}"]`, 15000);
         robotAsked = true;
+      } else if (bv.turnId === "Alice" && bv.step === "ask" && aliceAsked && !robotAsked) {
+        // the robot said Sim to Alice's question: the turn stayed with her, she asks again
+        await waitSel(alice.page, "[data-cara-ask-input]", 15000);
+        await alice.page.type("[data-cara-ask-input]", "É azul?");
+        await clickWhenReady(alice.page, "[data-cara-ask-submit]");
       } else if (bv.turnId === "Alice" && !aliceAsked) {
         await waitSel(alice.page, "[data-cara-ask-input]", 15000);
         noAloud = noAloud && !(await alice.page.$("[data-cara-aloud-asked]"));
@@ -415,6 +428,11 @@ module.exports = async function cara({ browser, stack }) {
       await waitFor(async () => (await view(botRoom, "Alice")).eventSeq !== seq, 15000, "o lance chegar no servidor").catch(() => {});
     }
     check("Alice chegou a chutar", firstMiss !== null);
+    {
+      const v = await view(botRoom, "Alice");
+      const next = v.questions[yesIndex + 1];
+      check("depois do Sim da Alice, o robô continuou com a vez", yesIndex >= 0 && (!next || next.by === "bot:1"), { yesIndex, next });
+    }
     bv = await view(botRoom, "Alice");
     const aliceQ = bv.questions.find((q) => q.by === "Alice");
     check("o robô responde a pergunta (Sim, Não ou Não sei)", !!aliceQ && ["yes", "no", "unsure"].includes(aliceQ.answer), aliceQ);

@@ -26,6 +26,7 @@ import {
   setBestOf,
   setDeck,
   setGuessMode,
+  setYesAgain,
   setPlayerConnected,
   startGame,
   toView,
@@ -129,6 +130,46 @@ describe("modo de chute", () => {
     s = must(flip(s, a, wrong, true));
     s = must(guess(s, a, wrong, 0));
     expect(s.round!.down[a]).toEqual([wrong]);
+  });
+});
+
+describe("Sim, pergunta de novo", () => {
+  it("desligado por padrão; só no lobby, só verdadeiro ou falso; a revanche mantém", () => {
+    let s = lobby();
+    expect(s.yesAgain).toBe(false);
+    expect(setYesAgain(s, "sim")).toEqual({ ok: false, error: "bad_yes_again" });
+    s = must(setYesAgain(s, true));
+    expect(toView(s, "bia").yesAgain).toBe(true);
+    const playing = must(startGame(s, mulberry32(2)));
+    expect(setYesAgain(playing, false)).toEqual({ ok: false, error: "not_in_lobby" });
+    expect(returnToLobby(playing).yesAgain).toBe(true);
+    const { yesAgain: _, ...old } = playing;
+    void _;
+    expect(toView(old as CaraState, "ana").yesAgain).toBe(false);
+  });
+
+  it("ligado: um Sim deixa a vez com quem perguntou (de novo e de novo); Não e Não sei passam a vez", () => {
+    let s = must(startGame(must(setYesAgain(lobby(), true)), mulberry32(7)));
+    const a = s.turnId!;
+    const b = otherOf(s, a);
+    s = must(answer(must(ask(s, a, "É azul?")), b, "yes"));
+    expect(s).toMatchObject({ turnId: a, step: "ask" });
+    s = must(answer(must(ask(s, a, "Tem asas?")), b, "yes"));
+    expect(s).toMatchObject({ turnId: a, step: "ask" });
+    s = must(answer(must(ask(s, a, "É lendário?")), b, "unsure"));
+    expect(s).toMatchObject({ turnId: b, step: "ask" });
+    s = must(answer(must(ask(s, b, "Tem cauda?")), a, "no"));
+    expect(s).toMatchObject({ turnId: a, step: "ask" });
+    // after a Sim the asker may also guess
+    s = must(answer(must(ask(s, a, "É do tipo Fogo?")), b, "yes"));
+    expect(must(guess(s, a, secretOf(s, b), 0)).phase).toBe("round_end");
+  });
+
+  it("desligado: um Sim passa a vez como sempre", () => {
+    let s = started();
+    const a = s.turnId!;
+    s = must(answer(must(ask(s, a, "É azul?")), otherOf(s, a), "yes"));
+    expect(s.turnId).toBe(otherOf(s, a));
   });
 });
 

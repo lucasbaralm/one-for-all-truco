@@ -41,6 +41,9 @@ describe("permissões", () => {
     expect(ctl.dispatch("bia", { type: "set_guess_mode", guessMode: "free" })).toEqual({ ok: false, error: "not_host" });
     expect(ctl.dispatch("ana", { type: "set_guess_mode", guessMode: "free" }).ok).toBe(true);
     expect(ctl.state.guessMode).toBe("free");
+    expect(ctl.dispatch("bia", { type: "set_yes_again", yesAgain: true })).toEqual({ ok: false, error: "not_host" });
+    expect(ctl.dispatch("ana", { type: "set_yes_again", yesAgain: true }).ok).toBe(true);
+    expect(ctl.state.yesAgain).toBe(true);
     expect(ctl.dispatch("bia", { type: "start" })).toEqual({ ok: false, error: "not_host" });
     expect(ctl.dispatch("ana", { type: "set_deck", deck: "anime" }).ok).toBe(true);
     expect(ctl.state.deck).toBe("anime");
@@ -98,6 +101,31 @@ describe("robô de teste", () => {
     expect(ctl.state.phase).toBe("game_over");
     expect(botMoves).toBeGreaterThan(2);
     expect(ctl.state.players.find((p) => p.id === BOT_ID)!.connected).toBe(true);
+  });
+
+  it("com 'Sim repete a vez', o robô que ouve Sim pergunta de novo sozinho", () => {
+    const { ctl, clock } = setup(6);
+    ctl.dispatch("ana", { type: "join", name: "Ana" });
+    ctl.dispatch("ana", { type: "add_bot" });
+    ctl.dispatch("ana", { type: "set_yes_again", yesAgain: true });
+    ctl.dispatch("ana", { type: "start" });
+    if (ctl.state.turnId === "ana") {
+      ctl.dispatch("ana", { type: "ask", text: "É azul?" });
+      clock.advance(TIMING.BOT_THINK_MAX_MS);
+      if (ctl.state.turnId === "ana") ctl.dispatch("ana", { type: "guess", characterId: ctl.state.round!.board.find((c) => c !== ctl.state.round!.secrets.ana)! });
+    }
+    // the robot's turn: it asks, Ana says yes, it asks again on its own
+    for (let i = 0; i < 5 && ctl.state.phase === "playing"; i++) {
+      if (ctl.state.turnId !== BOT_ID) break;
+      clock.advance(TIMING.BOT_THINK_MAX_MS);
+      const s = ctl.state;
+      if (s.phase !== "playing" || s.step !== "answer") break;
+      const before = s.round!.questions.length;
+      ctl.dispatch("ana", { type: "answer", answer: "yes" });
+      expect(ctl.state).toMatchObject({ turnId: BOT_ID, step: "ask" });
+      clock.advance(TIMING.BOT_THINK_MAX_MS);
+      expect(ctl.state.round?.questions.length ?? before + 1).toBeGreaterThan(before);
+    }
   });
 
   it("revanche contra o robô: ele continua na sala", () => {

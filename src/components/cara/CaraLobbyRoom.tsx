@@ -10,6 +10,11 @@ import { BEST_OF_CHOICES, GUESS_MODES, GuessMode, PLAYERS, winsNeeded } from "@/
 import { CaraRulesList } from "./CaraRules";
 import type { CaraSession } from "./useCaraSession";
 
+const YES_AGAIN_INFO: { on: boolean; label: string; text: string }[] = [
+  { on: false, label: "Passa a vez", text: "Toda resposta passa a vez pro outro." },
+  { on: true, label: "Pergunta de novo", text: "Quem ouviu Sim pergunta de novo (Não e Não sei passam a vez)." },
+];
+
 const GUESS_MODE_INFO: Record<GuessMode, { label: string; text: string }> = {
   single: { label: "Chute único", text: "Errou o chute, perdeu a rodada." },
   free: { label: "Chute livre", text: "Errou o chute, só passa a vez (e o personagem chutado é virado)." },
@@ -169,6 +174,27 @@ export default function CaraLobbyRoom({ session, roomId, onExit }: { session: Ca
               className={`h-8 rounded-md px-2.5 text-sm font-bold transition-colors disabled:cursor-default ${view.guessMode === m ? "bg-white text-black" : "text-zinc-400 hover:text-white disabled:hover:text-zinc-400"}`}
             >
               {GUESS_MODE_INFO[m].label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/45 p-3">
+        <div className="min-w-0">
+          <p className="font-bold text-white">Depois de um Sim</p>
+          <p className="text-xs text-zinc-400">{YES_AGAIN_INFO.find((o) => o.on === view.yesAgain)?.text}</p>
+        </div>
+        <div className="inline-flex rounded-lg bg-black/40 p-0.5">
+          {YES_AGAIN_INFO.map((o) => (
+            <button
+              key={o.label}
+              disabled={!isHost}
+              onClick={() => session.send({ type: "set_yes_again", yesAgain: o.on })}
+              data-cara-yesagain={String(o.on)}
+              aria-pressed={view.yesAgain === o.on}
+              className={`h-8 rounded-md px-2.5 text-sm font-bold transition-colors disabled:cursor-default ${view.yesAgain === o.on ? "bg-white text-black" : "text-zinc-400 hover:text-white disabled:hover:text-zinc-400"}`}
+            >
+              {o.label}
             </button>
           ))}
         </div>
