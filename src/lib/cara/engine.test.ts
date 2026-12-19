@@ -25,6 +25,7 @@ import {
   sample,
   setBestOf,
   setDeck,
+  setGuessMode,
   setPlayerConnected,
   startGame,
   toView,
@@ -82,6 +83,52 @@ describe("lobby", () => {
 
   it("melhor de 1/3/5 = 1/2/3 vitórias", () => {
     expect([1, 3, 5].map(winsNeeded)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("modo de chute", () => {
+  it("o clássico é chute único; só no lobby, só valores válidos; a revanche mantém a escolha", () => {
+    let s = lobby();
+    expect(s.guessMode).toBe("single");
+    expect(setGuessMode(s, "talvez")).toEqual({ ok: false, error: "bad_guess_mode" });
+    s = must(setGuessMode(s, "free"));
+    expect(toView(s, "ana").guessMode).toBe("free");
+    const playing = must(startGame(s, mulberry32(2)));
+    expect(setGuessMode(playing, "single")).toEqual({ ok: false, error: "not_in_lobby" });
+    expect(returnToLobby(playing).guessMode).toBe("free");
+    // a room saved before the setting existed plays the classic rule
+    const { guessMode: _, ...old } = playing;
+    void _;
+    expect(toView(old as CaraState, "ana").guessMode).toBe("single");
+  });
+
+  it("chute livre: errar passa a vez, fica no histórico da rodada e vira a carta só pra quem chutou", () => {
+    let s = must(startGame(must(setGuessMode(lobby(), "free")), mulberry32(7)));
+    const a = s.turnId!;
+    const b = otherOf(s, a);
+    const wrong = wrongFor(s, a);
+    s = must(guess(s, a, wrong, 0));
+    expect(s).toMatchObject({ phase: "playing", turnId: b, step: "ask" });
+    expect(s.round!.questions).toEqual([{ by: a, text: "", answer: "miss", characterId: wrong }]);
+    expect(s.round!.down[a]).toEqual([wrong]);
+    expect(s.round!.down[b]).toEqual([]);
+    expect(s.players.every((p) => p.wins === 0)).toBe(true);
+    expect(s.stats[a].wrongGuesses).toBe(1);
+    expect(s.events).toEqual([{ t: "miss", p: a, character: wrong }]);
+    // b asks, a answers; a cannot guess the same card again, but a right guess still takes the round
+    s = must(answer(must(ask(s, b, "É azul?")), a, "no"));
+    expect(guess(s, a, wrong, 0)).toEqual({ ok: false, error: "already_guessed" });
+    s = must(guess(s, a, secretOf(s, b), 0));
+    expect(s).toMatchObject({ phase: "round_end", round: { winnerId: a, guess: { by: a, correct: true } } });
+  });
+
+  it("chute livre: uma carta já virada continua virada (não duplica)", () => {
+    let s = must(startGame(must(setGuessMode(lobby(), "free")), mulberry32(8)));
+    const a = s.turnId!;
+    const wrong = wrongFor(s, a);
+    s = must(flip(s, a, wrong, true));
+    s = must(guess(s, a, wrong, 0));
+    expect(s.round!.down[a]).toEqual([wrong]);
   });
 });
 

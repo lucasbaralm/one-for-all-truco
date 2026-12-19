@@ -51,6 +51,9 @@ export function describeCaraEvents(view: Scene, events: CaraEvent[], ctx: FeedCt
             : { text: `💥 ${nameOf(view, e.p, ctx)} chutou ${charName(e.character)} e errou`, tone: e.p === ctx.me ? "bad" : "info", color: color(e.p) }
         );
         break;
+      case "miss":
+        out.push({ text: `💨 ${nameOf(view, e.p, ctx)} chutou ${charName(e.character)} e errou: a vez passa`, tone: e.p === ctx.me ? "bad" : "info", color: color(e.p) });
+        break;
       case "round_won": {
         const w = view.players.find((p) => p.id === e.p);
         const score = view.players.map((p) => p.wins).join(" x ");

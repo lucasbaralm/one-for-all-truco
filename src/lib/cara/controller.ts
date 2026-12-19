@@ -25,6 +25,7 @@ import {
   returnToLobby,
   setBestOf,
   setDeck,
+  setGuessMode,
   setPlayerConnected,
   startGame,
 } from "./engine";
@@ -143,6 +144,9 @@ export class CaraController {
         break;
       case "set_best_of":
         result = isHost ? setBestOf(s, message.bestOf) : notHost;
+        break;
+      case "set_guess_mode":
+        result = isHost ? setGuessMode(s, message.guessMode) : notHost;
         break;
       case "kick": {
         const target = s.players.find((p) => p.id === message.playerId);

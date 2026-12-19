@@ -3,6 +3,7 @@ import { mulberry32 } from "@/lib/testing/clock";
 import { BOT_GUESS_CHANCE, BOT_MIN_QUESTIONS, chooseBotMove } from "./bot";
 import { QUESTION_IDEAS } from "./catalog";
 import { ANSWERS, BOT_ID, CaraState, addBot, answer, ask, createLobby, joinLobby, startGame } from "./engine";
+import type { Question } from "./engine";
 
 const must = (r: { ok: true; state: CaraState } | { ok: false; error: string }): CaraState => {
   if (!r.ok) throw new Error(r.error);
@@ -60,6 +61,19 @@ describe("robô de teste", () => {
     for (const g of guesses) {
       expect(s.round!.board).toContain(g.characterId);
       expect(g.characterId).not.toBe(s.round!.secrets[BOT_ID]);
+    }
+  });
+
+  it("no chute livre não repete um chute que já errou", () => {
+    const s = afterBotQuestions(BOT_MIN_QUESTIONS);
+    const round = s.round!;
+    const left = round.board.find((id) => id !== round.secrets[BOT_ID])!;
+    const misses: Question[] = round.board.filter((id) => id !== round.secrets[BOT_ID] && id !== left).map((id) => ({ by: BOT_ID, text: "", answer: "miss", characterId: id }));
+    const tried = { ...s, guessMode: "free" as const, round: { ...round, questions: [...round.questions, ...misses] } };
+    const rng = mulberry32(3);
+    for (let i = 0; i < 200; i++) {
+      const move = chooseBotMove(tried, BOT_ID, rng)!;
+      if (move.type === "guess") expect(move.characterId).toBe(left);
     }
   });
 

@@ -26,6 +26,13 @@ export const PLAYERS = 2;
 export const BOARD_SIZE = 30;
 export const BEST_OF_CHOICES = [1, 3, 5] as const;
 export const DEFAULT_BEST_OF = 3;
+/**
+ * What a wrong guess costs (host's choice in the lobby). "single": the classic rule, one guess, a miss hands the round to the
+ * other. "free": a miss only passes the turn (and flips that card down for whoever guessed); only a right guess ends the round.
+ */
+export type GuessMode = "single" | "free";
+export const GUESS_MODES: readonly GuessMode[] = ["single", "free"];
+export const DEFAULT_GUESS_MODE: GuessMode = "single";
 export const MIN_QUESTION_CHARS = 3;
 export const MAX_QUESTION_CHARS = 140;
 /** Changes when the saved state format changes (an old room goes back to the lobby instead of breaking). */
@@ -52,15 +59,20 @@ export interface CaraPlayer {
   awaySince: number | null;
 }
 
-/** How a question ended: answered on screen, or "aloud" = asked and answered outside the game (a call, in person). */
-export type QuestionResult = Answer | "aloud";
+/**
+ * How an entry of the round's log ended: answered on screen; "aloud" = asked and answered outside the game (a call, in
+ * person); "miss" = not a question but a wrong guess in free guess mode (the turn passed).
+ */
+export type QuestionResult = Answer | "aloud" | "miss";
 
 export interface Question {
   by: string;
-  /** Empty for a question asked aloud. */
+  /** Empty for a question asked aloud and for a missed guess. */
   text: string;
   /** null = still waiting for the answer. */
   answer: QuestionResult | null;
+  /** The character a missed guess named (answer "miss"). */
+  characterId?: string;
 }
 
 export interface FinalGuess {
@@ -90,6 +102,8 @@ export type CaraEvent =
   /** `p` asked aloud and `by` (either player) tapped that it was answered: the turn passed. */
   | { t: "aloud"; p: string; by: string }
   | { t: "guess"; p: string; character: string; correct: boolean }
+  /** A wrong guess in free guess mode: the turn passed to the other. */
+  | { t: "miss"; p: string; character: string }
   | { t: "round_won"; p: string; reason: "right" | "wrong" }
   | { t: "walkover"; p: string };
 
@@ -106,6 +120,7 @@ export interface CaraState {
   hostId: string | null;
   deck: DeckId;
   bestOf: number;
+  guessMode: GuessMode;
   roundNo: number;
   round: RoundState | null;
   /** Who acts now: the one who asks or guesses (step "ask") or the one who answers (step "answer"). */
@@ -137,6 +152,7 @@ export function createLobby(): CaraState {
     hostId: null,
     deck: "pokemon",
     bestOf: DEFAULT_BEST_OF,
+    guessMode: DEFAULT_GUESS_MODE,
     roundNo: 0,
     round: null,
     turnId: null,
@@ -224,6 +240,12 @@ export function setBestOf(state: CaraState, bestOf: unknown): Result {
   if (state.phase !== "lobby") return fail("not_in_lobby");
   if (typeof bestOf !== "number" || !(BEST_OF_CHOICES as readonly number[]).includes(bestOf)) return fail("bad_best_of");
   return ok({ ...state, bestOf });
+}
+
+export function setGuessMode(state: CaraState, mode: unknown): Result {
+  if (state.phase !== "lobby") return fail("not_in_lobby");
+  if (typeof mode !== "string" || !(GUESS_MODES as readonly string[]).includes(mode)) return fail("bad_guess_mode");
+  return ok({ ...state, guessMode: mode as GuessMode });
 }
 
 export const canStart = (state: CaraState) => state.phase === "lobby" && state.players.length === PLAYERS;
@@ -356,7 +378,14 @@ export function passAloud(state: CaraState, playerId: string, seen: unknown): Re
   });
 }
 
-/** The player on turn names the other's character: right wins the round, wrong hands it to the other. */
+/** The characters `playerId` already guessed wrong this round (free guess mode). */
+export const missedBy = (round: RoundState, playerId: string) =>
+  round.questions.filter((q) => q.by === playerId && q.answer === "miss").map((q) => q.characterId!);
+
+/**
+ * The player on turn names the other's character: right wins the round. Wrong, in "single" mode the round goes to the
+ * other; in "free" mode the turn passes to the other, the log keeps the miss and that card is flipped down for the guesser.
+ */
 export function guess(state: CaraState, playerId: string, characterId: unknown, now: number): Result {
   if (state.phase !== "playing" || !state.round) return fail("not_playing");
   if (state.step !== "ask" || state.turnId !== playerId) return fail("not_your_turn");
@@ -364,6 +393,24 @@ export function guess(state: CaraState, playerId: string, characterId: unknown, 
   const other = opponentOf(state, playerId);
   if (!other) return fail("not_playing");
   const correct = state.round.secrets[other.id] === characterId;
+  if (!correct && state.guessMode === "free") {
+    const round = state.round;
+    if (missedBy(round, playerId).includes(characterId)) return fail("already_guessed");
+    const mine = round.down[playerId] ?? [];
+    return ok({
+      ...state,
+      round: {
+        ...round,
+        questions: [...round.questions, { by: playerId, text: "", answer: "miss", characterId }],
+        down: { ...round.down, [playerId]: mine.includes(characterId) ? mine : [...mine, characterId] },
+      },
+      turnId: other.id,
+      step: "ask",
+      stats: bump(state.stats, playerId, "wrongGuesses"),
+      events: [{ t: "miss", p: playerId, character: characterId }],
+      eventSeq: state.eventSeq + 1,
+    });
+  }
   const winnerId = correct ? playerId : other.id;
   let stats = bump(state.stats, playerId, correct ? "rightGuesses" : "wrongGuesses");
   stats = bump(stats, winnerId, "roundsWon");
@@ -511,6 +558,7 @@ export interface CaraView {
   hostId: string | null;
   deck: DeckId;
   bestOf: number;
+  guessMode: GuessMode;
   winsNeeded: number;
   roundNo: number;
   board: string[];
@@ -555,6 +603,8 @@ export function toView(state: CaraState, viewerId: string | null): CaraView {
     hostId: state.hostId,
     deck: state.deck,
     bestOf: state.bestOf,
+    // a room saved before the setting existed plays the classic rule
+    guessMode: state.guessMode ?? DEFAULT_GUESS_MODE,
     winsNeeded: winsNeeded(state.bestOf),
     roundNo: state.roundNo,
     board: round ? round.board : [],

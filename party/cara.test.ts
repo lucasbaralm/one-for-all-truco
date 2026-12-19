@@ -142,6 +142,32 @@ describe("segredo pela rede", () => {
   });
 });
 
+describe("chute livre", () => {
+  it("o erro passa a vez pela rede; a carta virada só chega pra quem chutou", async () => {
+    const h = makeHarness(CaraRoom);
+    const ana = await h.connect("Ana");
+    const bia = await h.connect("Bia");
+    const zed = await h.connect("Zed");
+    await h.say(ana, { type: "join", name: "Ana" });
+    await h.say(bia, { type: "join", name: "Bia" });
+    await h.say(bia, { type: "set_guess_mode", guessMode: "free" });
+    expect(bia.sent.pop()).toEqual({ type: "error", error: "not_host" });
+    await h.say(ana, { type: "set_guess_mode", guessMode: "free" });
+    expect(view(zed)!.guessMode).toBe("free");
+    await h.say(ana, { type: "start" });
+    const st = ctlOf(h).state;
+    const [asker, other] = st.turnId === "Ana" ? [ana, bia] : [bia, ana];
+    const askerId = st.turnId!;
+    const otherId = askerId === "Ana" ? "Bia" : "Ana";
+    const wrong = st.round!.board.find((c) => c !== st.round!.secrets[otherId])!;
+    await h.say(asker, { type: "guess", characterId: wrong });
+    expect(view(zed)!).toMatchObject({ phase: "playing", turnId: otherId, step: "ask", questions: [{ by: askerId, answer: "miss", characterId: wrong }] });
+    expect(view(asker)!.myDown).toEqual([wrong]);
+    expect(view(other)!.myDown).toEqual([]);
+    expect(view(zed)!.myDown).toEqual([]);
+  });
+});
+
 describe("robô de teste", () => {
   it("o host chama o robô, ele joga pela rede e a partida contra ele não vai pro histórico", async () => {
     vi.useFakeTimers();

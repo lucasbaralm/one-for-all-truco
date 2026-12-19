@@ -352,16 +352,29 @@ module.exports = async function cara({ browser, stack }) {
     const buttonGone = await waitFor(async () => !(await alice.page.$("[data-cara-add-bot]")), 8000, "o botão do robô sumir").catch(() => false);
     check("com o robô a sala fica cheia e o botão some", !!buttonGone);
     await sleep(700); // the new row slides in
-    await shot(alice.page, "cara-robo-sala.png");
+    // Free guess mode: a miss only passes the turn, so Alice keeps guessing until someone gets it right.
     await clickWhenReady(alice.page, '[data-cara-bestof="1"]');
-    await waitFor(async () => (await view(botRoom, "Alice")).bestOf === 1, 8000, "melhor de 1").catch(() => {});
+    await clickWhenReady(alice.page, '[data-cara-guessmode="free"]');
+    await waitFor(async () => {
+      const v = await view(botRoom, "Alice");
+      return v.bestOf === 1 && v.guessMode === "free";
+    }, 8000, "melhor de 1 e chute livre").catch(() => {});
+    check("o host escolhe o chute livre na sala", (await view(botRoom, "Alice")).guessMode === "free");
+    await shot(alice.page, "cara-robo-sala.png");
+    await alice.page.setViewport({ width: 412, height: 780 });
+    await sleep(400);
+    check("na sala do celular a escolha do chute cabe sem vazar pro lado", await alice.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await shot(alice.page, "cara-sala-412x780.png");
+    await alice.page.setViewport(DESKTOP);
     await clickWhenReady(alice.page, "[data-cara-start]");
     await waitPhase([alice], "playing");
-    // Whoever starts: Alice asks once, answers what the robot asks, then guesses.
+    check("o cabeçalho da partida diz que é chute livre", await alice.page.evaluate(() => document.body.innerText.includes("chute livre")));
+    // Whoever starts: Alice asks once, answers what the robot asks, then guesses on each of her turns.
     let aliceAsked = false;
     let robotAsked = false;
     let noAloud = true;
-    const until = Date.now() + 60000;
+    let firstMiss = null; // what the first guess did: "miss" (turn passed) or "right"
+    const until = Date.now() + 150000;
     while (Date.now() < until) {
       bv = await view(botRoom, "Alice");
       if (bv.phase !== "playing") break;
@@ -376,8 +389,23 @@ module.exports = async function cara({ browser, stack }) {
         await clickWhenReady(alice.page, "[data-cara-ask-submit]");
         aliceAsked = true;
       } else if (bv.turnId === "Alice" && robotAsked) {
-        await shot(alice.page, "cara-robo-1536x730.png");
-        await guessThrough(alice, bv.board.find((id) => id !== bv.mySecret));
+        const pick = bv.board.find((id) => id !== bv.mySecret && !bv.myDown.includes(id));
+        await guessThrough(alice, pick);
+        await waitFor(async () => (await view(botRoom, "Alice")).eventSeq !== seq, 15000, "o chute chegar no servidor").catch(() => {});
+        if (firstMiss === null) {
+          const after = await view(botRoom, "Alice");
+          const last = after.questions[after.questions.length - 1];
+          if (after.phase === "playing") {
+            firstMiss = "miss";
+            check("chute livre: errar passa a vez pro robô", after.turnId === "bot:1" && after.step === "ask", { turn: after.turnId });
+            check("chute livre: o erro fica no histórico da rodada", last?.by === "Alice" && last.answer === "miss" && last.characterId === pick, last);
+            check("chute livre: o personagem chutado é virado no tabuleiro de quem chutou", after.myDown.includes(pick), after.myDown);
+            await sleep(500);
+            check("a tela mostra o chute errado no histórico", await alice.page.evaluate(() => /errou/i.test(document.body.innerText)));
+            await shot(alice.page, "cara-chute-livre-1536x730.png");
+          } else firstMiss = "right"; // 1 in 29: the first guess was right
+        }
+        continue;
       } else {
         // the robot's turn: wait for its move (no "out loud" button against it)
         noAloud = noAloud && !(await alice.page.$("[data-cara-aloud-answered]"));
@@ -386,6 +414,7 @@ module.exports = async function cara({ browser, stack }) {
       }
       await waitFor(async () => (await view(botRoom, "Alice")).eventSeq !== seq, 15000, "o lance chegar no servidor").catch(() => {});
     }
+    check("Alice chegou a chutar", firstMiss !== null);
     bv = await view(botRoom, "Alice");
     const aliceQ = bv.questions.find((q) => q.by === "Alice");
     check("o robô responde a pergunta (Sim, Não ou Não sei)", !!aliceQ && ["yes", "no", "unsure"].includes(aliceQ.answer), aliceQ);
