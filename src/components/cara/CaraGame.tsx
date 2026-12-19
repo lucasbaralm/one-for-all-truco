@@ -228,7 +228,9 @@ export default function CaraGame({ session, onExit, title }: CaraGameProps) {
     statusText = "Clique no personagem que você acha que é";
     statusTone = "text-amber-300";
   } else if (myTurnAsk) {
-    statusText = "Sua vez: pergunte ou chute";
+    // with "Sim repete a vez", a Sim to my own question kept the turn with me
+    const lastQ = view.questions[view.questions.length - 1];
+    statusText = view.yesAgain && lastQ?.by === me && lastQ.answer === "yes" ? "Deu Sim: pergunte de novo ou chute" : "Sua vez: pergunte ou chute";
     statusTone = "text-yellow-300";
   } else if (mustAnswer) {
     statusText = `${other?.name ?? "O outro"} perguntou: responda!`;
@@ -274,7 +276,8 @@ export default function CaraGame({ session, onExit, title }: CaraGameProps) {
             <LogOut className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sair</span>
           </Button>
           <span className="min-w-0 flex-1 truncate text-sm font-black tracking-wide text-white/90">
-            {title} · {DECK_LABEL[view.deck]} · Rodada {view.roundNo} <span className="font-semibold text-white/60">(melhor de {view.bestOf}, chute {view.guessMode === "free" ? "livre" : "único"})</span>
+            {title} · {DECK_LABEL[view.deck]} · Rodada {view.roundNo} <span className="font-semibold text-white/60">(melhor de {view.bestOf}, chute {view.guessMode === "free" ? "livre" : "único"}
+              {view.yesAgain ? ", Sim repete a vez" : ""})</span>
           </span>
           {session.status === "reconnecting" && (
             <span className="flex items-center gap-1 rounded-full bg-red-500/20 px-2 py-0.5 text-xs font-bold text-red-300">

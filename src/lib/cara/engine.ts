@@ -33,6 +33,8 @@ export const DEFAULT_BEST_OF = 3;
 export type GuessMode = "single" | "free";
 export const GUESS_MODES: readonly GuessMode[] = ["single", "free"];
 export const DEFAULT_GUESS_MODE: GuessMode = "single";
+/** Host's choice in the lobby: a "Sim" lets whoever asked ask again (the turn stays) instead of passing the turn. */
+export const DEFAULT_YES_AGAIN = false;
 export const MIN_QUESTION_CHARS = 3;
 export const MAX_QUESTION_CHARS = 140;
 /** Changes when the saved state format changes (an old room goes back to the lobby instead of breaking). */
@@ -121,6 +123,8 @@ export interface CaraState {
   deck: DeckId;
   bestOf: number;
   guessMode: GuessMode;
+  /** A "Sim" keeps the turn with whoever asked (they ask again or guess). */
+  yesAgain: boolean;
   roundNo: number;
   round: RoundState | null;
   /** Who acts now: the one who asks or guesses (step "ask") or the one who answers (step "answer"). */
@@ -153,6 +157,7 @@ export function createLobby(): CaraState {
     deck: "pokemon",
     bestOf: DEFAULT_BEST_OF,
     guessMode: DEFAULT_GUESS_MODE,
+    yesAgain: DEFAULT_YES_AGAIN,
     roundNo: 0,
     round: null,
     turnId: null,
@@ -248,6 +253,12 @@ export function setGuessMode(state: CaraState, mode: unknown): Result {
   return ok({ ...state, guessMode: mode as GuessMode });
 }
 
+export function setYesAgain(state: CaraState, on: unknown): Result {
+  if (state.phase !== "lobby") return fail("not_in_lobby");
+  if (typeof on !== "boolean") return fail("bad_yes_again");
+  return ok({ ...state, yesAgain: on });
+}
+
 export const canStart = (state: CaraState) => state.phase === "lobby" && state.players.length === PLAYERS;
 
 // ── Rounds ──────────────────────────────────────────────────────────────────
@@ -333,7 +344,7 @@ export function ask(state: CaraState, playerId: string, raw: unknown): Result {
   });
 }
 
-/** The asked player answers; then it is their turn to ask (or guess). */
+/** The asked player answers; then it is their turn to ask (or guess). With `yesAgain`, a "Sim" keeps the turn with the asker. */
 export function answer(state: CaraState, playerId: string, value: unknown): Result {
   if (state.phase !== "playing" || !state.round) return fail("not_playing");
   if (state.step !== "answer" || state.turnId !== playerId) return fail("not_your_turn");
@@ -342,10 +353,11 @@ export function answer(state: CaraState, playerId: string, value: unknown): Resu
   const last = questions[questions.length - 1];
   if (!last || last.answer !== null) return fail("no_question");
   const given = value as Answer;
+  const again = given === "yes" && state.yesAgain === true;
   return ok({
     ...state,
     round: { ...state.round, questions: [...questions.slice(0, -1), { ...last, answer: given }] },
-    turnId: playerId,
+    turnId: again ? last.by : playerId,
     step: "ask",
     events: [{ t: "answer", p: playerId, asker: last.by, answer: given, text: last.text }],
     eventSeq: state.eventSeq + 1,
@@ -559,6 +571,7 @@ export interface CaraView {
   deck: DeckId;
   bestOf: number;
   guessMode: GuessMode;
+  yesAgain: boolean;
   winsNeeded: number;
   roundNo: number;
   board: string[];
@@ -605,6 +618,7 @@ export function toView(state: CaraState, viewerId: string | null): CaraView {
     bestOf: state.bestOf,
     // a room saved before the setting existed plays the classic rule
     guessMode: state.guessMode ?? DEFAULT_GUESS_MODE,
+    yesAgain: state.yesAgain ?? DEFAULT_YES_AGAIN,
     winsNeeded: winsNeeded(state.bestOf),
     roundNo: state.roundNo,
     board: round ? round.board : [],
