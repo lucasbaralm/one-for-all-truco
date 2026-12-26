@@ -212,3 +212,75 @@ describe("o que acontece sozinho", () => {
     expect(ctl.state.phase).toBe("lobby");
   });
 });
+
+describe("cantos do controlador", () => {
+  it("sair: no lobby tira da sala e passa o host; no meio da partida só marca como fora", () => {
+    const kit = setup();
+    kit.ctl.dispatch("ana", { type: "join", name: "Ana" });
+    kit.ctl.dispatch("bia", { type: "join", name: "Bia" });
+    kit.ctl.dispatch("ana", { type: "leave" });
+    expect(kit.ctl.state.players.map((p) => p.id)).toEqual(["bia"]);
+    expect(kit.ctl.state.hostId).toBe("bia");
+    const { ctl } = started();
+    ctl.leave("bia"); // what the room does when the lobby grace runs out or someone closes the tab mid match
+    expect(ctl.state.players.find((p) => p.id === "bia")).toMatchObject({ connected: false });
+    expect(ctl.state.players).toHaveLength(2);
+  });
+
+  it("expulsar: só o host, nunca a si mesmo nem quem não está; no meio da partida a pessoa fica como fora", () => {
+    const { ctl, kicked } = started();
+    expect(ctl.dispatch("bia", { type: "kick", playerId: "ana" })).toEqual({ ok: false, error: "not_host" });
+    expect(ctl.dispatch("ana", { type: "kick", playerId: "ana" })).toEqual({ ok: false, error: "not_in_room" });
+    expect(ctl.dispatch("ana", { type: "kick", playerId: "zed" })).toEqual({ ok: false, error: "not_in_room" });
+    expect(kicked).toEqual([]);
+    expect(ctl.dispatch("ana", { type: "kick", playerId: "bia" }).ok).toBe(true);
+    expect(kicked).toEqual(["bia"]);
+    expect(ctl.state.players.find((p) => p.id === "bia")!.connected).toBe(false);
+  });
+
+  it("'Desvirar todas' pela mensagem; reação não muda o jogo nem manda o estado de novo", () => {
+    const { ctl, changes } = started();
+    const card = ctl.state.round!.board[0];
+    ctl.dispatch("ana", { type: "flip", characterId: card, down: true });
+    expect(ctl.state.round!.down.ana).toEqual([card]);
+    ctl.dispatch("ana", { type: "reset_flips" });
+    expect(ctl.state.round!.down.ana).toEqual([]);
+    const sent = changes.length;
+    expect(ctl.dispatch("ana", { type: "emoji", emoji: "👍" }).ok).toBe(true);
+    expect(changes.length).toBe(sent);
+  });
+
+  it("sala terminada e vazia: quem chega depois começa uma sala nova; com alguém ainda lá, assiste", () => {
+    const { ctl, clock } = started(1);
+    const a = ctl.state.turnId!;
+    ctl.dispatch(a, { type: "guess", characterId: ctl.state.round!.secrets[other(a)] });
+    clock.advance(TIMING.ROUND_END_MS);
+    expect(ctl.state.phase).toBe("game_over");
+    ctl.setConnected("ana", false);
+    expect(ctl.dispatch("zed", { type: "join", name: "Zed" })).toEqual({ ok: false, error: "game_in_progress" });
+    ctl.setConnected("bia", false);
+    expect(ctl.dispatch("zed", { type: "join", name: "Zed" }).ok).toBe(true);
+    expect(ctl.state).toMatchObject({ phase: "lobby", hostId: "zed" });
+    expect(ctl.state.players.map((p) => p.id)).toEqual(["zed"]);
+  });
+
+  it("descartar o controlador cancela o que estava agendado", () => {
+    const { ctl, clock } = started();
+    const a = ctl.state.turnId!;
+    ctl.dispatch(a, { type: "guess", characterId: ctl.state.round!.secrets[other(a)] });
+    expect(clock.pending()).toBe(1);
+    ctl.dispatch("ana", { type: "ready" });
+    ctl.dispose();
+    expect(clock.pending()).toBe(0);
+    clock.advance(TIMING.ROUND_END_MS * 2);
+    expect(ctl.state.phase).toBe("round_end");
+  });
+
+  it("speed inválido (0 ou negativo) vira 1: o relógio do jogo é o de verdade", () => {
+    for (const speed of [0, -3]) {
+      const { ctl, clock } = setup(1, speed);
+      clock.advance(1234);
+      expect(ctl.clock()).toBe(1234);
+    }
+  });
+});

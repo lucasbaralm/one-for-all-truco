@@ -31,7 +31,9 @@ export default function CaraLobby() {
 
   const handleJoinRoom = (e: React.FormEvent) => {
     e.preventDefault();
-    if (roomCode.trim().length >= 3) router.push(`/cara/${roomCode.toUpperCase()}`);
+    // A pasted code often brings spaces along: they are not part of any room name.
+    const code = roomCode.replace(/\s+/g, "").toUpperCase();
+    if (code.length >= 3) router.push(`/cara/${code}`);
   };
 
   return (
@@ -52,18 +54,22 @@ export default function CaraLobby() {
             <CardTitle className="flex items-center gap-2 text-white">
               <Plus className="h-5 w-5 text-rose-400" /> Nova Sala
             </CardTitle>
-            <CardDescription className="text-zinc-400">Escolha o baralho, crie a sala e mande o link pra quem vai jogar com você (2 jogadores; mais gente pode assistir).</CardDescription>
+            <CardDescription className="text-zinc-400">
+              Escolha o baralho, crie a sala e mande o link pra quem vai jogar com você (2 jogadores; mais gente pode assistir). Cada rodada sorteia 30
+              personagens do baralho.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="grid grid-cols-2 gap-2">
             {DECK_IDS.map((d) => (
               <button
                 key={d}
                 onClick={() => createRoom(d)}
                 data-cara-create={d}
-                className="flex w-full flex-col items-start gap-2 rounded-xl border-2 border-white/10 bg-black/30 p-3 text-left transition-colors hover:border-rose-400 hover:bg-rose-500/10"
+                aria-label={`Criar sala ${DECK_LABEL[d]}`}
+                className="flex min-w-0 flex-col items-start gap-2 rounded-xl border-2 border-white/10 bg-black/30 p-2.5 text-left transition-colors hover:border-rose-400 hover:bg-rose-500/10"
               >
-                <span className="flex w-full items-center justify-between text-lg font-black text-white">
-                  Criar sala {DECK_LABEL[d]} <ArrowRight className="h-5 w-5" />
+                <span className="flex w-full items-center justify-between gap-1 text-base font-black leading-tight text-white">
+                  {DECK_LABEL[d]} <ArrowRight className="h-4 w-4 shrink-0" />
                 </span>
                 <DeckPreview deck={d} />
               </button>
@@ -88,7 +94,7 @@ export default function CaraLobby() {
                   id="cara-code"
                   placeholder="Ex: XF8K"
                   value={roomCode}
-                  onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+                  onChange={(e) => setRoomCode(e.target.value.replace(/\s+/g, "").toUpperCase())}
                   maxLength={6}
                   className="h-12 border-zinc-800 bg-zinc-950/50 font-mono text-lg uppercase tracking-widest text-white placeholder:text-zinc-600"
                   autoComplete="off"

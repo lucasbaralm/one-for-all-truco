@@ -3,7 +3,8 @@
 //
 //   node scripts/build-cara-images.mjs            # only what is missing
 //   node scripts/build-cara-images.mjs --force    # everything again
-//   node scripts/build-cara-images.mjs --only anime    (or pokemon)
+//   node scripts/build-cara-images.mjs --only anime    (or pokemon, jojo, adventure, arcane, xmen)
+//   node scripts/build-cara-images.mjs --force --ids at-finn,at-jake   # just these pictures again
 //
 // Pokémon: the official artwork of each of the 1025 species from the PokeAPI sprites repository on GitHub (the HOME
 // render when there is no artwork), as a 192x192 WebP with transparency → public/cara/pokemon/<dex>.webp.
@@ -11,6 +12,10 @@
 // are loaded by a real Chrome (Puppeteer + the system Chrome, CHROME_PATH changes the path) from a local page, the same
 // way the cards loaded them when they were hotlinked. Each one is cropped to the card's picture area (288x320,
 // centered on its focus) and saved as WebP → public/cara/anime/<id>.webp.
+// JoJo, Hora de Aventura, Arcane and X-Men: the same, from the lists in scripts/cara-sources/<deck>.json (id → the
+// same entry as in ANIME) → public/cara/<deck>/<id>.webp. Those lists hold each character's main picture on its wiki
+// (jojo.fandom.com, adventuretime.fandom.com, arcane.fandom.com, and marvel.fandom.com, mostly the animated
+// X-Men universe Earth-92131), picked by hand.
 // sharp comes with Next; Puppeteer is already used by the E2E suite.
 
 import fs from "node:fs";
@@ -26,6 +31,7 @@ const OUT = path.join(ROOT, "public", "cara");
 const args = process.argv.slice(2);
 const FORCE = args.includes("--force");
 const ONLY = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
+const IDS = args.includes("--ids") ? new Set(args[args.indexOf("--ids") + 1].split(",")) : null;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 
 const POKEMON_COUNT = 1025;
@@ -42,7 +48,9 @@ const TRIMMED_FOCUS = [0.5, 0.03];
 
 /**
  * id → [image path on static.wikia.nocookie.net, its cache key (cb), width to download (default 640; 1280 for wide
- * film stills, since the card keeps a narrow slice), focus ("x% y%", where to center the crop; default top center)].
+ * film stills, since the card keeps a narrow slice), focus ("x% y%", where to center the crop; default top center),
+ * zoom (default 1: the largest crop of the card's shape; 2 keeps half of that, for a face in a full body picture)].
+ * Width and focus may be null to keep their default.
  * To swap a picture: open the file on the wiki, copy its URL
  * (https://static.wikia.nocookie.net/<path>/revision/latest?cb=<cb>), edit the entry and rerun with --force.
  */
@@ -192,7 +200,7 @@ function parseFocus(focus) {
  * The same crop `object-fit: cover; object-position: <focus>` would show in a ANIME_W x ANIME_H box. A transparent
  * render without an explicit focus is first trimmed to the character.
  */
-async function cropAnime(buf, focus) {
+async function cropAnime(buf, focus, zoom = 1) {
   const trim = !focus && (await sharp(buf).metadata()).hasAlpha;
   if (trim) buf = await sharp(buf).trim({ threshold: 10 }).toBuffer();
   const img = sharp(buf);
@@ -202,25 +210,37 @@ async function cropAnime(buf, focus) {
   let left = 0, top = 0, cw = w, ch = h;
   if (w / h > aspect) {
     cw = Math.round(h * aspect);
-    left = Math.round((w - cw) * fx);
   } else {
     ch = Math.round(w / aspect);
-    top = Math.round((h - ch) * fy);
   }
+  cw = Math.round(cw / zoom);
+  ch = Math.round(ch / zoom);
+  left = Math.round((w - cw) * fx);
+  top = Math.round((h - ch) * fy);
   return img
     .extract({ left, top, width: cw, height: ch })
     .resize(ANIME_W, ANIME_H, { fit: "fill" })
     .webp({ quality: 82, alphaQuality: 90, effort: 6 });
 }
 
-async function anime() {
-  const dir = path.join(OUT, "anime");
+/** The decks whose pictures come from a Fandom wiki: deck → (id → [path, cb, width?, focus?]). */
+const WIKI_DECKS = {
+  anime: ANIME,
+  ...Object.fromEntries(
+    ["jojo", "adventure", "arcane", "xmen"].map((deck) => [deck, JSON.parse(fs.readFileSync(path.join(ROOT, "scripts", "cara-sources", `${deck}.json`), "utf8"))]),
+  ),
+};
+
+async function wikiDeck(deck) {
+  const dir = path.join(OUT, deck);
   fs.mkdirSync(dir, { recursive: true });
-  const todo = Object.entries(ANIME).filter(([id]) => FORCE || !exists(path.join(dir, `${id}.webp`)));
-  console.log(`Anime: ${todo.length} to build`);
+  const todo = Object.entries(WIKI_DECKS[deck]).filter(([id]) => (!IDS || IDS.has(id)) && (FORCE || !exists(path.join(dir, `${id}.webp`))));
+  console.log(`${deck}: ${todo.length} to build`);
   if (!todo.length) return true;
-  const urlOf = ([, [p, cb, width = 640]]) => `https://static.wikia.nocookie.net/${p}/revision/latest/scale-to-width-down/${width}?cb=${cb}`;
-  const wanted = new Map(todo.map((e) => [urlOf(e), e]));
+  const urlOf = ([, [p, cb, width]]) => `https://static.wikia.nocookie.net/${p}/revision/latest/scale-to-width-down/${width ?? 640}?cb=${cb}`;
+  // Two characters may share one picture URL: keep every id that wants it.
+  const wanted = new Map();
+  for (const e of todo) wanted.set(urlOf(e), [...(wanted.get(urlOf(e)) ?? []), e]);
   // A local page with every picture, like the game page that used to hotlink them.
   const page = `<!doctype html><meta charset="utf-8"><body>${[...wanted.keys()].map((u) => `<img src="${u}" width="40">`).join("")}</body>`;
   const server = http.createServer((_, res) => res.end(page));
@@ -231,10 +251,11 @@ async function anime() {
   try {
     const tab = await browser.newPage();
     tab.on("response", async (res) => {
-      const e = wanted.get(res.url());
-      if (!e || !res.ok()) return;
+      const es = wanted.get(res.url());
+      if (!es || !res.ok()) return;
       try {
-        got.set(e[0], await res.buffer());
+        const buf = await res.buffer();
+        for (const e of es) got.set(e[0], buf);
       } catch {}
     });
     await tab.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "networkidle0", timeout: 180000 });
@@ -244,17 +265,19 @@ async function anime() {
     server.close();
   }
   const failed = [];
-  for (const [id, [, , , focus]] of todo) {
+  for (const [id, [, , , focus, zoom]] of todo) {
     const buf = got.get(id);
     if (!buf) {
       failed.push(id);
       continue;
     }
-    await (await cropAnime(buf, focus)).toFile(path.join(dir, `${id}.webp`));
+    await (await cropAnime(buf, focus, zoom)).toFile(path.join(dir, `${id}.webp`));
   }
   console.log(`  built ${todo.length - failed.length}${failed.length ? `, FAILED: ${failed.join(", ")}` : ""}`);
   return failed.length === 0;
 }
 
-const ok = [ONLY !== "anime" ? await pokemon() : true, ONLY !== "pokemon" ? await anime() : true];
+const ok = [];
+if ((!ONLY || ONLY === "pokemon") && !IDS) ok.push(await pokemon());
+for (const deck of Object.keys(WIKI_DECKS)) if (!ONLY || ONLY === deck) ok.push(await wikiDeck(deck));
 process.exit(ok.every(Boolean) ? 0 : 1);

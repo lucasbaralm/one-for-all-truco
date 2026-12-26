@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@/lib/testing/clock";
-import { deckPool } from "./catalog";
+import { DECK_IDS, DeckId, deckPool } from "./catalog";
 import {
   BOARD_SIZE,
   BOT_ID,
@@ -46,7 +46,7 @@ function lobby(names = ["ana", "bia"]): CaraState {
 }
 
 /** A match started with a fixed seed; `starter` = who asks first. */
-function started(seed = 7, bestOf = 3, deck: "pokemon" | "anime" = "pokemon") {
+function started(seed = 7, bestOf = 3, deck: DeckId = "pokemon") {
   let s = lobby();
   s = must(setBestOf(s, bestOf));
   s = must(setDeck(s, deck));
@@ -206,7 +206,7 @@ describe("robô de teste", () => {
 
 describe("rodada", () => {
   it("30 personagens diferentes do baralho, dois segredos diferentes no tabuleiro", () => {
-    for (const deck of ["pokemon", "anime"] as const) {
+    for (const deck of DECK_IDS) {
       for (let seed = 1; seed <= 40; seed++) {
         const s = started(seed, 3, deck);
         const board = s.round!.board;
@@ -449,5 +449,98 @@ describe("segredo (toView)", () => {
     let s = started();
     s = must(guess(s, s.turnId!, s.round!.board[0], 0));
     for (const who of ["ana", "bia", null]) expect(toView(s, who).secrets).toEqual(s.round!.secrets);
+  });
+});
+
+describe("cantos das regras", () => {
+  it("no meio da partida ninguém novo entra; quem já jogava volta conectado", () => {
+    let s = started();
+    expect(joinLobby(s, { id: "zed", name: "ZED" })).toEqual({ ok: false, error: "game_in_progress" });
+    s = setPlayerConnected(s, "bia", false, 500);
+    expect(s.players.find((p) => p.id === "bia")).toMatchObject({ connected: false, awaySince: 500 });
+    // nothing changed: the very same object comes back (the controller then does not send the state again)
+    expect(setPlayerConnected(s, "bia", false, 900)).toBe(s);
+    expect(setPlayerConnected(s, "zed", true, 900)).toBe(s);
+    s = must(joinLobby(s, { id: "bia", name: "BIA 2", avatarUrl: "x.png" }));
+    expect(s.players.find((p) => p.id === "bia")).toMatchObject({ connected: true, awaySince: null, name: "BIA 2", avatarUrl: "x.png" });
+  });
+
+  it("fora da rodada nenhum lance vale, e as escolhas da sala só mudam no lobby", () => {
+    const l = lobby();
+    for (const r of [ask(l, "ana", "É azul?"), answer(l, "ana", "yes"), guess(l, "ana", "p1", 0), flip(l, "ana", "p1", true), resetFlips(l, "ana"), passAloud(l, "ana", 0)]) {
+      expect(r).toEqual({ ok: false, error: "not_playing" });
+    }
+    const s = started();
+    expect(setDeck(s, "anime")).toEqual({ ok: false, error: "not_in_lobby" });
+    expect(setBestOf(s, 5)).toEqual({ ok: false, error: "not_in_lobby" });
+    expect(advanceRound(s, mulberry32(1))).toEqual({ ok: false, error: "not_round_end" });
+    expect(markReady(s, "ana", mulberry32(1))).toEqual({ ok: false, error: "not_round_end" });
+  });
+
+  it("responder sem pergunta esperando é recusado", () => {
+    const s = started();
+    const a = s.turnId!;
+    const b = otherOf(s, a);
+    expect(answer({ ...s, turnId: b, step: "answer" }, b, "yes")).toEqual({ ok: false, error: "no_question" });
+  });
+
+  it("virar e desvirar: só quem joga, só verdadeiro ou falso; 'Desvirar todas' sem nada virado não muda nada", () => {
+    let s = started();
+    const card = s.round!.board[3];
+    expect(flip(s, "zed", card, true)).toEqual({ ok: false, error: "not_a_player" });
+    expect(flip(s, "ana", card, "sim")).toEqual({ ok: false, error: "bad_flip" });
+    expect(resetFlips(s, "zed")).toEqual({ ok: false, error: "not_a_player" });
+    expect(must(resetFlips(s, "ana"))).toBe(s);
+    s = must(flip(must(flip(s, "ana", card, true)), "ana", s.round!.board[4], true));
+    expect(must(flip(s, "ana", card, true))).toBe(s); // flipping it down again: nothing changes
+    s = must(resetFlips(s, "ana"));
+    expect(s.round!.down.ana).toEqual([]);
+  });
+
+  it("fim da rodada: só quem joga marca pronto, duas vezes não duplica; sozinho conectado, o próprio pronto já avança", () => {
+    let s = started();
+    const a = s.turnId!;
+    s = must(guess(s, a, wrongFor(s, a), 0));
+    expect(markReady(s, "zed", mulberry32(1))).toEqual({ ok: false, error: "not_a_player" });
+    s = must(markReady(s, "ana", mulberry32(1)));
+    expect(s.ready).toEqual(["ana"]);
+    expect(must(markReady(s, "ana", mulberry32(1))).ready).toEqual(["ana"]);
+    const alone = setPlayerConnected({ ...s, ready: [] }, "bia", false, 0);
+    expect(must(markReady(alone, "ana", mulberry32(1))).phase).toBe("playing");
+  });
+
+  it("W.O. e relógios só existem com a partida rolando", () => {
+    const l = lobby();
+    expect(canClaimWalkover(l, "ana", 10 ** 9)).toBe(false);
+    expect(refreshClocks(l, 5000)).toBe(l);
+    let s = started();
+    s = must(guess(s, s.turnId!, wrongFor(s, s.turnId!), 1000));
+    s = setPlayerConnected(s, "bia", false, 1000);
+    const back = refreshClocks(s, 90_000);
+    expect(back.nextAt).toBe(90_000 + TIMING.ROUND_END_MS);
+    expect(back.players.find((p) => p.id === "bia")!.awaySince).toBe(90_000);
+    expect(back.players.find((p) => p.id === "ana")!.awaySince).toBeNull();
+  });
+
+  it("classificação final: quem venceu vem primeiro, mesmo sendo o segundo da sala", () => {
+    let s = started(3, 1);
+    // bia must win: if ana is on turn she misses (single guess), otherwise bia guesses right
+    s = s.turnId === "ana" ? must(guess(s, "ana", wrongFor(s, "ana"), 0)) : must(guess(s, "bia", secretOf(s, "ana"), 0));
+    s = must(advanceRound(s, mulberry32(1)));
+    expect(s.phase).toBe("game_over");
+    expect(s.standings!.map((x) => x.playerId)).toEqual(["bia", "ana"]);
+    expect(s.standings![0]).toMatchObject({ wins: 1, roundsWon: 1 });
+  });
+
+  it("quem só assiste vê o tabuleiro e quantas cartas cada um tem de pé, nunca um segredo", () => {
+    expect(toView(lobby(), null).players.map((p) => p.standing)).toEqual([0, 0]);
+    let s = started();
+    s = must(flip(s, "ana", s.round!.board[0], true));
+    for (const viewer of [null, "zed"]) {
+      const v = toView(s, viewer);
+      expect(v.board).toHaveLength(BOARD_SIZE);
+      expect(v).toMatchObject({ mySecret: null, myDown: [], secrets: null });
+      expect(v.players.map((p) => p.standing)).toEqual([BOARD_SIZE - 1, BOARD_SIZE]);
+    }
   });
 });
