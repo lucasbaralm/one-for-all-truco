@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import FodinhaRoom from "./server";
 import { FakeConn, makeHarness, stubSupabase } from "./test-utils";
+import type { FodinhaLobby } from "../src/lib/game/lobby";
 import type { GameState } from "../src/lib/game/state-machine";
 import { createTestState } from "../src/lib/game/testHelpers";
 import { isHiddenCard } from "../src/lib/game/view";
@@ -44,10 +45,10 @@ describe("autenticação", () => {
     expect((await connect("Mallory", "user:Alice")).closed).toEqual([[4001, "identity mismatch"]]);
   });
 
-  it("recusa (sem derrubar o servidor) quando o Supabase está fora do ar", async () => {
+  it("Supabase fora do ar: fecha com 4002 (a tela avisa e continua tentando), sem derrubar o servidor", async () => {
     const { connect } = await setup();
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("down"); }));
-    expect((await connect("Alice")).closed).toEqual([[4001, "auth check failed"]]);
+    expect((await connect("Alice")).closed).toEqual([[4002, "auth_unavailable"]]);
   });
 
   it("aceita o dono do token", async () => {
@@ -68,9 +69,9 @@ describe("estado salvo da sala", () => {
     expect(lastState(alice)!.players.map((p) => p.id)).toEqual(["Alice", "Bob"]);
   });
 
-  it("sala nova (sem partida salva): nada é enviado até alguém iniciar", async () => {
+  it("sala nova (sem partida salva): só a sala de espera, nenhuma partida até alguém iniciar", async () => {
     const { connect } = await setup();
-    expect((await connect("Alice")).sent).toEqual([]);
+    expect((await connect("Alice")).sent).toEqual([{ type: "lobby", lobby: { hostId: null, players: [] } }]);
   });
 
   it("não usa mais a tabela rooms do Supabase (nem pra ler, nem pra gravar)", async () => {
@@ -200,7 +201,7 @@ describe("início de partida", () => {
     await server.onMessage!(new ArrayBuffer(4), alice as never);
     const mallory = await connect("Mallory", "user:Alice");
     await say(mallory, { type: "start_game", players: two });
-    expect(alice.sent).toEqual([]);
+    expect(allState(alice)).toEqual([]);
   });
 });
 
@@ -322,6 +323,35 @@ describe("vazas e fim de rodada (com 'segurar a vaza' antes de avançar)", () =>
 });
 
 describe("votação pra encerrar", () => {
+  it("quem só assiste não conta no quórum", async () => {
+    const two = createTestState({ vira: VIRA, hands: ["Alice", "Bob"].map((id) => ({ id, cards: [{ suit: "hearts", value: "5" }] })) });
+    const { connect, say } = await setup(two);
+    const alice = await connect("Alice");
+    for (const n of ["Bob", "Carol", "Dave"]) await connect(n);
+    await say(alice, { type: "vote_end", playerId: "Alice" });
+    expect(lastState(alice)!.phase).toBe("game_over"); // 1 of the 2 players, even with 4 people in the room
+  });
+
+  it("encerrar enquanto uma vaza está sendo mostrada vale: a vaza não traz a partida de volta", async () => {
+    const mid = createTestState({
+      vira: VIRA,
+      currentPlayerIndex: 0,
+      hands: [
+        { id: "Alice", cards: [{ suit: "hearts", value: "5" }, { suit: "spades", value: "4" }] },
+        { id: "Bob", cards: [{ suit: "clubs", value: "6" }, { suit: "diamonds", value: "4" }] },
+      ],
+    });
+    const { connect, say } = await setup(mid);
+    const [alice, bob] = [await connect("Alice"), await connect("Bob")];
+    await say(alice, { type: "play_card", playerId: "Alice", cardIndex: 0 });
+    await say(bob, { type: "play_card", playerId: "Bob", cardIndex: 0 });
+    expect(tricks(alice)).toHaveLength(1);
+    await say(alice, { type: "vote_end", playerId: "Alice" });
+    expect(lastState(alice)!.phase).toBe("game_over");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(lastState(alice)!.phase).toBe("game_over");
+  });
+
   it("encerra quando metade dos CONECTADOS votou (aqui 2 de 4) e grava o histórico com o menor placar como vencedor", async () => {
     const four = createTestState({
       vira: VIRA,
@@ -343,6 +373,90 @@ describe("votação pra encerrar", () => {
   });
 });
 
+describe("sala de espera", () => {
+  const seats = (c: FakeConn) => c.last<{ lobby: FodinhaLobby }>("lobby")!.lobby;
+  const ids = (c: FakeConn) => seats(c).players.map((p) => p.id);
+  const enter = async (h: Awaited<ReturnType<typeof setup>>, ...names: string[]) => {
+    const conns: FakeConn[] = [];
+    for (const n of names) {
+      const c = await h.connect(n);
+      await h.say(c, { type: "join", name: "outro nome", avatarUrl: null });
+      conns.push(c);
+    }
+    return conns;
+  };
+
+  it("quem entra senta na ordem de chegada, com o nome verificado, e o primeiro é o host", async () => {
+    const h = await setup();
+    const [alice] = await enter(h, "Alice", "Bob");
+    expect(seats(alice)).toEqual({
+      hostId: "Alice",
+      players: ["Alice", "Bob"].map((id) => ({ id, name: id, avatarUrl: null, connected: true })),
+    });
+  });
+
+  it("só o host começa, com quem está conectado e na ordem dos assentos", async () => {
+    const h = await setup();
+    const [alice, bob, carol] = await enter(h, "Alice", "Bob", "Carol");
+    await h.say(bob, { type: "reorder", order: ["Carol", "Ninguém", "Alice", "Carol"] });
+    expect(ids(alice)).toEqual(["Carol", "Alice", "Bob"]);
+    expect(seats(alice).hostId).toBe("Alice"); // the seat order doesn't change who the host is
+    await h.say(bob, { type: "start" });
+    expect(allState(alice)).toEqual([]);
+    h.drop(bob);
+    await h.say(alice, { type: "start" });
+    expect(lastState(carol)!.players.map((p) => p.id)).toEqual(["Carol", "Alice"]);
+  });
+
+  it("sozinho ninguém começa", async () => {
+    const h = await setup();
+    const [alice] = await enter(h, "Alice");
+    await h.say(alice, { type: "start" });
+    expect(allState(alice)).toEqual([]);
+  });
+
+  it("quem cai tem 15s pra voltar; depois perde o assento e a coroa passa adiante", async () => {
+    const h = await setup();
+    const [alice, bob] = await enter(h, "Alice", "Bob");
+    h.drop(alice);
+    expect(seats(bob).players[0]).toMatchObject({ id: "Alice", connected: false });
+    await vi.advanceTimersByTimeAsync(14_000);
+    const [again] = await enter(h, "Alice");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(seats(bob).hostId).toBe("Alice");
+    h.drop(again);
+    await vi.advanceTimersByTimeAsync(15_001);
+    expect(seats(bob)).toMatchObject({ hostId: "Bob", players: [{ id: "Bob" }] });
+  });
+
+  it("no meio da partida o assento de quem joga não some; quem chegou depois joga a próxima", async () => {
+    const h = await setup();
+    const [alice, bob] = await enter(h, "Alice", "Bob");
+    await h.say(alice, { type: "start" });
+    const [carol] = await enter(h, "Carol");
+    expect(lastState(carol)!.players.map((p) => p.id)).toEqual(["Alice", "Bob"]);
+    h.drop(bob);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(seats(alice).players.find((p) => p.id === "Bob")).toMatchObject({ connected: false });
+    await h.say(alice, { type: "vote_end", playerId: "Alice" });
+    expect(lastState(alice)!.phase).toBe("game_over");
+    await h.say(carol, { type: "start" }); // after a match anyone at the table starts the next one
+    expect(lastState(alice)!.players.map((p) => p.id)).toEqual(["Alice", "Carol"]);
+  });
+
+  it("sobrevive a um reinício do servidor: os assentos esperam as pessoas voltarem", async () => {
+    const h = await setup();
+    await enter(h, "Alice", "Bob");
+    const again = makeHarness(FodinhaRoom, { storage: Object.fromEntries(h.store) });
+    await again.server.onStart!();
+    const alice = await again.connect("Alice");
+    expect(seats(alice)).toMatchObject({ hostId: "Alice", players: [{ id: "Alice", connected: false }, { id: "Bob", connected: false }] });
+    await again.say(alice, { type: "join", name: "Alice" });
+    await vi.advanceTimersByTimeAsync(15_001);
+    expect(ids(alice)).toEqual(["Alice"]);
+  });
+});
+
 describe("mensagens efêmeras", () => {
   it("emoji e aviso de embaralhar vão pros outros, sem mexer na partida nem exigir a vez", async () => {
     const { connect, say } = await setup();
@@ -350,8 +464,9 @@ describe("mensagens efêmeras", () => {
     const bob = await connect("Bob");
     await say(alice, { type: "emoji", emoji: "🎉", fromPlayerId: "Alice" });
     await say(alice, { type: "shuffle_announce", dealerName: "Alice", label: "✂️ Cortar" });
-    expect((bob.sent as Sent[]).map((m) => m.type)).toEqual(["emoji", "shuffle_announce"]);
-    expect(alice.sent).toEqual([]); // the sender doesn't get it back
+    const ephemeral = (c: FakeConn) => (c.sent as Sent[]).map((m) => m.type).filter((t) => t !== "lobby");
+    expect(ephemeral(bob)).toEqual(["emoji", "shuffle_announce"]);
+    expect(ephemeral(alice)).toEqual([]); // the sender doesn't get it back
   });
 });
 

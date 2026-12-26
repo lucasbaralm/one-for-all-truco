@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeftRight, Bot, Check, Copy, Crown, Eye, LogOut, Play, Plus, UserX, WifiOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlayerAvatar } from "@/components/game/PlayerAvatar";
+import { ChangeGameButton } from "@/components/rooms/RoomSwitch";
 import { BotLevel, DominoPlayerView, MAX_PLAYERS, MIN_PLAYERS, TARGET_OPTIONS } from "@/lib/domino/engine";
 import { BOT_LEVEL_LABEL, TEAM_COLOR } from "@/lib/domino/labels";
 import { DominoRulesList } from "./DominoRules";
@@ -144,6 +145,7 @@ export default function DominoLobbyRoom({ session, roomId, onExit }: { session: 
             </AnimatePresence>
             {copied ? "Copiado!" : "Copiar link"}
           </Button>
+          <ChangeGameButton variant="lobby" />
           <Button onClick={onExit} variant="ghost" size="sm" className="gap-1.5 text-zinc-400">
             <LogOut className="h-3.5 w-3.5" /> Sair
           </Button>

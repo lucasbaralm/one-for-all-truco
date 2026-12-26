@@ -10,3 +10,27 @@ export const KICKED_CLOSE_CODE = 4003;
 
 /** Reactions (emoji) that players can send to the table. */
 export const REACTION_EMOJIS = ["😂", "😡", "😎", "🙏", "🎉", "😱", "👏", "🔥"];
+
+// ── Changing game ───────────────────────────────────────────────────────────
+// Messages every room understands, whatever the game (party/room-link.ts on the server, usePartyRoom on the client).
+
+/** Host → room: take everybody to a room of another game (a `Game` id). */
+export interface ChangeGameMessage {
+  type: "change_game";
+  game: string;
+}
+
+/** Room → everybody in it: this group is now in another room. */
+export interface RoomMovedMessage {
+  type: "moved";
+  game: string;
+  room: string;
+  /** Who changed the game. */
+  by: string;
+}
+
+/** Room → the host: the change didn't happen. */
+export interface MoveFailedMessage {
+  type: "move_failed";
+  error: string;
+}

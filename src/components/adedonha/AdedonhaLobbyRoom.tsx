@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, Copy, Crown, Eye, LogOut, Play, Plus, UserX, WifiOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlayerAvatar } from "@/components/game/PlayerAvatar";
+import { ChangeGameButton } from "@/components/rooms/RoomSwitch";
 import { CATALOG, HARD_LETTERS, MAX_CATEGORIES, MAX_CUSTOM, MAX_CUSTOM_CHARS, MIN_CATEGORIES, cleanCategoryLabel } from "@/lib/adedonha/categories";
 import { MAX_PLAYERS, MIN_PLAYERS, ROUND_CHOICES, SECONDS_CHOICES } from "@/lib/adedonha/engine";
 import { ROUNDS_LABEL, SECONDS_LABEL } from "@/lib/adedonha/labels";
@@ -109,6 +110,7 @@ export default function AdedonhaLobbyRoom({ session, roomId, onExit }: { session
             </AnimatePresence>
             {copied ? "Copiado!" : "Copiar link"}
           </Button>
+          <ChangeGameButton variant="lobby" />
           <Button onClick={onExit} variant="ghost" size="sm" className="gap-1.5 text-zinc-400">
             <LogOut className="h-3.5 w-3.5" /> Sair
           </Button>

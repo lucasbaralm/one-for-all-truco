@@ -40,3 +40,23 @@ export function statusAfterOpen(previous: RoomStatus): RoomStatus {
 export function isFreshRoomOf(room: { phase: string; gameNumber: number; players: { id: string }[] }, me: string): boolean {
   return room.phase === "lobby" && room.gameNumber === 0 && room.players.length === 1 && room.players[0].id === me;
 }
+
+/** The part of every game's state that says who is seated. */
+interface SeatedState {
+  phase?: unknown;
+  gameNumber?: unknown;
+  players?: unknown;
+}
+
+/**
+ * Someone who is only watching a lobby with a free seat should ask for it: the client joins when the connection opens, and
+ * a seat may only free up later (a kick, someone leaving, a rematch without the one who dropped, a match that ended).
+ * Returns what identifies this lobby (match number + who is seated), so the caller asks once per change; null = there
+ * is nothing to ask for (match on, room full, already seated).
+ */
+export function freeSeatKey(state: SeatedState, me: string, max: number | null): string | null {
+  if (state.phase !== "lobby" || !Array.isArray(state.players)) return null;
+  const ids = state.players.map((p: { id?: unknown }) => p.id);
+  if (ids.includes(me) || (max !== null && ids.length >= max)) return null;
+  return `${String(state.gameNumber ?? 0)}:${ids.join(",")}`;
+}

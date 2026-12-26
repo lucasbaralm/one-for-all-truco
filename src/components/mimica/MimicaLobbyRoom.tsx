@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { CallControls } from "@/components/call/CallControls";
 import { VideoTile } from "@/components/call/VideoTile";
 import { PlayerAvatar } from "@/components/game/PlayerAvatar";
+import { ChangeGameButton } from "@/components/rooms/RoomSwitch";
 import { peerCaption } from "@/lib/call/peerCaption";
 import type { CallApi } from "@/lib/call/useCall";
 import { MAX_PLAYERS, MIN_PLAYERS, ROUND_CHOICES } from "@/lib/mimica/engine";
@@ -55,6 +56,7 @@ export default function MimicaLobbyRoom({ session, call, roomId, onExit }: { ses
             </AnimatePresence>
             {copied ? "Copiado!" : "Copiar link"}
           </Button>
+          <ChangeGameButton variant="lobby" />
           <Button onClick={onExit} variant="ghost" size="sm" className="gap-1.5 text-zinc-400">
             <LogOut className="h-3.5 w-3.5" /> Sair
           </Button>

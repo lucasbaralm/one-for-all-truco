@@ -6,6 +6,7 @@ import { ArrowRight, Club, Diamond, Heart, Spade, WifiOff } from "lucide-react";
 import { useServiceStatus } from "@/components/ServiceStatus";
 import { ProfileHeader } from "@/components/lobby/ProfileHeader";
 import { MatchHistory } from "@/components/lobby/MatchHistory";
+import { RoomList } from "@/components/rooms/RoomList";
 import { LUDO_COLORS } from "@/components/ludo/colors";
 import { GROUP_COLOR } from "@/lib/monopoly/editions";
 import { pokemonArtwork } from "@/lib/cara/catalog";
@@ -468,6 +469,8 @@ export default function GameMenu() {
           <ProfileHeader />
         </div>
 
+        <RoomList />
+
         {/* 6 columns: three cards per line */}
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-6">
           <GameCard
@@ -583,8 +586,8 @@ export default function GameMenu() {
           <GameCard
             href="/lobby/cara"
             title="Cara a Cara"
-            tagline="Cada um tem um personagem secreto: pergunte, vire quem não combina e chute antes do outro. Pokémon ou anime."
-            chips={["2 jogadores", "Online", "Pokémon e Anime"]}
+            tagline="Cada um tem um personagem secreto: pergunte, vire quem não combina e chute antes do outro. Pokémon, anime, JoJo, Hora de Aventura, Arcane ou X-Men."
+            chips={["2 jogadores", "Online", "6 baralhos"]}
             accent="#e11d48"
             art={<CaraArt />}
             delay={1.05}

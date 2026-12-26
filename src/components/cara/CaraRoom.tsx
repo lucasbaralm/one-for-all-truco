@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConnectionProblem } from "@/components/ConnectionProblem";
+import { RoomSwitch } from "@/components/rooms/RoomSwitch";
 import type { DeckId } from "@/lib/cara/catalog";
 import { useAuthUser } from "@/lib/supabase/useAuthUser";
 import type { PartyUser } from "@/lib/party/usePartyRoom";
@@ -65,8 +66,13 @@ function CaraOnline({ roomId, user, deck }: { roomId: string; user: PartyUser; d
     }
     return <Connecting text={`Conectando à sala ${roomId}...`} />;
   }
-  if (session.view.phase === "lobby") return <CaraLobbyRoom session={session} roomId={roomId} onExit={exit} />;
-  return <CaraGame session={session} onExit={exit} title={`Sala ${roomId}`} />;
+  const withSwitch = (screen: ReactNode) => (
+    <RoomSwitch game="cara" me={session.me} view={session.view} send={session.send}>
+      {screen}
+    </RoomSwitch>
+  );
+  if (session.view.phase === "lobby") return withSwitch(<CaraLobbyRoom session={session} roomId={roomId} onExit={exit} />);
+  return withSwitch(<CaraGame session={session} onExit={exit} title={`Sala ${roomId}`} />);
 }
 
 export default function CaraRoom({ roomId, deck }: { roomId: string; deck?: DeckId }) {

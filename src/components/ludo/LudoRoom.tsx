@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConnectionProblem } from "@/components/ConnectionProblem";
+import { RoomSwitch } from "@/components/rooms/RoomSwitch";
 import { useAuthUser } from "@/lib/supabase/useAuthUser";
 import { BOT_LEVEL_LABEL } from "@/lib/ludo/bot";
 import type { BotsSetup } from "@/lib/ludo/setup";
@@ -63,7 +64,12 @@ function LudoOnline({ roomId, user, setup }: { roomId: string; user: LudoUser; s
     }
     return <Connecting text={`Conectando à sala ${roomId}...`} />;
   }
-  if (session.state.phase === "lobby") return <LudoLobbyRoom session={session} roomId={roomId} onExit={exit} />;
+  const withSwitch = (screen: ReactNode) => (
+    <RoomSwitch game="ludo" me={session.me} view={session.state} send={session.send}>
+      {screen}
+    </RoomSwitch>
+  );
+  if (session.state.phase === "lobby") return withSwitch(<LudoLobbyRoom session={session} roomId={roomId} onExit={exit} />);
 
   // "Eu contra bots" is a room like the others, only the title changes.
   let title = `Sala ${roomId}`;
@@ -71,7 +77,7 @@ function LudoOnline({ roomId, user, setup }: { roomId: string; user: LudoUser; s
     const bots = session.state.players.filter((p) => p.bot);
     title = `Contra ${bots.length} ${bots.length === 1 ? "bot" : "bots"} · ${BOT_LEVEL_LABEL[bots[0].bot!]}`;
   }
-  return <LudoGame session={session} onExit={exit} title={title} />;
+  return withSwitch(<LudoGame session={session} onExit={exit} title={title} />);
 }
 
 export default function LudoRoom({ roomId, setup }: { roomId: string; setup?: BotsSetup }) {

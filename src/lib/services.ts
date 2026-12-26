@@ -1,3 +1,5 @@
+import type { RoomEntry } from "./rooms";
+
 // Checks for "is the service up?" done by the BROWSER: this is what
 // really matters (for example, opening the site over the local network with the room
 // server host pointing to "localhost" doesn't work on the phone, and only the browser
@@ -127,6 +129,25 @@ export async function fodinhaRoomStatus(code: string): Promise<FodinhaRoomStatus
     const res = await fetch(`${base}/parties/main/${encodeURIComponent(code)}`, { signal: controller.signal, cache: "no-store" });
     if (!res.ok) return null;
     return (await res.json()) as FodinhaRoomStatus;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ── Live room list ──────────────────────────────────────────────────────────
+
+/** The rooms with people in them right now (GET /rooms, party/directory.ts). Only for whoever is logged in. null = no answer. */
+export async function fetchRooms(accessToken: string): Promise<RoomEntry[] | null> {
+  const base = partyBaseUrl();
+  if (!base) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(`${base}/rooms`, { headers: { Authorization: `Bearer ${accessToken}` }, signal: controller.signal, cache: "no-store" });
+    if (!res.ok) return null;
+    return ((await res.json()) as { rooms: RoomEntry[] }).rooms;
   } catch {
     return null;
   } finally {

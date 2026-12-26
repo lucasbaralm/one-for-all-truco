@@ -35,6 +35,22 @@ storage persistence and restore, kicking, reactions, WebRTC signal relay (`suppo
 the server key and `room_id = historyPrefix() + roomCode`. With `perViewer()` true it sends one message per connection
 (`stateMessage(state, viewerId)`); viewer `null` = someone only watching.
 
+### Between rooms: changing game and the room list
+
+- `src/lib/games.ts` is the catalog of games (label, `party`, route, seats, color, emoji) used by both features; `games.test.ts` checks the
+  seats against each engine. It must stay light: the menu loads it, so never import an engine there.
+- **Changing game** (`party/room-link.ts`, `RoomLink`, used by `GameRoom` and by Fodinha): `change_game` from the host, in any phase, makes the room
+  call `receiveGroup` on a room of the other game (RPC between Durable Objects, `sendGroup` in `worker/adapter.ts`), which seats the group with
+  the host first and gives them 30 s to arrive. Then the old room broadcasts `moved {game, room, by}` and forgets its own state. It keeps
+  answering `moved` to anyone who connects for 6 h (`MOVED_TTL_MS`), unless a group comes back to it. A target with people in it, or with a
+  match saved, refuses the group and another code is tried. On the client `usePartyRoom` follows `moved` by itself (`router.replace`).
+- `RoomSwitch` (`src/components/rooms/`) wraps the content of each `<Game>Room.tsx`; `ChangeGameButton` (lobby, header) shows only for
+  the host, and `GameOverPanel` already includes it. `RoomTitle` in the match header keeps the room code readable on phones.
+- **Room list**: a room calls `report()` after anything that changes who is there or the phase (`GameRoom` does it), `RoomLink` drops the repeats
+  and sends a heartbeat every 60 s; `RoomDirectory` (`party/directory.ts`) lives in memory in ONE `Directory` object and serves `GET /rooms` to
+  whoever has a valid login. Nothing about the match may go into `RoomEntry` (a test checks its keys).
+- `usePartyRoom` also asks for a seat when one frees up in the lobby and I am only watching (`freeSeatKey` in `roomRules.ts`), until `leave` is sent.
+
 ### Secrets
 
 Anything a player must not see (hands, secret word, secret character, flipped cards, other people's answers, the deck) never
@@ -45,12 +61,13 @@ player and of a spectator. Reveal it in `toView` only when the phase allows (rou
 
 1. `src/lib/<game>/` engine, timing, controller, protocol, feed, summary + their tests.
 2. `party/<game>.ts` + `party/<game>.test.ts` (use `makeHarness` and `stubSupabase` from `party/test-utils.ts`; token `user:<name>`).
-3. `worker/index.ts`: import and `export const <Binding> = partyServer(<Game>Room)`. `worker/env.d.ts`: the binding and `<GAME>_SPEED`.
+3. `worker/index.ts`: import and `export const <Binding> = partyServer(<Game>Room, "<game>")`. `worker/env.d.ts`: the binding and `<GAME>_SPEED`.
 4. `wrangler.jsonc`: a binding (its NAME is the URL segment `/parties/<binding lowercased>/<room>`, the client's `party:`)
    and a NEW migration tag listing the class. Never edit an existing tag. Used: v1 Main/Ludo/Dobble/Uno/Forca, v2 Mimica,
-   v3 Monopoly/Banco, v4 Domino/Adedonha, v5 Cara. Next game: v6.
+   v3 Monopoly/Banco, v4 Domino/Adedonha, v5 Cara, v6 Directory (the room list). Next game: v7.
 5. `src/lib/matchHistory.ts`: add to `Game`, `HISTORY_PREFIX` (`"<GAME>:"`) and `describeResult`; `src/components/lobby/MatchHistory.tsx`:
-   a `BADGE`; cases in `src/lib/matchHistory.test.ts`.
+   a `BADGE`; cases in `src/lib/matchHistory.test.ts`. `src/lib/games.ts`: its entry in `GAMES` (then `room-link.test.ts` covers moving to and from it).
+   In the screens: `<RoomSwitch>` around the content of `<Game>Room.tsx`, `<ChangeGameButton>` in the lobby and in the match header.
 6. Menu card in `src/app/lobby/page.tsx` (`GameCard` with an art component, accent color, chips, animation delay). The grid is
    6 columns on `lg` with each card spanning 2; keep the last row centered with `lg:col-start-*`.
 7. E2E: `e2e/suites/<game>.cjs`, register it in `e2e/run.cjs` (`SUITES` and the header), pass `<GAME>_SPEED` in `e2e/kit.cjs`
@@ -62,7 +79,9 @@ player and of a spectator. Reveal it in `toView` only when the phase allows (rou
 - **Fodinha** (`party/server.ts`, binding `Main`, `/game/[sala]`, `src/lib/game/`, `src/components/game/`): the first game, NOT on `GameRoom`;
   its own `RoomHandler` with a state machine (`state-machine.ts`), rules (`rules.ts`) and `view.ts` (`fodinhaView`: only your own
   cards, except the blind one card round, where it is the opposite). Test mode bots are players whose id has a fixed prefix and no
-  connection. History rows have NO prefix.
+  connection. The waiting room (`src/lib/game/lobby.ts`: seats, order, host) is on the server next to the match, sent as `lobby` messages;
+  `useFodinhaSession` holds the one connection, `RoomManager` draws the waiting room and `GameBoard` subscribes to the match. After a match any
+  player can start the next one, with whoever is connected. History rows have NO prefix.
 - **Ludo** (`ludo`): bots (`?bots=3&level=hard&color=red`), `board.ts` geometry (SVG), `trail.ts` (last move path), 3D die. Public state.
 - **Dobble** (`dobble`): `cards.ts` builds the 55 card deck from a projective plane of order 7 (any two cards share one symbol);
   modes Torre/Poço; the deck never leaves the server; each click carries the round number so a late click doesn't count; reaction
@@ -87,13 +106,19 @@ player and of a spectator. Reveal it in `toView` only when the phase allows (rou
   one test bot the host can seat (`bot:1`, `bot.ts`: random answers, random
   questions from `QUESTION_IDEAS`, a random guess after 3 questions; the controller plays it after `TIMING.BOT_THINK_*`; never host,
   always ready, kept connected on restore, its matches stay out of the history). Decks in `src/lib/cara/catalog.ts`: Pokémon (30 of 1025 per round,
-  names/types in `pokemonData.ts` generated by `scripts/build-cara-pokemon.mjs`) and Anime (86 characters). All pictures are local WebP
-  files in `public/cara/` built by `scripts/build-cara-images.mjs` (the anime sources and focus points are listed there); nothing is
-  loaded from other sites, and the E2E suite checks it. Secret character and flipped cards are `perViewer`; the other side only gets a
+  names/types in `pokemonData.ts` generated by `scripts/build-cara-pokemon.mjs`), Anime (86 characters of 7 series) and four one-series
+  decks listed in `src/lib/cara/decks/` (JoJo 121, Hora de Aventura 197, Arcane 57, X-Men 150), where `series` is a group (part, Fionna
+  e Cake, city, hero or villain) shown as the card's badge. Ids are unique across decks (`characterOf` has one index). A new deck: a
+  `DeckId`, its entries, `DECK_LABEL`/`DECK_BLURB`/`DECK_FACES`/`QUESTION_IDEAS`, its groups in `SERIES`, its pictures; the server
+  checks deck ids with `isDeck`, so the Worker must be deployed before the screens offer it. All pictures are local WebP files in
+  `public/cara/<deck>/` built by `scripts/build-cara-images.mjs` (anime sources listed there, the other decks' in
+  `scripts/cara-sources/<deck>.json`: wiki path, cache key, width, focus, zoom); nothing is loaded from other sites, and the E2E suite
+  checks it. Secret character and flipped cards are `perViewer`; the other side only gets a
   count of cards still up; secrets revealed at round end. No turn timer: after 60 s away the other player can claim a walkover. Questions
   and answers happen in the game (typed question, Sim/Não/Não sei buttons), so no call is needed; players who do talk (a call, side by
   side) can skip typing: `passAloud` lets either one pass the asker's turn, with a `seen` question count so two taps pass only once. The board grid picks 10x3, 6x5, 5x6 or
-  3x10 from its container's aspect (`cara.css`).
+  3x10 from its container's aspect (`cara.css`). Two E2E suites: `cara` (the main flows) and
+  `cara-edge` (join by code, kick, leave, watchers, reloads, simultaneous taps, repeated guess, Back button, rematch).
 
 ## Screens and layout
 
@@ -101,6 +126,10 @@ player and of a spectator. Reveal it in `toView` only when the phase allows (rou
   values. A container query adds no specificity: put overrides AFTER the base rules they change.
 - Verify at real usable viewports: 1536x730 (the owner's), 1366x633, 960x945, 412x780, 360x650. Nothing overflows sideways, the
   main button is on screen and clickable (`elementFromPoint`), and look at the screenshots, not only the numbers.
+- `usePartyRoom` closes the socket on `pagehide` when the page goes into the back/forward cache (Chrome would keep it open, frozen,
+  and the room would never see the player go) and reconnects on `pageshow`.
+- Never put a button the match depends on inside an `AnimatePresence` with exit animations (`mode="wait"` above all): when the key changes
+  again before the old child has left, framer-motion can keep the old child for good. It froze Monopoly turns (no roll button) until fixed.
 - Shared pieces: `GameOverPanel` + `resultHeadline` (`src/lib/gameResult.ts`), `EventFeed` (`src/lib/feed.ts`), `ConnectionProblem`,
   `useTurnAlert`, `src/lib/audio.ts` (one sound switch), `REACTION_EMOJIS`, themes in `src/lib/themes.ts`.
 
@@ -112,7 +141,9 @@ player and of a spectator. Reveal it in `toView` only when the phase allows (rou
   `stack.mock.history`), `wrangler dev` :1999 with `*_SPEED` vars, `next dev` :3000, one system Chrome per person (`kit.newUser`).
   `kit.peek(room, party, name)` reads one person's raw view without taking a seat; check the screen against it. Ports are killed
   and `.next` is deleted on start. A Next compile error looks like a timeout: run `node e2e/stack.cjs` and open the page.
-  Screenshots go to `e2e/out/`.
+  `LANES=3` runs three suites at a time on the same stack (`rooms` and `server` always run alone); a suite must only touch rooms it
+  created. Screenshots go to `e2e/out/`. Leaving a page with `goto("about:blank")` may put it in Chrome's back/forward cache (its JS heap
+  survives a `goBack()`); the screen follows the server a few ms after a `peek` sees a change, so wait on the screen too.
 
 ## Style
 

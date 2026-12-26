@@ -12,6 +12,8 @@ import { CallControls } from "@/components/call/CallControls";
 import { VideoTile } from "@/components/call/VideoTile";
 import { FeedHistoryButton, FeedList } from "@/components/feed/EventFeed";
 import { GameOverPanel } from "@/components/GameOverPanel";
+import { ChangeGameButton } from "@/components/rooms/RoomSwitch";
+import { RoomTitle } from "@/components/rooms/RoomTitle";
 import { ScoreDelta } from "@/components/game/ScoreDelta";
 import { peerCaption } from "@/lib/call/peerCaption";
 import type { CallApi } from "@/lib/call/useCall";
@@ -216,7 +218,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
           <Button variant="secondary" size="sm" onClick={() => setConfirmLeave(true)} className="gap-1 bg-black/50 text-white hover:bg-black/70">
             <LogOut className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sair</span>
           </Button>
-          <span className="min-w-0 flex-1 truncate text-sm font-black tracking-wide text-white/90">{title}</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-black tracking-wide text-white/90"><RoomTitle title={title} /></span>
           {session.status === "reconnecting" && (
             <span className="flex items-center gap-1 rounded-full bg-red-500/20 px-2 py-0.5 text-xs font-bold text-red-300">
               <WifiOff className="h-3 w-3" /> reconectando
@@ -229,6 +231,7 @@ export default function MimicaGame({ session, call, onExit, title }: MimicaGameP
           )}
           <div className="flex items-center gap-1">
             {!spectator && <CallControls call={call} micLocked={isMimer && miming} compact />}
+            <ChangeGameButton variant="header" />
             <FeedHistoryButton entries={session.feed} />
             {hasOtherHumans && !spectator && (
               <button onClick={() => setShowEmojis((v) => !v)} aria-label="Reações" className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/50 text-white hover:bg-black/70">

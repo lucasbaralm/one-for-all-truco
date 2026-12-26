@@ -5,7 +5,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Bot, Check, Copy, Crown, Eye, LogOut, Play, UserX, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlayerAvatar } from "@/components/game/PlayerAvatar";
-import { DECK_IDS, DeckId, SERIES, SeriesId, pokemonArtwork } from "@/lib/cara/catalog";
+import { ChangeGameButton } from "@/components/rooms/RoomSwitch";
+import { DECK_BLURB, DECK_FACES, DECK_IDS, DECK_LABEL, DeckId, characterOf, deckPool } from "@/lib/cara/catalog";
 import { BEST_OF_CHOICES, GUESS_MODES, GuessMode, PLAYERS, winsNeeded } from "@/lib/cara/engine";
 import { CaraRulesList } from "./CaraRules";
 import type { CaraSession } from "./useCaraSession";
@@ -20,39 +21,30 @@ const GUESS_MODE_INFO: Record<GuessMode, { label: string; text: string }> = {
   free: { label: "Chute livre", text: "Errou o chute, só passa a vez (e o personagem chutado é virado)." },
 };
 
-/** The two decks as big buttons: a peek at what comes in each. */
-export function DeckPreview({ deck, compact = false }: { deck: DeckId; compact?: boolean }) {
-  if (deck === "pokemon") {
-    return (
-      <span className="flex items-center gap-2">
-        <span className="flex -space-x-3">
-          {[25, 6, 94].map((dex) => (
-            <span key={dex} className="grid h-11 w-11 place-items-center rounded-full border-2 border-white/80 bg-sky-100 shadow">
-              {/* eslint-disable-next-line @next/next/no-img-element -- small pre-sized WebP from public/cara */}
-              <img src={pokemonArtwork(dex)} alt="" className="h-9 w-9 object-contain" loading="lazy" />
-            </span>
-          ))}
-        </span>
-        {!compact && <span className="text-left text-xs text-zinc-400">1025 Pokémon, 30 sorteados por rodada</span>}
-      </span>
-    );
-  }
+/** A peek at what comes in a deck: three faces and how many characters (the deck buttons). */
+export function DeckPreview({ deck }: { deck: DeckId }) {
+  const pokemon = deck === "pokemon";
   return (
-    <span className="flex flex-wrap items-center gap-1">
-      {(Object.keys(SERIES) as SeriesId[]).map((s) => (
-        <span key={s} className="rounded-full px-2 py-0.5 text-[0.65rem] font-black text-white" style={{ background: SERIES[s].color }}>
-          {SERIES[s].emoji} {SERIES[s].label}
-        </span>
-      ))}
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="flex shrink-0 -space-x-3">
+        {DECK_FACES[deck].map((id) => (
+          <span key={id} className={`grid h-11 w-11 place-items-center overflow-hidden rounded-full border-2 border-white/80 shadow ${pokemon ? "bg-sky-100" : "bg-zinc-800"}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- small pre-sized WebP from public/cara */}
+            <img src={characterOf(id)?.image ?? ""} alt="" className={pokemon ? "h-9 w-9 object-contain" : "h-full w-full object-cover object-top"} loading="lazy" />
+          </span>
+        ))}
+      </span>
+      <span className="text-left text-xs text-zinc-400" data-cara-deck-size={deckPool(deck).length}>
+        {deckPool(deck).length} {DECK_BLURB[deck]}
+      </span>
     </span>
   );
 }
 
-const DECK_TITLE: Record<DeckId, string> = { pokemon: "Pokémon", anime: "Anime" };
-
 export default function CaraLobbyRoom({ session, roomId, onExit }: { session: CaraSession; roomId: string; onExit: () => void }) {
   const { view, me } = session;
   const [copied, setCopied] = useState(false);
+
   if (!view) return null;
 
   const isHost = view.hostId === me;
@@ -90,6 +82,7 @@ export default function CaraLobbyRoom({ session, roomId, onExit }: { session: Ca
             </AnimatePresence>
             {copied ? "Copiado!" : "Copiar link"}
           </Button>
+          <ChangeGameButton variant="lobby" />
           <Button onClick={onExit} variant="ghost" size="sm" className="gap-1.5 text-zinc-400">
             <LogOut className="h-3.5 w-3.5" /> Sair
           </Button>
@@ -113,7 +106,7 @@ export default function CaraLobbyRoom({ session, roomId, onExit }: { session: Ca
           <p className="font-bold text-white">Baralho</p>
           <p className="text-xs text-zinc-400">{isHost ? "Você, que é o host, escolhe." : "O host escolhe."}</p>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {DECK_IDS.map((d) => {
             const on = view.deck === d;
             return (
@@ -123,11 +116,11 @@ export default function CaraLobbyRoom({ session, roomId, onExit }: { session: Ca
                 onClick={() => session.send({ type: "set_deck", deck: d })}
                 aria-pressed={on}
                 data-cara-deck={d}
-                className={`flex flex-col items-start gap-2 rounded-xl border-2 p-3 text-left transition-colors disabled:cursor-default ${on ? "border-rose-400 bg-rose-500/15" : "border-white/10 bg-black/30 hover:border-white/30 disabled:hover:border-white/10"}`}
+                className={`flex min-w-0 flex-col items-start gap-2 rounded-xl border-2 p-2.5 text-left transition-colors disabled:cursor-default ${on ? "border-rose-400 bg-rose-500/15" : "border-white/10 bg-black/30 hover:border-white/30 disabled:hover:border-white/10"}`}
               >
-                <span className="flex w-full items-center justify-between">
-                  <span className="text-lg font-black text-white">{DECK_TITLE[d]}</span>
-                  {on && <Check className="h-5 w-5 text-rose-300" />}
+                <span className="flex w-full items-center justify-between gap-1">
+                  <span className="text-base font-black leading-tight text-white">{DECK_LABEL[d]}</span>
+                  {on && <Check className="h-5 w-5 shrink-0 text-rose-300" />}
                 </span>
                 <DeckPreview deck={d} />
               </button>

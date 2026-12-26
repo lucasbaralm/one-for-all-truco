@@ -1,16 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { usePartySocket } from "partysocket/react";
+import { GAMES, gameOfParty, isGame, roomPath } from "@/lib/games";
+import type { MoveFailedMessage, RoomMovedMessage } from "@/lib/party-codes";
 import { supabase } from "@/lib/supabase/client";
 import { partyHost } from "@/lib/services";
-import { RoomStatus, statusAfterClose, statusAfterOpen } from "./roomRules";
+import { moveNotice } from "./moveNotice";
+import { RoomStatus, freeSeatKey, statusAfterClose, statusAfterOpen } from "./roomRules";
 
 export type { RoomStatus };
 
 // Connection to a room server (PartyServer) of a game with rooms: handles everything
 // that is the same between Ludo and Dobble: Supabase token in the URL, "join" on open
-// (and on reconnect), and what each close code means. What belongs to
+// (and on reconnect), what each close code means, asking for a lobby seat that freed up
+// and following the group to another game. What belongs to
 // each game (state, errors, reactions) is left to whoever uses the hook.
 
 export interface FloatingEmoji {
@@ -47,13 +52,44 @@ export function usePartyRoom<M extends { type: string }>({
   /** Receives each server message (already as an object) and a function to reply. */
   onMessage: (message: M, send: (message: object) => void) => void;
 }) {
+  const router = useRouter();
   const [status, setStatus] = useState<RoomStatus>("connecting");
+  // Which free seat was already asked for (freeSeatKey), and whether the next state only answers the join just sent.
+  const seatAsked = useRef<string | null>(null);
+  const justOpened = useRef(false);
+  /** Leaving for good, or already on the way to another room: nothing asks for a seat again. */
+  const leaving = useRef(false);
   const userRef = useRef(user);
   const handlerRef = useRef(onMessage);
   useEffect(() => {
     userRef.current = user;
     handlerRef.current = onMessage;
   }, [user, onMessage]);
+
+  const maxSeats = GAMES[gameOfParty(party) ?? "fodinha"].max;
+  const join = () => socket.send(JSON.stringify({ type: "join", name: userRef.current.name, avatarUrl: userRef.current.avatarUrl }));
+
+  /** The host changed the game: the whole group is in another room now, go after it (the old one leaves the history). */
+  const follow = (message: RoomMovedMessage) => {
+    if (leaving.current) return;
+    if (!isGame(message.game)) {
+      moveNotice.show({ kind: "failed", error: "unknown_game" });
+      return;
+    }
+    leaving.current = true;
+    moveNotice.show({ kind: "moved", game: message.game, by: message.by, mine: message.by === userRef.current.name });
+    router.replace(roomPath(message.game, message.room));
+  };
+
+  /** A seat freed up in the lobby and I am only watching: ask for it, once per change of who is seated. */
+  const askForFreeSeat = (state: object) => {
+    const key = freeSeatKey(state, userRef.current.name, maxSeats);
+    const first = justOpened.current;
+    justOpened.current = false;
+    if (key === null || leaving.current || key === seatAsked.current) return;
+    seatAsked.current = key;
+    if (!first) join();
+  };
 
   const socket = usePartySocket({
     host: partyHost(),
@@ -67,7 +103,10 @@ export function usePartyRoom<M extends { type: string }>({
       setStatus(statusAfterOpen);
       // Always joins on open (also on reconnect): the server decides whether it becomes a
       // player (lobby with a free seat / was already in the match) or a spectator.
-      socket.send(JSON.stringify({ type: "join", name: userRef.current.name, avatarUrl: userRef.current.avatarUrl }));
+      leaving.current = false;
+      seatAsked.current = null;
+      justOpened.current = true;
+      join();
     },
     onClose: (event) => {
       const { status: next, stopRetrying } = statusAfterClose(event.code);
@@ -81,11 +120,53 @@ export function usePartyRoom<M extends { type: string }>({
       } catch {
         return;
       }
-      if (message.type === "state") setStatus("open");
+      if (message.type === "moved") {
+        follow(message as unknown as RoomMovedMessage);
+        return;
+      }
+      if (message.type === "move_failed") {
+        moveNotice.show({ kind: "failed", error: (message as unknown as MoveFailedMessage).error });
+        return;
+      }
+      if (message.type === "state") {
+        setStatus("open");
+        askForFreeSeat((message as unknown as { state: object }).state);
+      }
       handlerRef.current(message, (m) => socket.send(JSON.stringify(m)));
     },
   });
 
-  const send = useCallback((message: object) => socket.send(JSON.stringify(message)), [socket]);
+  // A page the browser keeps in its back/forward cache (the player followed a link or typed another address in the same
+  // tab) is frozen with its socket still OPEN: the room would keep the player "connected" (no "dropped" notice, no
+  // walkover for the others) until the browser throws the page away, which can take minutes. Close it on the way out,
+  // and reconnect (which joins again) if the page comes back with the Back button.
+  useEffect(() => {
+    let closedForCache = false;
+    const onHide = (e: PageTransitionEvent) => {
+      // A socket that was closed on purpose (kicked, refused login) stays closed.
+      if (!e.persisted || socket.readyState === socket.CLOSED) return;
+      closedForCache = true;
+      socket.close();
+    };
+    const onShow = (e: PageTransitionEvent) => {
+      if (!e.persisted || !closedForCache) return;
+      closedForCache = false;
+      socket.reconnect();
+    };
+    window.addEventListener("pagehide", onHide);
+    window.addEventListener("pageshow", onShow);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      window.removeEventListener("pageshow", onShow);
+    };
+  }, [socket]);
+
+  const send = useCallback(
+    (message: object) => {
+      if ((message as { type?: string }).type === "leave") leaving.current = true;
+      socket.send(JSON.stringify(message));
+    },
+    [socket]
+  );
   return { status, send };
 }

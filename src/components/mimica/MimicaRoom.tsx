@@ -6,6 +6,7 @@ import { Loader2, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CallAudio } from "@/components/call/CallAudio";
 import { ConnectionProblem } from "@/components/ConnectionProblem";
+import { RoomSwitch } from "@/components/rooms/RoomSwitch";
 import { useCall } from "@/lib/call/useCall";
 import { useAuthUser } from "@/lib/supabase/useAuthUser";
 import type { PartyUser } from "@/lib/party/usePartyRoom";
@@ -76,7 +77,7 @@ function MimicaOnline({ roomId, user }: { roomId: string; user: PartyUser }) {
     return <Connecting text={`Conectando à sala ${roomId}...`} />;
   }
   return (
-    <>
+    <RoomSwitch game="mimica" me={session.me} view={view} send={session.send}>
       {/* the call sound lives here, kept up on both screens (lobby and match) */}
       <CallAudio peers={call.peers} />
       {view.phase === "lobby" ? (
@@ -84,7 +85,7 @@ function MimicaOnline({ roomId, user }: { roomId: string; user: PartyUser }) {
       ) : (
         <MimicaGame session={session} call={call} onExit={exit} title={`Sala ${roomId}`} />
       )}
-    </>
+    </RoomSwitch>
   );
 }
 

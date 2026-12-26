@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Crown, Medal, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Confetti } from "@/components/Confetti";
+import { ChangeGameButton } from "@/components/rooms/RoomSwitch";
 import type { ResultHeadline } from "@/lib/gameResult";
 
 // End-of-match screen for the three games: the text speaks to whoever is looking
@@ -120,6 +121,8 @@ export function GameOverPanel({ headline, rows, myStats = [], actions }: GameOve
                 </Button>
               )
             )}
+            {/* only the host of a room sees it */}
+            <ChangeGameButton variant="panel" />
           </div>
         </motion.div>
         </div>

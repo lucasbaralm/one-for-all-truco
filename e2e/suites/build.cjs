@@ -3,7 +3,7 @@
 // GIVE her (a trade asking nothing in return; Alice's screen accepts) the streets of the groups where she already has
 // some, until she has a whole group. Then it checks each rule on the screen and on the server.
 
-const { BASE, suite, check, newUser, rawPlayer, waitSel, waitFor, sleep, peek, shot } = require("../kit.cjs");
+const { BASE, suite, check, newUser, rawPlayer, waitSel, waitFor, sleep, peek, shot, say } = require("../kit.cjs");
 const { GAME_OVER, uiStep, present, click, enabled, screen, withAssets } = require("../driver.cjs");
 const { compare } = require("../common.cjs");
 
@@ -59,7 +59,16 @@ module.exports = async function build({ browser }, edition = "monopoly") {
     return !!s && s.myTurn && s.step === "manage";
   };
   let stopped = false;
+  // What happened last, and since when nothing moves: says WHY when the match gets stuck, instead of only running out of time.
+  const recent = [];
+  let lastSeq = -1;
+  let movedAt = Date.now();
+  const STUCK_MS = 45000;
   while (Date.now() - t0 < 6 * 60 * 1000) {
+    if ((view()?.eventSeq ?? -1) !== lastSeq) {
+      lastSeq = view()?.eventSeq ?? -1;
+      movedAt = Date.now();
+    } else if (Date.now() - movedAt > STUCK_MS) break;
     if (await present(page, GAME_OVER)) break;
     if (await stopHere()) {
       stopped = true;
@@ -91,17 +100,33 @@ module.exports = async function build({ browser }, edition = "monopoly") {
         p.sentSeq = v.eventSeq;
         p.sentAt = Date.now();
         acted = true;
+        recent.push(`${p.name}:${did}`);
       }
     }
     // Alice's screen
     const did = await uiStep(page, { buy: 1, bid: 0.5, acceptTrades: true, build: true, unmortgage: true });
-    if (did) acted = true;
+    if (did) {
+      acted = true;
+      recent.push(`Alice:${did}`);
+    }
     await sleep(acted ? 25 : 90);
   }
   const v0 = await peek(room, edition, "Alice");
   console.log(`  · ${gifts} presentes, rodada ${v0.round}, ${Math.round((Date.now() - t0) / 1000)}s`);
   check("a Alice fechou um grupo de cor (com presentes) e construiu pela tela", stopped, { gifts, round: v0.round });
   if (!stopped) {
+    const s = await screen(page);
+    say(`      servidor: ${JSON.stringify({ step: v0.step, turn: v0.players[v0.turn]?.id, trade: v0.trade, me: v0.me, seq: v0.eventSeq, people: v0.players.map((p) => [p.id, p.connected, p.cash, p.bankrupt]) })}`);
+    say(`      tela da Alice: ${JSON.stringify(s)}; visto por Rafa: seq ${view()?.eventSeq}, sockets ${raws.map((p) => p.ws.readyState)}, recusas ${JSON.stringify(raws.map((p) => p.errors.slice(-3)))}`);
+    say(`      últimas jogadas: ${recent.slice(-14).join(" ")}; erros na página: ${JSON.stringify(alice.errors.slice(-3))}`);
+    const frames = await page.evaluate(() => new Promise((done) => {
+      let n = 0;
+      const tick = () => { n++; requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+      setTimeout(() => done({ framesIn500ms: n, visibility: document.visibilityState, animations: document.getAnimations().map((x) => x.playState).join() }), 500);
+    }));
+    say(`      quadros da página: ${JSON.stringify(frames)}`);
+    await shot(page, `build-parado-${edition}.png`);
     await alice.close();
     raws.forEach((p) => p.close());
     return;

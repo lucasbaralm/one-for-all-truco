@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConnectionProblem } from "@/components/ConnectionProblem";
+import { RoomSwitch } from "@/components/rooms/RoomSwitch";
 import { useAuthUser } from "@/lib/supabase/useAuthUser";
 import type { PartyUser } from "@/lib/party/usePartyRoom";
 import { BOT_LEVEL_LABEL } from "@/lib/dobble/labels";
@@ -64,7 +65,12 @@ function DobbleOnline({ roomId, user, setup }: { roomId: string; user: PartyUser
     }
     return <Connecting text={`Conectando à sala ${roomId}...`} />;
   }
-  if (session.view.phase === "lobby") return <DobbleLobbyRoom session={session} roomId={roomId} onExit={exit} />;
+  const withSwitch = (screen: ReactNode) => (
+    <RoomSwitch game="dobble" me={session.me} view={session.view} send={session.send}>
+      {screen}
+    </RoomSwitch>
+  );
+  if (session.view.phase === "lobby") return withSwitch(<DobbleLobbyRoom session={session} roomId={roomId} onExit={exit} />);
 
   // "Eu contra bots" is a room like the others, only the title changes.
   let title = `Sala ${roomId}`;
@@ -72,7 +78,7 @@ function DobbleOnline({ roomId, user, setup }: { roomId: string; user: PartyUser
     const bots = session.view.players.filter((p) => p.bot);
     title = `Contra ${bots.length} ${bots.length === 1 ? "bot" : "bots"} · ${BOT_LEVEL_LABEL[bots[0].bot!]}`;
   }
-  return <DobbleGame session={session} onExit={exit} title={title} />;
+  return withSwitch(<DobbleGame session={session} onExit={exit} title={title} />);
 }
 
 export default function DobbleRoom({ roomId, setup }: { roomId: string; setup?: BotsSetup }) {

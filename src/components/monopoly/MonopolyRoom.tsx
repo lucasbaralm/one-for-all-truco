@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConnectionProblem } from "@/components/ConnectionProblem";
+import { RoomSwitch } from "@/components/rooms/RoomSwitch";
 import type { EditionId } from "@/lib/monopoly/editions";
 import { BOT_LEVEL_LABEL } from "@/lib/monopoly/labels";
 import type { BotsSetup } from "@/lib/monopoly/setup";
@@ -60,7 +61,12 @@ function MonopolyOnline({ edition, roomId, user, setup }: { edition: EditionId; 
     }
     return <Connecting text={`Conectando à sala ${roomId}...`} />;
   }
-  if (session.view.phase === "lobby") return <MonopolyLobbyRoom session={session} roomId={roomId} onExit={exit} />;
+  const withSwitch = (screen: ReactNode) => (
+    <RoomSwitch game={edition} me={session.me} view={session.view} send={session.send}>
+      {screen}
+    </RoomSwitch>
+  );
+  if (session.view.phase === "lobby") return withSwitch(<MonopolyLobbyRoom session={session} roomId={roomId} onExit={exit} />);
 
   // "Me against bots" is a room like the others, only the title changes.
   let title = `${ui.title} · sala ${roomId}`;
@@ -68,7 +74,7 @@ function MonopolyOnline({ edition, roomId, user, setup }: { edition: EditionId; 
     const bots = session.view.players.filter((p) => p.bot);
     title = `${ui.title} · contra ${bots.length} ${bots.length === 1 ? "bot" : "bots"} · ${BOT_LEVEL_LABEL[bots[0].bot!]}`;
   }
-  return <MonopolyGame session={session} onExit={exit} title={title} />;
+  return withSwitch(<MonopolyGame session={session} onExit={exit} title={title} />);
 }
 
 export default function MonopolyRoom({ edition, roomId, setup }: { edition: EditionId; roomId: string; setup?: BotsSetup }) {

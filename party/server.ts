@@ -10,12 +10,23 @@ import {
   voteToEndMatch,
 } from "../src/lib/game/state-machine";
 import { getWinningCardIndex } from "../src/lib/game/rules";
-import { ClientMessage } from "../src/lib/game/party-protocol";
+import { type FodinhaLobby, MIN_PLAYERS, emptyLobby, leaveSeat, onlyConnected, reorderSeats, setSeatConnected, takeSeat } from "../src/lib/game/lobby";
+import { ClientMessage, ServerMessage } from "../src/lib/game/party-protocol";
 import { fodinhaView } from "../src/lib/game/view";
+import { AUTH_UNAVAILABLE_CLOSE_CODE, type MoveFailedMessage, UNAUTHORIZED_CLOSE_CODE } from "../src/lib/party-codes";
+import { RoomLink, type TravelGroup, describeRoom } from "./room-link";
 import { type AdminEnv, serverWriteHeaders } from "./supabaseAdmin";
+import { userOfToken } from "./supabaseAuth";
 import { type WakeEnv, wakeSupabase } from "./supabaseWake";
 
 const STATE_KEY = "state";
+const LOBBY_KEY = "lobby";
+
+// Whoever drops keeps the seat for this long (a refresh doesn't cost it); coming from a room of another game, a
+// little longer. Same values as the other games (party/game-room.ts).
+const SEAT_GRACE_MS = 15_000;
+const ARRIVAL_GRACE_MS = 30_000;
+const MAX_AVATAR_URL_LENGTH = 600;
 
 // Same values used today on the client (GameBoard.tsx), kept here to
 // preserve the same pace/UX of trick and scoreboard reveal, only running
@@ -37,8 +48,16 @@ type Env = WakeEnv & AdminEnv;
 
 export default class FodinhaRoom implements RoomHandler {
   state: GameState | null = null;
+  /** The waiting room, which is also who plays the next match (src/lib/game/lobby.ts). */
+  lobby: FodinhaLobby = emptyLobby();
+  private readonly link: RoomLink;
+  private graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  // Goes up when the room starts from scratch: a trick still being shown must not bring the old match back.
+  private generation = 0;
 
-  constructor(readonly room: RoomPort) {}
+  constructor(readonly room: RoomPort) {
+    this.link = new RoomLink(room);
+  }
 
   private get env(): Env {
     return this.room.env as unknown as Env;
@@ -48,59 +67,176 @@ export default class FodinhaRoom implements RoomHandler {
   // room's own storage: it used to be the Supabase `rooms` table, readable and writable with the public key,
   // which exposed every hand and let anyone overwrite a game.
   async onStart() {
-    this.state = (await this.room.storage.get<GameState>(STATE_KEY)) ?? null;
+    await this.link.restore();
+    this.state = (await this.room.storage.get<GameState | null>(STATE_KEY)) ?? null;
+    // Connections don't survive a restart: everybody has a moment to come back to their seat.
+    const lobby = (await this.room.storage.get<FodinhaLobby | null>(LOBBY_KEY)) ?? emptyLobby();
+    this.lobby = { ...lobby, players: lobby.players.map((p) => ({ ...p, connected: false })) };
+    for (const p of this.lobby.players) this.startGrace(p.id, SEAT_GRACE_MS);
   }
 
-  // GET /parties/main/<room>: does this room already have a game? The lobby asks before creating a room (so
-  // a new code doesn't land on someone else's game) and the room screen asks to skip the waiting room when
-  // a game is already on. Says nothing else about the game.
+  // GET /parties/main/<room>: is this room in use? The lobby asks before creating a room (so
+  // a new code doesn't land on someone else's). Says nothing else about the game.
   async onRequest(request: Request) {
     const cors = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS" };
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (request.method !== "GET") return new Response("Method not allowed", { status: 405, headers: cors });
-    const body = { exists: this.state !== null, phase: this.state?.phase ?? null };
+    // A code is taken as soon as somebody waits in the room, and while it sends its old group to another one.
+    const exists = this.state !== null || this.lobby.players.length > 0 || this.movedAway();
+    const body = { exists, phase: this.state?.phase ?? null };
     return new Response(JSON.stringify(body), { headers: { ...cors, "content-type": "application/json", "cache-control": "no-store" } });
   }
 
-  // Verifies the Supabase access token against Supabase's own auth API
-  // (avoids having to store the JWT secret here) and confirms that the
-  // claimed playerId matches the actually authenticated user.
+  // Checks the Supabase access token (party/supabaseAuth.ts) and that the claimed playerId is its owner.
   async onConnect(connection: Conn, ctx: ConnContext) {
     const url = new URL(ctx.request.url);
     const token = url.searchParams.get("token");
     const claimedName = url.searchParams.get("playerId");
-    const { SUPABASE_URL, SUPABASE_ANON_KEY } = this.env;
-
     if (!token || !claimedName) {
-      connection.close(4001, "missing auth");
+      connection.close(UNAUTHORIZED_CLOSE_CODE, "missing auth");
       return;
     }
-
-    try {
-      const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-        headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY },
-      });
-      if (!res.ok) {
-        // 5xx: Supabase itself is failing (maybe a paused project): ask for a restore (no-op without the token).
-        if (res.status >= 500) void wakeSupabase(this.env).catch(() => {});
-        connection.close(4001, "unauthorized");
-        return;
-      }
-      const user = (await res.json()) as { user_metadata?: { username?: string } };
-      const verifiedName = user.user_metadata?.username;
-      if (!verifiedName || verifiedName !== claimedName) {
-        connection.close(4001, "identity mismatch");
-        return;
-      }
-      connection.setState({ username: verifiedName });
-    } catch {
-      // Supabase unreachable (maybe a paused project): ask for a restore (no-op without the token).
-      void wakeSupabase(this.env).catch(() => {});
-      connection.close(4001, "auth check failed");
+    const auth = await userOfToken(this.env, token);
+    if ("error" in auth) {
+      if (auth.error === "unavailable") {
+        // Supabase itself is failing (maybe a paused project): ask for a restore (no-op without the token).
+        void wakeSupabase(this.env).catch(() => {});
+        connection.close(AUTH_UNAVAILABLE_CLOSE_CODE, "auth_unavailable");
+      } else connection.close(UNAUTHORIZED_CLOSE_CODE, "unauthorized");
       return;
     }
+    if (auth.username !== claimedName) {
+      connection.close(UNAUTHORIZED_CLOSE_CODE, "identity mismatch");
+      return;
+    }
+    connection.setState({ username: auth.username });
 
+    if (this.movedAway()) {
+      this.link.sendTo(connection);
+      return;
+    }
+    connection.send(this.lobbyMessage());
     if (this.state) this.sendState(connection, this.state);
+    this.report();
+  }
+
+  onClose(connection: Conn) {
+    this.dropped(connection);
+  }
+
+  onError(connection: Conn) {
+    this.dropped(connection);
+  }
+
+  // ── Waiting room ─────────────────────────────────────────────────────────
+
+  /** Verified names with an open connection (players and people watching). */
+  private connectedNames(except?: string): Set<string> {
+    const names = new Set<string>();
+    for (const c of this.room.getConnections<{ username?: string }>()) {
+      if (c.id !== except && c.state?.username) names.add(c.state.username);
+    }
+    return names;
+  }
+
+  private dropped(connection: Conn) {
+    const username = this.verifiedName(connection);
+    // Everybody went to another room: nobody "dropped", the seats here mean nothing anymore.
+    if (!username || this.link.isMoved) return;
+    if (!this.connectedNames(connection.id).has(username) && this.lobby.players.some((p) => p.id === username)) {
+      this.setLobby(setSeatConnected(this.lobby, username, false), connection.id);
+      this.startGrace(username, SEAT_GRACE_MS);
+    } else this.report(connection.id);
+  }
+
+  /** The seat of someone who dropped is kept for `ms`; during a match, whoever is playing it keeps the seat until the end. */
+  private startGrace(username: string, ms: number) {
+    this.clearGrace(username);
+    this.graceTimers.set(
+      username,
+      setTimeout(() => {
+        this.graceTimers.delete(username);
+        if (this.lobby.players.some((p) => p.id === username && !p.connected) && !this.isPlaying(username)) {
+          this.setLobby(leaveSeat(this.lobby, username));
+        }
+      }, ms)
+    );
+  }
+
+  private clearGrace(username: string) {
+    const timer = this.graceTimers.get(username);
+    if (timer) clearTimeout(timer);
+    this.graceTimers.delete(username);
+  }
+
+  /** Is this person at the table of the match that is on right now? */
+  private isPlaying(id: string): boolean {
+    return !!this.state && this.state.phase !== "game_over" && this.state.players.some((p) => p.id === id);
+  }
+
+  private lobbyMessage(): string {
+    return JSON.stringify({ type: "lobby", lobby: this.lobby } satisfies ServerMessage);
+  }
+
+  private setLobby(next: FodinhaLobby, closing?: string) {
+    this.lobby = next;
+    void this.room.storage.put(LOBBY_KEY, next);
+    this.room.broadcast(this.lobbyMessage(), closing ? [closing] : []);
+    this.report(closing);
+  }
+
+  /** The host starts the first match; after one ended, anyone at the table starts the next. Only who is here plays. */
+  private async startFromLobby(username: string) {
+    const mayStart = this.state ? this.lobby.players.some((p) => p.id === username) : this.lobby.hostId === username;
+    if (!mayStart || (this.state && this.state.phase !== "game_over")) return;
+    const lobby = onlyConnected(this.lobby);
+    if (lobby.players.length < MIN_PLAYERS) return;
+    this.setLobby(lobby);
+    await this.applyClientMessage({ type: "start_game", players: lobby.players });
+  }
+
+  // ── Other rooms: changing game and the live room list (party/room-link.ts) ──
+
+  private movedAway(): boolean {
+    return this.link.destination(() => this.startOver()) !== null;
+  }
+
+  /** Back to an empty waiting room, as if the room had just been created. */
+  private startOver() {
+    this.generation++;
+    for (const t of this.graceTimers.values()) clearTimeout(t);
+    this.graceTimers.clear();
+    this.state = null;
+    this.lobby = emptyLobby();
+    void this.room.storage.put(STATE_KEY, null);
+    void this.room.storage.put(LOBBY_KEY, null);
+  }
+
+  private async changeGame(by: string, target: unknown): Promise<string | null> {
+    const travelers = this.lobby.players.filter((p) => p.connected || this.graceTimers.has(p.id)).map(({ id, avatarUrl }) => ({ id, avatarUrl }));
+    const error = await this.link.changeGame(by, target, this.lobby.hostId, travelers);
+    if (!error) this.startOver();
+    return error;
+  }
+
+  receiveGroup(group: TravelGroup): boolean {
+    const free = this.movedAway() || (this.connectedNames().size === 0 && this.graceTimers.size === 0 && (!this.state || this.state.phase === "game_over"));
+    if (!free) return false;
+    this.startOver();
+    this.link.clearMoved();
+    let lobby = this.lobby;
+    for (const p of group.players) lobby = setSeatConnected(takeSeat(lobby, p), p.id, false);
+    this.setLobby(lobby);
+    for (const p of group.players) this.startGrace(p.id, ARRIVAL_GRACE_MS);
+    return true;
+  }
+
+  private report(closing?: string) {
+    if (this.link.isMoved) return;
+    const phase = !this.state ? "open" : this.state.phase === "game_over" ? "over" : "playing";
+    // During a match the table is the match's; whoever arrived later is only watching until the next one.
+    const seats = this.state ? this.state.players.map((p) => ({ ...p, connected: true })) : this.lobby.players;
+    this.link.report(describeRoom({ phase, hostId: this.lobby.hostId, players: seats }, phase, this.connectedNames(closing)));
   }
 
   /** Each connection gets ITS view: the other hands never leave the server (src/lib/game/view.ts). */
@@ -155,6 +291,7 @@ export default class FodinhaRoom implements RoomHandler {
     this.state = next;
     await Promise.all([this.persist(next), this.persistMatchHistoryIfGameOver(prevPhase, next)]);
     this.broadcastState();
+    this.report();
   }
 
   // After the reveal hold (trick or scoreboard), advances to the next round
@@ -262,7 +399,9 @@ export default class FodinhaRoom implements RoomHandler {
     }
 
     if (message.type === "vote_end") {
-      const connectedCount = [...this.room.getConnections()].length;
+      // Half of the PLAYERS who are here decide: people watching don't count (and don't make it harder).
+      const here = this.connectedNames();
+      const connectedCount = this.state.players.filter((p) => here.has(p.id)).length;
       await this.applyAndBroadcast(
         this.state.phase,
         voteToEndMatch(this.state, message.playerId, connectedCount)
@@ -293,9 +432,12 @@ export default class FodinhaRoom implements RoomHandler {
             // real turn advance: nobody (not even who played) sees the
             // state advance until the hold ends, so there is no way to
             // "play again by accident" during the reveal.
+            const match = this.generation;
             const holdMs = winnerId === message.playerId ? TRICK_SELF_WIN_REVEAL_MS : TRICK_REVEAL_MS;
             this.room.broadcast(JSON.stringify({ type: "trick_result", winnerId, cards: completedCards }));
             setTimeout(async () => {
+              // The match may have ended during the hold: the group changed games, or voted to end it.
+              if (match !== this.generation || this.state?.phase === "game_over") return;
               await this.applyAndBroadcast(prev.phase, next);
               // round_end never happens together with trickJustEnded (the last
               // trick of the round stays visible on the table, tableCards isn't cleared),
@@ -325,6 +467,35 @@ export default class FodinhaRoom implements RoomHandler {
 
     const verified = this.verifiedName(sender);
     if (!verified) return;
+
+    if (this.movedAway()) {
+      this.link.sendTo(sender);
+      return;
+    }
+
+    switch (message.type) {
+      case "join": {
+        this.clearGrace(verified);
+        const avatarUrl = typeof message.avatarUrl === "string" && message.avatarUrl.length <= MAX_AVATAR_URL_LENGTH ? message.avatarUrl : null;
+        this.setLobby(takeSeat(this.lobby, { id: verified, avatarUrl }));
+        return;
+      }
+      case "leave":
+        this.clearGrace(verified);
+        this.setLobby(this.isPlaying(verified) ? setSeatConnected(this.lobby, verified, false) : leaveSeat(this.lobby, verified));
+        return;
+      case "reorder":
+        if (Array.isArray(message.order) && this.lobby.players.some((p) => p.id === verified)) this.setLobby(reorderSeats(this.lobby, message.order));
+        return;
+      case "start":
+        await this.startFromLobby(verified);
+        return;
+      case "change_game": {
+        const error = await this.changeGame(verified, message.game);
+        if (error) sender.send(JSON.stringify({ type: "move_failed", error } satisfies MoveFailedMessage));
+        return;
+      }
+    }
 
     // Ephemerals (emoji, shuffle method notice): only relays, without
     // touching the game state or requiring the turn owner.

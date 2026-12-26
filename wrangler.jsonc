@@ -21,7 +21,9 @@
       { "name": "Banco", "class_name": "Banco" },
       { "name": "Domino", "class_name": "Domino" },
       { "name": "Adedonha", "class_name": "Adedonha" },
-      { "name": "Cara", "class_name": "Cara" }
+      { "name": "Cara", "class_name": "Cara" },
+      // Not a game: the live list of rooms (worker/directory.ts), read by GET /rooms.
+      { "name": "Directory", "class_name": "Directory" }
     ]
   },
   // Each new class goes into a new migration (v2, v3...); never edit v1 after the deploy.
@@ -30,7 +32,8 @@
     { "tag": "v2", "new_sqlite_classes": ["Mimica"] },
     { "tag": "v3", "new_sqlite_classes": ["Monopoly", "Banco"] },
     { "tag": "v4", "new_sqlite_classes": ["Domino", "Adedonha"] },
-    { "tag": "v5", "new_sqlite_classes": ["Cara"] }
+    { "tag": "v5", "new_sqlite_classes": ["Cara"] },
+    { "tag": "v6", "new_sqlite_classes": ["Directory"] }
   ],
 
   // SUPABASE_URL and SUPABASE_ANON_KEY are NOT kept here:

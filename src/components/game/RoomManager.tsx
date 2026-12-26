@@ -1,263 +1,115 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase/client";
-import { fodinhaRoomStatus } from "@/lib/services";
+import { Crown, GripVertical, Loader2, Play, Users, WifiOff } from "lucide-react";
+import { Reorder } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Crown, Loader2, Play, GripVertical } from "lucide-react";
-import { Reorder } from "framer-motion";
+import { ConnectionProblem } from "@/components/ConnectionProblem";
+import { ChangeGameButton, RoomSwitch } from "@/components/rooms/RoomSwitch";
+import { MIN_PLAYERS, reorderSeats } from "@/lib/game/lobby";
+import type { PartyUser } from "@/lib/party/usePartyRoom";
+import { useAuthUser } from "@/lib/supabase/useAuthUser";
 import GameBoard from "./GameBoard";
 import { PlayerAvatar } from "./PlayerAvatar";
+import { type FodinhaSession, useFodinhaSession } from "./useFodinhaSession";
 
-export type PlayerPresence = {
-  id: string;
-  name: string;
-  joinedAt: string;
-  avatarUrl?: string | null;
-};
+// After this time without connecting, the screen stops just spinning and says what is wrong.
+const SLOW_CONNECT_MS = 5000;
+/** After dropping a dragged seat, how long my own order stays on screen while the server's answer comes back. */
+const REORDER_ECHO_MS = 600;
 
-// Display-only names for the 3 Test Mode bots; the real id (which the
-// room server uses to know who to control on its own) is always "bot:N".
-const BOT_NAMES = ["Robô 1", "Robô 2", "Robô 3"];
+function Connecting({ text }: { text: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center space-y-4 flex-1 text-zinc-400">
+      <Loader2 className="w-10 h-10 animate-spin text-red-500" />
+      <p>{text}</p>
+    </div>
+  );
+}
 
-export default function RoomManager({ roomId, testMode = false }: { roomId: string; testMode?: boolean }) {
+function FodinhaOnline({ roomId, user, testMode }: { roomId: string; user: PartyUser; testMode: boolean }) {
   const router = useRouter();
-  const [playerName, setPlayerName] = useState("");
-  const [players, setPlayers] = useState<PlayerPresence[]>([]);
-  const [isHost, setIsHost] = useState(false);
-  const [status, setStatus] = useState<"connecting" | "waiting" | "playing">("connecting");
-  const [roomChannel, setRoomChannel] = useState<any>(null);
-  // Seat order the players chose by dragging in the waiting room
-  // (null = nobody touched it yet, use the natural arrival order). It is display/seat
-  // only, purely local + broadcast, not a game rule and it does not
-  // decide who the host is (that keeps coming only from presence).
-  const [seatOrder, setSeatOrder] = useState<string[] | null>(null);
+  const session = useFodinhaSession(roomId, user, testMode);
+  const [slow, setSlow] = useState(false);
+  const { lobby, phase } = session;
+  const hasLobby = !!lobby;
 
   useEffect(() => {
-    let channel: any;
-    // In dev, React StrictMode (and Fast Refresh) mounts/unmounts the effect
-    // again very quickly; since setupRoom is async and only creates the channel after an
-    // `await`, the cleanup of the FIRST mount can run before the channel even
-    // exists (the `if (channel)` in the cleanup catches nothing), leaving an
-    // orphan, subscribed channel, which breaks `.on()` on any new attempt at it.
-    // This guard ensures that, if the effect was already cleaned up, the discarded mount
-    // never gets to create/subscribe a real channel.
-    let cancelled = false;
+    if (hasLobby) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_CONNECT_MS);
+    return () => clearTimeout(timer);
+  }, [hasLobby]);
 
-    const setupRoom = async () => {
-      const { data } = await supabase.auth.getSession();
-      if (cancelled) return;
-      if (!data.session) {
-        router.push("/");
-        return;
-      }
-      const name = data.session.user.user_metadata.username || "Jogador";
-      // avatar_url only exists in each user's own user_metadata, which is
-      // why it needs to travel via presence/initialPlayers to the other
-      // players, and cannot be fetched straight from Supabase for another user.
-      const avatarUrl: string | null = data.session.user.user_metadata.avatar_url ?? null;
-      setPlayerName(name);
-
-      // Test Mode: me vs 3 bots, no presence and no real other players;
-      // jumps straight into the game with a synthetic player list
-      // (the room server recognizes the "bot:" prefix and plays for them on its own).
-      if (testMode) {
-        const now = new Date().toISOString();
-        setPlayers([
-          { id: name, name, joinedAt: now, avatarUrl },
-          ...BOT_NAMES.map((botName, i) => ({ id: `bot:${i + 1}`, name: botName, joinedAt: now, avatarUrl: null })),
-        ]);
-        setStatus("playing");
-        return;
-      }
-
-      // Conectar ao Supabase Realtime via Channel
-      channel = supabase.channel(`room:${roomId}`, {
-        config: {
-          presence: {
-            key: name,
-          },
-        },
-      });
-      setRoomChannel(channel);
-
-      channel
-        .on("presence", { event: "sync" }, () => {
-          const state = channel.presenceState();
-          const connectedPlayers: PlayerPresence[] = [];
-
-          for (const [key, presencesValue] of Object.entries(state)) {
-            const presences = presencesValue as any[];
-            const p = presences[0] as { name: string; joinedAt: string; avatarUrl?: string | null };
-            connectedPlayers.push({
-              id: key,
-              name: p.name,
-              joinedAt: p.joinedAt,
-              avatarUrl: p.avatarUrl ?? null,
-            });
-          }
-
-          connectedPlayers.sort((a, b) => new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime());
-          // Presence "sync" fires all the time (any reconnection of ANY
-          // player on the channel, keep-alives, etc.), always with NEW objects,
-          // even when nothing actually changed. Without this guard, the list (and the
-          // objects of each player) changed reference on every sync, which
-          // confused Reorder.Item (which tracks identity by
-          // reference) in the middle of a drag, making the item "reset".
-          setPlayers((prev) => {
-            const changed =
-              prev.length !== connectedPlayers.length ||
-              connectedPlayers.some((cp, i) => prev[i]?.id !== cp.id || prev[i]?.joinedAt !== cp.joinedAt || prev[i]?.avatarUrl !== cp.avatarUrl);
-            return changed ? connectedPlayers : prev;
-          });
-
-          if (connectedPlayers.length > 0 && connectedPlayers[0].name === name) {
-            setIsHost(true);
-          } else {
-            setIsHost(false);
-          }
-
-          // Presence re-syncs whenever ANY player joins/leaves/reconnects
-          // (Supabase Presence's "sync" event fires for everyone on the channel).
-          // If the game is already in progress, another person's reconnection must not
-          // throw us back to the lobby; it only enters "waiting" before "playing".
-          setStatus((prev) => (prev === "playing" ? prev : "waiting"));
-        })
-        // ← CRITICAL: guests listen for the host's start signal
-        .on("broadcast", { event: "start_game" }, () => {
-          setStatus("playing");
-        })
-        // Also transition if a sync_state arrives while still in lobby
-        // (handles: guest refreshes page after game already started)
-        .on("broadcast", { event: "sync_state" }, () => {
-          setStatus((prev) => prev === "waiting" ? "playing" : prev);
-        })
-        // Someone dragged to swap seats in the waiting room; everybody
-        // adopts the same order, so the match starts with the seating
-        // that was agreed on, not the raw arrival order.
-        .on("broadcast", { event: "seat_reorder" }, (res: any) => {
-          if (Array.isArray(res.payload?.order)) setSeatOrder(res.payload.order);
-        })
-        .subscribe(async (status: string) => {
-          if (cancelled) return;
-          if (status === "SUBSCRIBED") {
-            // joinedAt must be stable across reconnections (refresh, wifi dropping),
-            // otherwise every reconnection "resets" the player's position to the end of the
-            // presence queue, which scrambles the turn order and switches the host for no reason.
-            // We store it in the browser's localStorage, per room+name, and reuse it.
-            const storageKey = `fodinha:joinedAt:${roomId}:${name}`;
-            let joinedAt = window.localStorage.getItem(storageKey);
-            if (!joinedAt) {
-              joinedAt = new Date().toISOString();
-              window.localStorage.setItem(storageKey, joinedAt);
-            }
-
-            await channel.track({
-              name: name,
-              joinedAt,
-              avatarUrl,
-            });
-            if (cancelled) return;
-
-            // Check if a game is already in progress (late joiner / page refresh). The room server answers
-            // (party/server.ts onRequest): the Supabase `rooms` table is no longer readable with the public key.
-            const room = await fodinhaRoomStatus(roomId);
-            if (cancelled) return;
-            if (room?.exists) {
-              setStatus("playing");
-            }
-          }
-        });
-    };
-
-    setupRoom();
-
-    return () => {
-      cancelled = true;
-      if (channel) supabase.removeChannel(channel);
-    };
-  }, [roomId, router, testMode]);
-
-  // Reconciles the agreed order (seatOrder) with who is actually present:
-  // keeps the chosen order for whoever is still in the room, drops whoever left, and
-  // puts new people (not yet dragged by anyone) at the end.
-  const orderedPlayers = seatOrder
-    ? [
-        ...seatOrder.filter((id) => players.some((p) => p.id === id)).map((id) => players.find((p) => p.id === id)!),
-        ...players.filter((p) => !seatOrder.includes(p.id)),
-      ]
-    : players;
-
-  // "Real" host for authority purposes (whoever arrived first and is still
-  // connected), independent of seat, which is just cosmetics/turn order.
-  const trueHostName = players[0]?.name;
-
-  // Someone dragged a seat: adopt it locally and tell the whole table, so
-  // everyone starts the match with the same agreed order.
-  const handleSeatReorder = (newOrder: PlayerPresence[]) => {
-    const order = newOrder.map((p) => p.id);
-    setSeatOrder(order);
-    roomChannel?.send({ type: "broadcast", event: "seat_reorder", payload: { order } });
-  };
-
-  // If someone new joins after an agreed order already existed, resend
-  // it to the table (the newcomer had not received any earlier reorder
-  // broadcast; without this they would only see the raw arrival order).
-  useEffect(() => {
-    if (seatOrder && roomChannel) {
-      roomChannel.send({ type: "broadcast", event: "seat_reorder", payload: { order: seatOrder } });
+  if (!lobby) {
+    if (slow || session.status === "unauthorized" || session.status === "auth_unavailable") {
+      return <ConnectionProblem roomLabel={`sala ${roomId}`} status={session.status} backHref="/lobby/fodinha" backLabel="Voltar ao menu da Fodinha" />;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [players.length]);
+    return <Connecting text={`Conectando à sala ${roomId}...`} />;
+  }
 
-  const handleStartGame = () => {
-    // Only the Host can start
-    if (!isHost || !roomChannel) return;
-
-    // Send a BROADCAST message for everyone to start the game
-    roomChannel.send({
-      type: "broadcast",
-      event: "start_game",
-      payload: { timestamp: new Date().toISOString() },
-    });
-
-    // Switch the screen to "playing"
-    setStatus("playing");
+  const exit = () => {
+    session.send({ type: "leave" });
+    router.push("/lobby/fodinha");
   };
-
-  if (status === "connecting") {
-    return (
-      <div className="flex flex-col items-center justify-center space-y-4 flex-1 text-zinc-400">
-        <Loader2 className="w-10 h-10 animate-spin text-red-500" />
-        <p>Conectando à sala {roomId}...</p>
-      </div>
-    );
-  }
-
-  if (status === "playing") {
-    return (
-      <GameBoard
-        roomId={roomId}
-        playerName={playerName}
-        initialPlayers={orderedPlayers}
-      />
-    );
-  }
 
   return (
-    <div className="w-full max-w-2xl mx-auto space-y-6 pt-10">
-      <div className="flex items-center justify-between">
+    <RoomSwitch game="fodinha" me={session.me} view={{ phase, hostId: lobby.hostId, players: lobby.players }} send={session.send}>
+      {phase !== "lobby" ? (
+        <GameBoard session={session} seats={lobby.players} onExit={exit} />
+      ) : testMode ? (
+        <Connecting text="Chamando os robôs..." />
+      ) : (
+        <WaitingRoom session={session} roomId={roomId} />
+      )}
+    </RoomSwitch>
+  );
+}
+
+function WaitingRoom({ session, roomId }: { session: FodinhaSession; roomId: string }) {
+  const { me, status } = session;
+  const lobby = session.lobby!;
+  const isHost = lobby.hostId === me;
+  const canStart = lobby.players.filter((p) => p.connected).length >= MIN_PLAYERS;
+
+  // While I drag, my own order wins over whatever arrives from the server (otherwise the seat jumps back mid drag).
+  const [dragOrder, setDragOrder] = useState<string[] | null>(null);
+  const release = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (release.current && clearTimeout(release.current)), []);
+  const seats = dragOrder ? reorderSeats(lobby, dragOrder).players : lobby.players;
+
+  const handleSeatReorder = (order: string[]) => {
+    if (release.current) clearTimeout(release.current);
+    setDragOrder(order);
+    session.send({ type: "reorder", order });
+  };
+  const handleDrop = () => {
+    if (release.current) clearTimeout(release.current);
+    release.current = setTimeout(() => setDragOrder(null), REORDER_ECHO_MS);
+  };
+
+  return (
+    <div className="w-full max-w-2xl mx-auto space-y-6 pt-10 min-h-0 flex-1 overflow-y-auto pb-6" data-fodinha-lobby="">
+      <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-3xl font-black text-white">Sala: {roomId}</h2>
           <p className="text-zinc-400">Aguardando jogadores...</p>
         </div>
-        <div className="flex items-center gap-2 bg-zinc-900 px-4 py-2 rounded-full border border-zinc-800">
-          <Users className="w-5 h-5 text-zinc-400" />
-          <span className="text-white font-bold">{players.length}</span>
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <div className="flex items-center gap-2 bg-zinc-900 px-4 py-2 rounded-full border border-zinc-800">
+            <Users className="w-5 h-5 text-zinc-400" />
+            <span className="text-white font-bold">{lobby.players.length}</span>
+          </div>
+          <ChangeGameButton variant="lobby" />
         </div>
       </div>
+
+      {status === "reconnecting" && (
+        <p className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm font-semibold text-red-200">
+          <WifiOff className="h-4 w-4" /> Conexão caiu, reconectando…
+        </p>
+      )}
 
       <Card className="bg-zinc-900 border-zinc-800">
         <CardHeader>
@@ -265,21 +117,29 @@ export default function RoomManager({ roomId, testMode = false }: { roomId: stri
           <p className="text-zinc-500 text-sm">Arraste pra trocar a ordem dos assentos antes de começar.</p>
         </CardHeader>
         <CardContent>
-          <Reorder.Group as="div" axis="y" values={orderedPlayers} onReorder={handleSeatReorder} className="space-y-3">
-            {orderedPlayers.map((p) => (
+          {/* the values are the names, not the seat objects: every message from the server brings new objects */}
+          <Reorder.Group as="div" axis="y" values={seats.map((p) => p.id)} onReorder={handleSeatReorder} className="space-y-3">
+            {seats.map((p) => (
               <Reorder.Item
                 as="div"
                 key={p.id}
-                value={p}
+                value={p.id}
+                onDragEnd={handleDrop}
                 whileDrag={{ scale: 1.03, boxShadow: "0 12px 28px rgba(0,0,0,0.45)", zIndex: 10 }}
-                className="flex items-center justify-between bg-zinc-950 p-4 rounded-xl border border-zinc-800/50 cursor-grab active:cursor-grabbing"
+                className="flex items-center justify-between gap-2 bg-zinc-950 p-4 rounded-xl border border-zinc-800/50 cursor-grab active:cursor-grabbing"
+                data-fodinha-seat={p.id}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <GripVertical className="w-4 h-4 text-zinc-600 shrink-0" />
                   <PlayerAvatar avatarUrl={p.avatarUrl} name={p.name} />
-                  <span className="text-white font-medium text-lg">{p.name} {p.name === playerName ? "(Você)" : ""}</span>
+                  <div className={`min-w-0 ${p.connected ? "" : "opacity-60"}`}>
+                    <span className="block truncate text-white font-medium text-lg">
+                      {p.name} {p.id === me ? "(Você)" : ""}
+                    </span>
+                    {!p.connected && <span className="block text-xs text-zinc-400">Reconectando…</span>}
+                  </div>
                 </div>
-                {p.name === trueHostName && (
+                {p.id === lobby.hostId && (
                   <div className="flex items-center gap-1 text-yellow-500 bg-yellow-500/10 px-3 py-1 rounded-full text-sm font-bold shrink-0">
                     <Crown className="w-4 h-4" /> Host
                   </div>
@@ -291,13 +151,18 @@ export default function RoomManager({ roomId, testMode = false }: { roomId: stri
       </Card>
 
       {isHost ? (
-        <Button 
-          onClick={handleStartGame}
-          disabled={players.length < 2}
+        <Button
+          onClick={() => session.send({ type: "start" })}
+          disabled={!canStart}
           className="w-full h-14 bg-red-600 hover:bg-red-700 text-white font-bold text-xl rounded-xl"
+          data-fodinha-start=""
         >
-          {players.length < 2 ? "Aguardando mais jogadores..." : (
-            <span className="flex items-center gap-2"><Play className="w-5 h-5 fill-current" /> Iniciar Partida</span>
+          {!canStart ? (
+            "Aguardando mais jogadores..."
+          ) : (
+            <span className="flex items-center gap-2">
+              <Play className="w-5 h-5 fill-current" /> Iniciar Partida
+            </span>
           )}
         </Button>
       ) : (
@@ -308,4 +173,10 @@ export default function RoomManager({ roomId, testMode = false }: { roomId: stri
       )}
     </div>
   );
+}
+
+export default function RoomManager({ roomId, testMode = false }: { roomId: string; testMode?: boolean }) {
+  const { user, loading } = useAuthUser(true);
+  if (loading || !user) return <Connecting text="Entrando na sala..." />;
+  return <FodinhaOnline roomId={roomId} user={{ name: user.name, avatarUrl: user.avatarUrl }} testMode={testMode} />;
 }
