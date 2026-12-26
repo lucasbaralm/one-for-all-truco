@@ -69,6 +69,66 @@ describe("estado salvo da sala", () => {
     expect(lastState(alice)!.players.map((p) => p.id)).toEqual(["Alice", "Bob"]);
   });
 
+  // The timers live in memory: a restart (every deploy is one) loses them, so the room has to start them again.
+  it("reinício no placar entre rodadas: a próxima rodada começa sozinha, uma vez só", async () => {
+    const before = await setup(
+      createTestState({
+        vira: VIRA,
+        currentPlayerIndex: 1,
+        hands: [{ id: "Alice", cards: [{ suit: "hearts", value: "5" }] }, { id: "Bob", cards: [{ suit: "clubs", value: "5" }] }],
+      })
+    );
+    const oldAlice = await before.connect("Alice");
+    const oldBob = await before.connect("Bob");
+    await before.say(oldBob, { type: "play_card", playerId: "Bob", cardIndex: 0 });
+    await before.say(oldAlice, { type: "play_card", playerId: "Alice", cardIndex: 0 });
+    expect(before.saved()!.phase).toBe("round_end");
+    const store = Object.fromEntries(before.store);
+    vi.clearAllTimers(); // the old server is gone, with its timer
+
+    const again = makeHarness(FodinhaRoom, { storage: store });
+    await again.server.onStart!();
+    const alice = await again.connect("Alice");
+    expect(lastState(alice)!.phase).toBe("round_end");
+    await vi.advanceTimersByTimeAsync(5_900);
+    expect(lastState(alice)!.phase).toBe("round_end"); // the scoreboard gets its usual time
+    await vi.advanceTimersByTimeAsync(200);
+    expect(lastState(alice)).toMatchObject({ phase: "shuffling", currentRoundCards: 2, dealerIndex: 1 });
+    expect(lastState(alice)!.players.map((p) => p.score)).toEqual([0, 1]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(lastState(alice)).toMatchObject({ phase: "shuffling", currentRoundCards: 2 });
+  });
+
+  it("reinício na vez de um robô (Modo Teste): ele joga e a partida segue", async () => {
+    const { connect } = await setup(
+      createTestState({
+        vira: VIRA,
+        currentPlayerIndex: 1,
+        hands: [
+          { id: "Alice", cards: [{ suit: "hearts", value: "5" }, { suit: "hearts", value: "6" }] },
+          { id: "bot:1", cards: [{ suit: "clubs", value: "5" }, { suit: "clubs", value: "6" }] },
+        ],
+      })
+    );
+    const alice = await connect("Alice");
+    expect(lastState(alice)!.tableCards).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1_300);
+    expect(lastState(alice)!.tableCards).toMatchObject([{ playerId: "bot:1" }]);
+    expect(lastState(alice)!.currentPlayerIndex).toBe(0); // Alice's turn
+  });
+
+  it("reinício na vez de uma pessoa: ninguém joga por ela", async () => {
+    const { connect } = await setup(
+      createTestState({
+        vira: VIRA,
+        hands: [{ id: "Alice", cards: [{ suit: "hearts", value: "5" }] }, { id: "bot:1", cards: [{ suit: "clubs", value: "5" }] }],
+      })
+    );
+    const alice = await connect("Alice");
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(lastState(alice)).toMatchObject({ phase: "playing", currentPlayerIndex: 0, tableCards: [] });
+  });
+
   it("sala nova (sem partida salva): só a sala de espera, nenhuma partida até alguém iniciar", async () => {
     const { connect } = await setup();
     expect((await connect("Alice")).sent).toEqual([{ type: "lobby", lobby: { hostId: null, players: [] } }]);

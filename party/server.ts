@@ -73,6 +73,9 @@ export default class FodinhaRoom implements RoomHandler {
     const lobby = (await this.room.storage.get<FodinhaLobby | null>(LOBBY_KEY)) ?? emptyLobby();
     this.lobby = { ...lobby, players: lobby.players.map((p) => ({ ...p, connected: false })) };
     for (const p of this.lobby.players) this.startGrace(p.id, SEAT_GRACE_MS);
+    // Timers don't survive it either: without these the match would wait forever on the scoreboard or on a bot's turn.
+    if (this.state?.phase === "round_end") this.scheduleAdvance(LAST_TRICK_REVEAL_MS + SCOREBOARD_MS);
+    else this.scheduleBotTurnIfNeeded();
   }
 
   // GET /parties/main/<room>: is this room in use? The lobby asks before creating a room (so
