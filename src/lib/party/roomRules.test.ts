@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AUTH_UNAVAILABLE_CLOSE_CODE, KICKED_CLOSE_CODE, UNAUTHORIZED_CLOSE_CODE } from "../party-codes";
-import { isFreshRoomOf, statusAfterClose, statusAfterOpen } from "./roomRules";
+import { freeSeatKey, isFreshRoomOf, statusAfterClose, statusAfterOpen } from "./roomRules";
 
 describe("statusAfterClose — o que cada código de fechamento significa pro cliente", () => {
   it("expulso (4003) e login recusado (4001) param de tentar reconectar", () => {
@@ -49,5 +49,27 @@ describe("isFreshRoomOf — hora de montar a partida 'contra bots'", () => {
   it("nem quando a sala vazia/ocupada é de outra pessoa (não sou eu quem monta)", () => {
     expect(isFreshRoomOf({ ...fresh, players: [{ id: "outro" }] }, "eu")).toBe(false);
     expect(isFreshRoomOf({ ...fresh, players: [] }, "eu")).toBe(false);
+  });
+});
+
+describe("freeSeatKey: quem só assiste pede a vaga que abriu no lobby", () => {
+  const lobby = (...ids: string[]) => ({ phase: "lobby", gameNumber: 0, players: ids.map((id) => ({ id })) });
+
+  it("há vaga e não estou sentado: identifica este lobby", () => {
+    expect(freeSeatKey(lobby("ana"), "eu", 2)).toBe("0:ana");
+    expect(freeSeatKey(lobby(), "eu", 2)).toBe("0:");
+    expect(freeSeatKey(lobby("ana", "bia", "caio"), "eu", null)).toBe("0:ana,bia,caio"); // no seat limit
+  });
+
+  it("muda quando muda quem está sentado ou o número da partida (aí vale pedir de novo)", () => {
+    const keys = [lobby("ana"), lobby("bia"), lobby("ana", "bia"), { ...lobby("ana"), gameNumber: 1 }].map((s) => freeSeatKey(s, "eu", 4));
+    expect(new Set(keys).size).toBe(4);
+  });
+
+  it("não pede com a sala cheia, já sentado, com a partida rolando ou com um estado sem jogadores", () => {
+    expect(freeSeatKey(lobby("ana", "bia"), "eu", 2)).toBeNull();
+    expect(freeSeatKey(lobby("ana", "eu"), "eu", 4)).toBeNull();
+    expect(freeSeatKey({ ...lobby("ana"), phase: "playing" }, "eu", 4)).toBeNull();
+    expect(freeSeatKey({ phase: "lobby" }, "eu", 4)).toBeNull();
   });
 });

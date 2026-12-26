@@ -10,6 +10,7 @@ const nunito = Nunito({
 
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeSelector } from "@/components/ThemeSelector";
+import { MoveNotice } from "@/components/rooms/MoveNotice";
 
 export const metadata: Metadata = {
   title: "Fodinha Multiplayer",
@@ -30,6 +31,7 @@ export default function RootLayout({
         <ThemeProvider>
           <ThemeSelector />
           {children}
+          <MoveNotice />
         </ThemeProvider>
       </body>
     </html>

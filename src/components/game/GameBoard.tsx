@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase/client";
 import {
   GameState,
   handleBet,
@@ -10,10 +8,12 @@ import {
   voteToEndMatch,
   ShuffleStyle,
 } from "@/lib/game/state-machine";
-import { PlayerPresence } from "./RoomManager";
+import { type FodinhaSeat, MIN_PLAYERS } from "@/lib/game/lobby";
+import type { FodinhaSession } from "./useFodinhaSession";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { FeedHistoryButton, FeedList } from "@/components/feed/EventFeed";
 import { GameOverPanel } from "@/components/GameOverPanel";
+import { ChangeGameButton } from "@/components/rooms/RoomSwitch";
 import { resultHeadline } from "@/lib/gameResult";
 import { useTurnAlert } from "@/lib/useTurnAlert";
 import { ActiveArrow, ActiveBadge } from "./ActiveIndicators";
@@ -26,9 +26,7 @@ import { PlayingCard, TABLE_BG } from "./PlayingCard";
 import { ShufflePanel } from "./ShufflePanel";
 import { Card as GameCard, getWinningCardIndex } from "@/lib/game/rules";
 import { isHiddenCard } from "@/lib/game/view";
-import { ClientMessage, ServerMessage } from "@/lib/game/party-protocol";
-import { usePartySocket } from "partysocket/react";
-import { partyHost } from "@/lib/services";
+import { ServerMessage } from "@/lib/game/party-protocol";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { SmilePlus, LogOut, Flag, WifiOff, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -54,9 +52,10 @@ const DISCONNECT_WAIT_MS = 5 * 60 * 1000;
 const LAST_TRICK_REVEAL_MS = 3000;
 
 interface GameBoardProps {
-  roomId: string;
-  playerName: string;
-  initialPlayers: PlayerPresence[];
+  session: FodinhaSession;
+  /** The room's seats, with who is connected right now. */
+  seats: FodinhaSeat[];
+  onExit: () => void;
 }
 
 interface TrickResult {
@@ -69,18 +68,19 @@ interface TrickResult {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GameBoard: the room server (party/server.ts) is the only
-// authority: it applies every action, persists to Postgres (rooms.state) and
+// authority: it applies every action, saves the match in the room and
 // broadcasts the result to everyone. Every client here (with no distinction of
 // "host") predicts its own action locally (same pure function the
 // server runs) to feel instant response, and receives the authoritative
 // confirmation from the server right after.
 // ─────────────────────────────────────────────────────────────────────────────
 export default function GameBoard({
-  roomId,
-  playerName,
-  initialPlayers,
+  session,
+  seats,
+  onExit,
 }: GameBoardProps) {
-  const router = useRouter();
+  const playerName = session.me;
+  const { send, subscribe } = session;
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [emojis, setEmojis] = useState<{ id: string; emoji: string; fromPlayerId: string }[]>([]);
   const [trickResult, setTrickResult] = useState<TrickResult | null>(null);
@@ -166,20 +166,8 @@ export default function GameBoard({
     return () => window.removeEventListener("resize", update);
   }, []);
 
-  // Always the latest version of initialPlayers, to use inside broadcast
-  // callbacks (whose closure was created a while ago) without having to re-register
-  // the channel listeners every time presence changes.
-  const initialPlayersRef = useRef(initialPlayers);
-  useEffect(() => {
-    initialPlayersRef.current = initialPlayers;
-  }, [initialPlayers]);
-
-  // How many of the given players are connected now (live presence).
-  // Used to decide the majority for the vote to end the match.
-  const countConnected = useCallback((players: { id: string }[]) => {
-    const connectedIds = new Set(initialPlayersRef.current.map((p) => p.id));
-    return players.filter((p) => connectedIds.has(p.id)).length;
-  }, []);
+  // Who counts as here right now: myself, the robots and every connected seat.
+  const isHere = (id: string) => id === playerName || id.startsWith("bot:") || seats.some((p) => p.id === id && p.connected);
 
   // Unique key per round so layoutId doesn't conflict across rounds
   const roundKey = gameState?.currentRoundCards ?? 0;
@@ -196,8 +184,6 @@ export default function GameBoard({
     const t = setTimeout(() => setScoreboardReady(true), LAST_TRICK_REVEAL_MS);
     return () => clearTimeout(t);
   }, [gameState?.phase]);
-
-  const myId = playerName;
 
   // Applies handlePlayCard locally and, if that closes a trick, builds the
   // trickResult (holds the trick on screen / blocks clicks via the guard
@@ -248,62 +234,35 @@ export default function GameBoard({
     setTimeout(() => setEmojis((prev) => prev.filter((e) => e.id !== id)), 1800);
   }, []);
 
-  // ── Connection to the room server (party/server.ts), the only authority ─────
-  // Each client (with no distinction of "host") sends its action and gets back
-  // the authoritative result through that same connection. The Supabase
-  // access token goes as a query param so the server can verify who you really are
-  // before accepting any message (see onConnect in party/server.ts).
-  const socket = usePartySocket({
-    host: partyHost(),
-    // Fodinha is the Worker's "Main" binding (/parties/main/<room>).
-    party: "main",
-    room: roomId,
-    query: async () => {
-      const { data } = await supabase.auth.getSession();
-      return { token: data.session?.access_token ?? "", playerId: myId };
-    },
-    onOpen: () => {
-      // Always tries to create the match on connecting; if the room already has one
-      // running, the server simply ignores it (idempotent); this is how
-      // any player can "start" without needing an elected host.
-      socket.send(
-        JSON.stringify({
-          type: "start_game",
-          players: initialPlayersRef.current.map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatarUrl })),
-        } satisfies ClientMessage)
+  // ── Messages from the room server (party/server.ts), the only authority ─────
+  // The connection itself belongs to the room (useFodinhaSession): each client sends its action and gets back the
+  // authoritative result through it. Subscribing first delivers the last state that arrived.
+  const handleMessage = (message: ServerMessage) => {
+    if (message.type === "state") {
+      setGameState(message.state);
+      setTrickResult(null);
+    } else if (message.type === "trick_result") {
+      setTrickResult({ winnerId: message.winnerId, cards: message.cards, path: measureTrickPath(message.winnerId) });
+    } else if (message.type === "emoji") {
+      // Already added optimistically at click time, on my own client.
+      if (message.fromPlayerId === playerName) return;
+      addFloatingEmoji(message.emoji, message.fromPlayerId);
+    } else if (message.type === "shuffle_announce") {
+      setShuffleAnnouncement({ dealerName: message.dealerName, label: message.label });
+      setTimeout(
+        () => setShuffleAnnouncement((cur) => (cur?.dealerName === message.dealerName ? null : cur)),
+        4000
       );
-    },
-    onMessage: (event) => {
-      let message: ServerMessage;
-      try {
-        message = JSON.parse(event.data);
-      } catch {
-        return;
-      }
-      if (message.type === "state") {
-        setGameState(message.state);
-        setTrickResult(null);
-      } else if (message.type === "trick_result") {
-        setTrickResult({ winnerId: message.winnerId, cards: message.cards, path: measureTrickPath(message.winnerId) });
-      } else if (message.type === "emoji") {
-        // Already added optimistically at click time, on my own client.
-        if (message.fromPlayerId === playerName) return;
-        addFloatingEmoji(message.emoji, message.fromPlayerId);
-      } else if (message.type === "shuffle_announce") {
-        setShuffleAnnouncement({ dealerName: message.dealerName, label: message.label });
-        setTimeout(
-          () => setShuffleAnnouncement((cur) => (cur?.dealerName === message.dealerName ? null : cur)),
-          4000
-        );
-      }
-    },
+    }
+  };
+  const handlerRef = useRef(handleMessage);
+  useEffect(() => {
+    handlerRef.current = handleMessage;
   });
+  useEffect(() => subscribe((message) => handlerRef.current(message)), [subscribe]);
 
-  const send = useCallback((message: ClientMessage) => socket.send(JSON.stringify(message)), [socket]);
-
-  // ── Disconnect detection: who is in the game but vanished from live presence ──
-  const connectedIds = new Set(initialPlayers.map((p) => p.id));
-  const missingPlayers = gameState ? gameState.players.filter((p) => !connectedIds.has(p.id)) : [];
+  // ── Disconnect detection: who is in the game but not connected ──
+  const missingPlayers = gameState ? gameState.players.filter((p) => !isHere(p.id)) : [];
   const missingKey = missingPlayers.map((p) => p.id).sort().join(",");
 
   useEffect(() => {
@@ -425,6 +384,13 @@ export default function GameBoard({
     // Only shows the hit rate if this client saw (almost) all the rounds; whoever reloaded midway has half numbers.
     const sawAllRounds = roundStats.rounds > 0 && roundStats.rounds >= gameState.currentRoundCards - 1;
     const hitsLine = (name: string) => (sawAllRounds ? `✅ acertou ${roundStats.hits[name] ?? 0} de ${roundStats.rounds} rodadas` : "");
+    // Against robots the next match has the same table; with people, whoever is connected plays (the server knows who).
+    const solo = gameState.players.some((p) => p.id.startsWith("bot:"));
+    const canRestart = solo || seats.filter((p) => p.connected).length >= MIN_PLAYERS;
+    const restart = () => {
+      if (solo) send({ type: "start_game", players: gameState.players.map(({ id, name, avatarUrl }) => ({ id, name, avatarUrl })) });
+      else if (canRestart) send({ type: "start" });
+    };
     return (
       <div className="flex flex-col items-center justify-center flex-1">
         <GameOverPanel
@@ -438,16 +404,8 @@ export default function GameBoard({
             isMe: p.name === playerName,
           }))}
           actions={[
-            {
-              label: "Começar Nova Partida",
-              primary: true,
-              onClick: () =>
-                send({
-                  type: "start_game",
-                  players: initialPlayers.map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatarUrl })),
-                }),
-            },
-            { label: "Voltar ao Menu", onClick: () => router.push("/lobby/fodinha"), icon: <LogOut className="w-4 h-4" /> },
+            { label: canRestart ? "Começar Nova Partida" : "Esperando mais jogadores…", primary: true, onClick: restart },
+            { label: "Voltar ao Menu", onClick: onExit, icon: <LogOut className="w-4 h-4" /> },
           ]}
         />
       </div>
@@ -463,9 +421,7 @@ export default function GameBoard({
   const manyOpponents = others.length >= 4;
   const isBlindRound = gameState.currentRoundCards === 1;
   // Quorum of the vote to end: half of whoever is CONNECTED right now, not of the whole table.
-  // (uses the initialPlayers prop directly, not the ref: this is render, not an async callback)
-  const connectedIdsForQuorum = new Set(initialPlayers.map((p) => p.id));
-  const endVoteQuorum = Math.ceil(gameState.players.filter((p) => connectedIdsForQuorum.has(p.id)).length / 2);
+  const endVoteQuorum = Math.ceil(gameState.players.filter((p) => isHere(p.id)).length / 2);
   const isMyTurn =
     gameState.phase === "playing" &&
     gameState.players[gameState.currentPlayerIndex]?.name === playerName &&
@@ -684,11 +640,7 @@ export default function GameBoard({
   const sendEndVote = () => {
     if (!me) return;
     send({ type: "vote_end", playerId: me.id });
-    setGameState((prev) => (prev ? voteToEndMatch(prev, me.id, countConnected(prev.players)) : prev));
-  };
-
-  const handleLeaveConfirmed = () => {
-    router.push("/lobby/fodinha");
+    setGameState((prev) => (prev ? voteToEndMatch(prev, me.id, prev.players.filter((p) => isHere(p.id)).length) : prev));
   };
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -753,6 +705,11 @@ export default function GameBoard({
                 : "Votar p/ Encerrar"}
             </span>
           </button>
+          <ChangeGameButton
+            variant="header"
+            className="flex items-center justify-center bg-black/50 hover:bg-black/70 border border-white/10 text-zinc-300 hover:text-white p-1.5 sm:p-2 rounded-lg sm:rounded-xl backdrop-blur-sm transition-all shrink-0"
+            iconClassName="w-3 h-3 sm:w-3.5 sm:h-3.5"
+          />
           <FeedHistoryButton
             align="left"
             entries={feed.entries}
@@ -784,7 +741,7 @@ export default function GameBoard({
                 <p className="text-zinc-400 text-sm">Você vai sair da partida em andamento. Os outros jogadores continuam a mesa sem você.</p>
                 <div className="flex gap-3">
                   <Button variant="secondary" className="flex-1" onClick={() => setShowLeaveConfirm(false)}>Cancelar</Button>
-                  <Button className="flex-1 bg-red-600 hover:bg-red-700 text-white" onClick={handleLeaveConfirmed}>Sair</Button>
+                  <Button className="flex-1 bg-red-600 hover:bg-red-700 text-white" onClick={onExit}>Sair</Button>
                 </div>
               </motion.div>
             </motion.div>

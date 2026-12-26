@@ -2,9 +2,12 @@ import type { Conn, ConnContext, RoomHandler, RoomPort } from "./room-types";
 import {
   AUTH_UNAVAILABLE_CLOSE_CODE,
   KICKED_CLOSE_CODE,
+  type MoveFailedMessage,
   UNAUTHORIZED_CLOSE_CODE,
 } from "../src/lib/party-codes";
+import { type RoomLike, type TravelGroup, RoomLink, describeRoom, isBotPlayer } from "./room-link";
 import { type AdminEnv, serverWriteHeaders } from "./supabaseAdmin";
+import { type AuthResult, userOfToken } from "./supabaseAuth";
 import { type WakeEnv, wakeSupabase } from "./supabaseWake";
 
 // Base of the room servers for games with rooms (Ludo, Dobble...). Each game brings only
@@ -16,7 +19,8 @@ import { type WakeEnv, wakeSupabase } from "./supabaseWake";
 //  • lobby grace period (a refresh doesn't cost the seat), a player dropped mid-
 //    game just becomes "disconnected", an empty room pauses everything;
 //  • state saved in the room's own storage (no new Supabase table) and
-//    result written to match_history.
+//    result written to match_history;
+//  • the host taking everybody to another game, and the live room list (party/room-link.ts).
 
 export type GameRoomEnv = WakeEnv & AdminEnv;
 
@@ -38,22 +42,21 @@ const STATE_KEY = "state";
 // Whoever drops out of the lobby (closed the tab, refresh) has this long to come back before
 // losing the seat.
 const LOBBY_GRACE_MS = 15_000;
+// Whoever comes from a room of another game loads a whole new page: a little longer to show up.
+const ARRIVAL_GRACE_MS = 30_000;
 const MAX_AVATAR_URL_LENGTH = 600;
-// How long to wait for Supabase to answer on the login check. Must be shorter
-// than the time the browser waits for the connection to open (4s in partysocket),
-// otherwise it gives up before receiving the reason for the close.
-const AUTH_TIMEOUT_MS = 3000;
-
 // WebRTC signals the server relays (see src/lib/call/signaling.ts) and the maximum size of a message
 // (an SDP with video and audio is about 5 KB; each ICE candidate, about 300 bytes).
 const RTC_SIGNAL_KINDS = new Set(["hello", "offer", "answer", "ice", "bye", "media"]);
 const MAX_RTC_PAYLOAD = 32_000;
 
-type AuthResult = { username: string } | { error: "invalid" | "unavailable" };
 type ConnState = { username?: string };
 
-export abstract class GameRoom<S> implements RoomHandler {
+export abstract class GameRoom<S extends RoomLike> implements RoomHandler {
   protected controller: RoomController<S>;
+  private readonly link: RoomLink;
+  // Goes up when the room starts from scratch: whatever the old controller still says is ignored.
+  private generation = 0;
   private wasOver = false;
   // Identity verification in progress per connection: messages that arrive
   // before the Supabase check finishes wait for it, instead of being
@@ -62,12 +65,32 @@ export abstract class GameRoom<S> implements RoomHandler {
   private graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor(readonly room: RoomPort) {
-    this.controller = this.createController({
-      onChange: (state) => this.handleChange(state),
+    this.link = new RoomLink(room);
+    this.controller = this.newController();
+  }
+
+  private newController(): RoomController<S> {
+    const mine = ++this.generation;
+    const controller = this.createController({
+      onChange: (state) => {
+        if (mine === this.generation) this.handleChange(state);
+      },
       onKick: (playerId) => this.closeConnectionsOf(playerId),
     });
     // With nobody connected nothing happens on its own (bots don't play in an empty room).
-    this.controller.setPaused(true);
+    controller.setPaused(true);
+    return controller;
+  }
+
+  /** Back to an empty lobby, as if the room had just been created. */
+  private startOver() {
+    this.generation++; // from here on nothing the old controller says matters
+    this.controller.setPaused(true); // stops its timers
+    for (const t of this.graceTimers.values()) clearTimeout(t);
+    this.graceTimers.clear();
+    this.controller = this.newController();
+    this.wasOver = false;
+    void this.room.storage.put(STATE_KEY, null);
   }
 
   // ── what each game defines ───────────────────────────────────────────────
@@ -110,12 +133,17 @@ export abstract class GameRoom<S> implements RoomHandler {
   }
 
   async onStart() {
-    const saved = await this.room.storage.get<S>(STATE_KEY);
+    await this.link.restore();
+    const saved = await this.room.storage.get<S | null>(STATE_KEY);
     if (!saved) return;
     // Connections don't survive a restart: every human starts disconnected
     // and goes back to "connected" when they resend the join.
     this.controller.state = this.markHumansDisconnected(saved);
     this.wasOver = this.isGameOver(saved);
+    // In a lobby, whoever doesn't come back loses the seat, exactly as if the connection had just dropped.
+    if (this.isLobby(this.controller.state)) {
+      for (const p of this.controller.state.players) if (!isBotPlayer(p)) this.startGrace(p.id, LOBBY_GRACE_MS);
+    }
   }
 
   // ── Connection lifecycle ─────────────────────────────────────────────────
@@ -137,33 +165,19 @@ export abstract class GameRoom<S> implements RoomHandler {
       return;
     }
     connection.setState({ username: result.username } satisfies ConnState);
+    if (this.movedAway()) {
+      this.link.sendTo(connection);
+      return;
+    }
     connection.send(this.stateMessage(this.controller.state, result.username));
+    this.report();
   }
 
-  // Verifies the Supabase token against its own auth API (avoids storing the
-  // JWT secret here) and confirms that the claimed playerId is the token's owner.
-  // "invalid" = Supabase answered and the token is not valid; "unavailable" = it
-  // wasn't possible to talk to Supabase (the client shows a different warning).
+  // Confirms that the claimed playerId is the owner of the Supabase token.
   private async verify(token: string | null, claimedName: string | null): Promise<AuthResult> {
     if (!token || !claimedName) return { error: "invalid" };
-    const { SUPABASE_URL, SUPABASE_ANON_KEY } = this.env;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), AUTH_TIMEOUT_MS);
-    try {
-      const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-        headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY },
-        signal: controller.signal,
-      });
-      if (res.status >= 500) return { error: "unavailable" };
-      if (!res.ok) return { error: "invalid" };
-      const user = (await res.json()) as { user_metadata?: { username?: string } };
-      const verified = user.user_metadata?.username;
-      return verified && verified === claimedName ? { username: verified } : { error: "invalid" };
-    } catch {
-      return { error: "unavailable" };
-    } finally {
-      clearTimeout(timer);
-    }
+    const auth = await userOfToken(this.env, token);
+    return "username" in auth && auth.username !== claimedName ? { error: "invalid" } : auth;
   }
 
   private async identity(connection: Conn): Promise<string | null> {
@@ -179,11 +193,13 @@ export abstract class GameRoom<S> implements RoomHandler {
     return false;
   }
 
-  private anyConnection(except?: string): boolean {
+  /** Verified names with an open connection (players and people watching). */
+  private connectedNames(except?: string): Set<string> {
+    const names = new Set<string>();
     for (const c of this.room.getConnections<ConnState>()) {
-      if (c.id !== except && c.state?.username) return true;
+      if (c.id !== except && c.state?.username) names.add(c.state.username);
     }
-    return false;
+    return names;
   }
 
   private closeConnectionsOf(username: string) {
@@ -195,7 +211,8 @@ export abstract class GameRoom<S> implements RoomHandler {
   private dropped(connection: Conn) {
     this.pendingAuth.delete(connection.id);
     const username = (connection.state as ConnState | null)?.username;
-    if (!username) return;
+    // Everybody went to another room: nobody "dropped", the seats here mean nothing anymore.
+    if (!username || this.link.isMoved) return;
     // Another tab/device of the same player still connected: nothing changes.
     if (this.hasConnection(username, connection.id)) return;
 
@@ -203,20 +220,33 @@ export abstract class GameRoom<S> implements RoomHandler {
     if (this.isLobby(state)) {
       if (this.findPlayer(state, username)) {
         this.controller.setConnected(username, false);
-        this.graceTimers.set(
-          username,
-          setTimeout(() => {
-            this.graceTimers.delete(username);
-            const cur = this.controller.state;
-            const p = this.findPlayer(cur, username);
-            if (p && !p.connected && this.isLobby(cur)) this.controller.leave(username);
-          }, LOBBY_GRACE_MS)
-        );
+        this.startGrace(username, LOBBY_GRACE_MS);
       }
     } else {
       this.controller.setConnected(username, false);
     }
-    if (!this.anyConnection(connection.id)) this.controller.setPaused(true);
+    if (this.connectedNames(connection.id).size === 0) this.controller.setPaused(true);
+    this.report(connection.id);
+  }
+
+  /** The seat of someone who is not connected is kept for `ms` (in the lobby; a running match never loses a seat). */
+  private startGrace(username: string, ms: number) {
+    this.clearGrace(username);
+    this.graceTimers.set(
+      username,
+      setTimeout(() => {
+        this.graceTimers.delete(username);
+        const cur = this.controller.state;
+        const p = this.findPlayer(cur, username);
+        if (p && !p.connected && this.isLobby(cur)) this.controller.leave(username);
+      }, ms)
+    );
+  }
+
+  private clearGrace(username: string) {
+    const timer = this.graceTimers.get(username);
+    if (timer) clearTimeout(timer);
+    this.graceTimers.delete(username);
   }
 
   onClose(connection: Conn) {
@@ -242,6 +272,17 @@ export abstract class GameRoom<S> implements RoomHandler {
     const username = await this.identity(sender);
     if (!username) return;
 
+    if (this.movedAway()) {
+      this.link.sendTo(sender);
+      return;
+    }
+
+    if (message.type === "change_game") {
+      const error = await this.changeGame(username, message.game);
+      if (error) sender.send(JSON.stringify({ type: "move_failed", error } satisfies MoveFailedMessage));
+      return;
+    }
+
     if (message.type === "emoji") {
       if (typeof message.emoji !== "string" || !this.emojis().includes(message.emoji)) return;
       this.room.broadcast(JSON.stringify({ type: "emoji", emoji: message.emoji, fromPlayerId: username }), [sender.id]);
@@ -258,11 +299,7 @@ export abstract class GameRoom<S> implements RoomHandler {
       const avatar =
         typeof message.avatarUrl === "string" && message.avatarUrl.length <= MAX_AVATAR_URL_LENGTH ? message.avatarUrl : null;
       message = { type: "join", name: username, avatarUrl: avatar };
-      const grace = this.graceTimers.get(username);
-      if (grace) {
-        clearTimeout(grace);
-        this.graceTimers.delete(username);
-      }
+      this.clearGrace(username);
       // Any live connection (player or spectator) wakes the room, even if the
       // join itself is refused (room full / game in progress).
       this.controller.setPaused(false);
@@ -270,6 +307,56 @@ export abstract class GameRoom<S> implements RoomHandler {
 
     const result = this.controller.dispatch(username, message as never);
     if (!result.ok) sender.send(JSON.stringify({ type: "error", error: result.error }));
+  }
+
+  // ── Other rooms: changing game and the live room list ────────────────────
+
+  /** Did this group leave for another room? (An old address expires and the room starts from scratch.) */
+  private movedAway(): boolean {
+    return this.link.destination(() => this.startOver()) !== null;
+  }
+
+  private async changeGame(by: string, target: unknown): Promise<string | null> {
+    const state = this.controller.state;
+    const here = this.connectedNames();
+    // Whoever is here now, plus whoever is only refreshing the page. Bots stay behind: each game has its own.
+    const travelers = state.players
+      .filter((p) => !isBotPlayer(p) && (here.has(p.id) || this.graceTimers.has(p.id)))
+      .map((p) => ({ id: p.id, avatarUrl: p.avatarUrl ?? null }));
+    const error = await this.link.changeGame(by, target, state.hostId, travelers);
+    if (error) return error;
+    this.startOver(); // the match that was on ends here
+    return null;
+  }
+
+  /** A group arrives from a room of another game: their seats wait for them, the first one is the host. */
+  receiveGroup(group: TravelGroup): boolean {
+    if (!this.vacant()) return false;
+    this.startOver();
+    this.link.clearMoved();
+    for (const p of group.players) {
+      const joined = this.controller.dispatch(p.id, { type: "join", name: p.id, avatarUrl: p.avatarUrl } as never);
+      if (!joined.ok) continue;
+      this.controller.setConnected(p.id, false);
+      this.startGrace(p.id, ARRIVAL_GRACE_MS);
+    }
+    return true;
+  }
+
+  /** Nobody uses this room: its group moved away, or it is an empty lobby or a finished match with nobody around. */
+  private vacant(): boolean {
+    if (this.movedAway()) return true;
+    if (this.connectedNames().size > 0 || this.graceTimers.size > 0) return false;
+    const state = this.controller.state;
+    return this.isLobby(state) || this.isGameOver(state);
+  }
+
+  /** `closing`: a connection that is on its way out but may still be on the list. */
+  private report(closing?: string) {
+    if (this.link.isMoved) return;
+    const state = this.controller.state;
+    const phase = this.isLobby(state) ? "open" : this.isGameOver(state) ? "over" : "playing";
+    this.link.report(describeRoom(state, phase, this.connectedNames(closing)));
   }
 
   // ── Video call (signaling) ───────────────────────────────────────────────
@@ -310,6 +397,7 @@ export abstract class GameRoom<S> implements RoomHandler {
     const over = this.isGameOver(state);
     if (over && !this.wasOver) void this.saveMatchHistory(state);
     this.wasOver = over;
+    this.report();
   }
 
   private async saveMatchHistory(state: S) {

@@ -1,12 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { createInitialState, startNextRound, handleBet, handlePlayCard, handleShuffleAndDeal, voteToEndMatch, GameState } from './state-machine';
-import { PlayerPresence } from '@/components/game/RoomManager';
 import { Card, generateDeck } from './rules';
 
 describe('State Machine - Setup', () => {
-  const mockPlayers: PlayerPresence[] = [
-    { id: '1', name: 'Alice', joinedAt: '2023-01-01T00:00:00Z' },
-    { id: '2', name: 'Bob', joinedAt: '2023-01-01T00:00:01Z' }
+  const mockPlayers: Parameters<typeof createInitialState>[0] = [
+    { id: '1', name: 'Alice'},
+    { id: '2', name: 'Bob'}
   ];
 
   it('should create initial state with correctly mapped players', () => {
@@ -68,10 +67,10 @@ describe('State Machine - Setup', () => {
 });
 
 describe('State Machine - "Embaralhamento Supremo do Lucas"', () => {
-  const mockPlayers: PlayerPresence[] = [
-    { id: '1', name: 'Alice', joinedAt: '2023-01-01T00:00:00Z' },
-    { id: '2', name: 'Bob', joinedAt: '2023-01-01T00:00:01Z' },
-    { id: '3', name: 'Charlie', joinedAt: '2023-01-01T00:00:02Z' },
+  const mockPlayers: Parameters<typeof createInitialState>[0] = [
+    { id: '1', name: 'Alice'},
+    { id: '2', name: 'Bob'},
+    { id: '3', name: 'Charlie'},
   ];
 
   it('deals cards straight off the raw (unshuffled) deck instead of randomizing', () => {
@@ -125,9 +124,9 @@ describe('State Machine - "Embaralhamento Supremo do Lucas"', () => {
 });
 
 describe('State Machine - Gameplay Flow', () => {
-  const mockPlayers: PlayerPresence[] = [
-    { id: 'p1', name: 'P1', joinedAt: '1' },
-    { id: 'p2', name: 'P2', joinedAt: '2' },
+  const mockPlayers: Parameters<typeof createInitialState>[0] = [
+    { id: 'p1', name: 'P1'},
+    { id: 'p2', name: 'P2'},
   ];
 
   it('should handle betting and transition to playing', () => {
@@ -389,10 +388,10 @@ describe('State Machine - round escalation and game over', () => {
 });
 
 describe('State Machine - voteToEndMatch', () => {
-  const mockPlayers: PlayerPresence[] = [
-    { id: '1', name: 'Alice', joinedAt: '1' },
-    { id: '2', name: 'Bob', joinedAt: '2' },
-    { id: '3', name: 'Charlie', joinedAt: '3' },
+  const mockPlayers: Parameters<typeof createInitialState>[0] = [
+    { id: '1', name: 'Alice'},
+    { id: '2', name: 'Bob'},
+    { id: '3', name: 'Charlie'},
   ];
 
   it('starts a new vote with the first voter and does not end the match yet', () => {
@@ -413,11 +412,11 @@ describe('State Machine - voteToEndMatch', () => {
   });
 
   it('ends the match with exactly half the votes for an even number of connected players', () => {
-    const evenPlayers: PlayerPresence[] = [
-      { id: '1', name: 'Alice', joinedAt: '1' },
-      { id: '2', name: 'Bob', joinedAt: '2' },
-      { id: '3', name: 'Charlie', joinedAt: '3' },
-      { id: '4', name: 'Dana', joinedAt: '4' },
+    const evenPlayers: Parameters<typeof createInitialState>[0] = [
+      { id: '1', name: 'Alice'},
+      { id: '2', name: 'Bob'},
+      { id: '3', name: 'Charlie'},
+      { id: '4', name: 'Dana'},
     ];
     let state = createInitialState(evenPlayers); // 4 players -> needs 2 votes
     state = voteToEndMatch(state, '1', 4);
@@ -428,11 +427,11 @@ describe('State Machine - voteToEndMatch', () => {
 
   it('bases the majority only on currently-connected players, not the whole roster', () => {
     // 4 players at the table (roster), but only 2 are connected now -> needs just 1 vote.
-    const players: PlayerPresence[] = [
-      { id: '1', name: 'Alice', joinedAt: '1' },
-      { id: '2', name: 'Bob', joinedAt: '2' },
-      { id: '3', name: 'Charlie', joinedAt: '3' },
-      { id: '4', name: 'Dana', joinedAt: '4' },
+    const players: Parameters<typeof createInitialState>[0] = [
+      { id: '1', name: 'Alice'},
+      { id: '2', name: 'Bob'},
+      { id: '3', name: 'Charlie'},
+      { id: '4', name: 'Dana'},
     ];
     let state = createInitialState(players);
     state = voteToEndMatch(state, '1', 2); // only Alice and Bob connected

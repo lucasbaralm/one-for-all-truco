@@ -6,8 +6,10 @@
 //   • a question, its answer, flipping cards (kept across a reload), the questions log on both screens;
 //   • a right guess winning the round, a wrong guess handing it to the other player, the starter alternating;
 //   • the round end overlay, "ready" from both skipping the countdown, the game over and the match_history row;
-//   • both decks showing their pictures from the site itself (public/cara, nothing from other hosts), and a
+//   • the decks showing their pictures from the site itself (public/cara, nothing from other hosts), and a
 //     walkover claimed after the other player left;
+//   • the JoJo, Hora de Aventura, Arcane and X-Men decks: a room created from the game page for each one, a board of
+//     30 of its characters with their pictures and group badges, the deck picker at 5 screen sizes;
 //   • a best of 1 against the test bot (it asks and answers on its own; no history row);
 //   • the layout of the asking and answering screens at real usable screen sizes (PNGs in e2e/out/).
 //   node e2e/run.cjs cara
@@ -23,6 +25,7 @@ const VIEWPORTS = [
 ];
 const DESKTOP = { width: 1536, height: 730 };
 
+const DECKS = ["pokemon", "anime", "jojo", "adventure", "arcane", "xmen"];
 const rid = () => "C" + Math.random().toString(36).slice(2, 5).toUpperCase();
 const view = (room, name) => peek(room, "cara", name);
 const attr = (page, sel, name) => page.$eval(sel, (e, n) => e.getAttribute(n), name).catch(() => null);
@@ -127,7 +130,8 @@ module.exports = async function cara({ browser, stack }) {
     suite("Cara a Cara: página do jogo");
     await alice.page.goto(`${BASE}/lobby/cara`, { waitUntil: "domcontentloaded" });
     await waitSel(alice.page, '[data-cara-create="anime"]', 90000);
-    check("dá pra criar sala com os dois baralhos", await alice.page.$('[data-cara-create="pokemon"]').then(Boolean));
+    const decksOnPage = await alice.page.$$eval("[data-cara-create]", (bs) => bs.map((b) => b.getAttribute("data-cara-create")));
+    check("dá pra criar sala com os seis baralhos", decksOnPage.join() === DECKS.join(), decksOnPage);
     await sleep(800);
     await shot(alice.page, "cara-pagina-1536x730.png");
     await Promise.all([alice.page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 60000 }), alice.page.click('[data-cara-create="anime"]')]);
@@ -340,6 +344,68 @@ module.exports = async function cara({ browser, stack }) {
     const wo = await view(room, "Alice");
     check("o W.O. encerra a partida com vitória de quem ficou", wo.winnerId === "Alice" && wo.walkover === true, { winner: wo.winnerId, walkover: wo.walkover });
     check("a tela diz que foi por W.O.", await alice.page.evaluate(() => /W\.O\./.test(document.body.innerText)));
+
+    // ── The decks of one series: a room from the game page, against the robot ──
+    suite("Cara a Cara: baralhos JoJo, Hora de Aventura, Arcane e X-Men");
+    for (const deck of ["jojo", "adventure", "arcane", "xmen"]) {
+      await alice.page.goto(`${BASE}/lobby/cara`, { waitUntil: "domcontentloaded" });
+      await waitSel(alice.page, `[data-cara-create="${deck}"]`, 60000);
+      await Promise.all([alice.page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 60000 }), alice.page.click(`[data-cara-create="${deck}"]`)]);
+      const deckRoom = alice.page.url().split("/cara/")[1].split("?")[0];
+      await clickWhenReady(alice.page, "[data-cara-add-bot]", 30000);
+      await waitFor(async () => {
+        const v = await view(deckRoom, "Alice");
+        return v.deck === deck && v.players.length === 2;
+      }, 15000, `sala ${deck} com o robô`).catch(() => {});
+      const picked = await alice.page.$eval(`[data-cara-deck="${deck}"]`, (b) => b.getAttribute("aria-pressed")).catch(() => null);
+      check(`${deck}: a sala abre com o baralho escolhido marcado`, (await view(deckRoom, "Alice")).deck === deck && picked === "true", picked);
+      await clickWhenReady(alice.page, "[data-cara-start]");
+      await waitPhase([alice], "playing");
+      const dv = await view(deckRoom, "Alice");
+      const prefix = { jojo: "jj-", adventure: "at-", arcane: "ar-", xmen: "xm-" }[deck];
+      check(`${deck}: 30 personagens diferentes, todos do baralho`, dv.board.length === 30 && new Set(dv.board).size === 30 && dv.board.every((id) => id.startsWith(prefix)), dv.board.slice(0, 4));
+      const deckImgs = () => alice.page.$$eval("[data-cara-board] img", (is) => is.map((i) => ({ done: i.complete, ok: i.naturalWidth > 0, src: i.currentSrc })));
+      await waitFor(async () => {
+        const is = await deckImgs();
+        return is.length >= 30 && is.every((i) => i.done);
+      }, 30000, `as 30 fotos de ${deck} carregarem`).catch(() => {});
+      const di = await deckImgs();
+      check(`${deck}: cada carta mostra a foto do personagem, servida pelo próprio site`, di.length === 30 && di.every((i) => i.ok && i.src.startsWith(`${BASE}/cara/${deck}/`)), di.filter((i) => !i.ok || !i.src.startsWith(`${BASE}/cara/${deck}/`)).slice(0, 3));
+      const badges = await alice.page.$$eval("[data-cara-board] .cara-series", (bs) => bs.length);
+      check(`${deck}: as cartas mostram o selo do grupo (parte, cidade, lado)`, badges === 30, badges);
+      await sleep(500);
+      await shot(alice.page, `cara-${deck}-1536x730.png`);
+    }
+
+    // The deck picker of the room lobby and the game page at every size: six decks, nothing past the right edge.
+    {
+      const pickRoom = rid();
+      await alice.page.goto(`${BASE}/cara/${pickRoom}`, { waitUntil: "domcontentloaded" });
+      await waitSel(alice.page, '[data-cara-deck="xmen"]', 60000);
+      for (const vp of VIEWPORTS) {
+        await alice.page.setViewport({ width: vp.w, height: vp.h });
+        await sleep(350);
+        const fit = await alice.page.evaluate(() => {
+          const tiles = [...document.querySelectorAll("[data-cara-deck]")].map((b) => b.getBoundingClientRect());
+          return { tiles: tiles.length, inside: tiles.every((r) => r.left >= 0 && r.right <= window.innerWidth + 0.5), noScrollX: document.documentElement.scrollWidth <= window.innerWidth };
+        });
+        check(`escolha de baralho da sala em ${vp.name}: 6 opções, nada vazando pro lado`, fit.tiles === 6 && fit.inside && fit.noScrollX, fit);
+        if (vp.name === "1536x730" || vp.name === "360x650") await shot(alice.page, `cara-sala-baralhos-${vp.name}.png`);
+      }
+      await alice.page.goto(`${BASE}/lobby/cara`, { waitUntil: "domcontentloaded" });
+      await waitSel(alice.page, '[data-cara-create="xmen"]', 60000);
+      for (const vp of VIEWPORTS) {
+        await alice.page.setViewport({ width: vp.w, height: vp.h });
+        await sleep(350);
+        const fit = await alice.page.evaluate(() => {
+          const tiles = [...document.querySelectorAll("[data-cara-create]")].map((b) => b.getBoundingClientRect());
+          return { tiles: tiles.length, inside: tiles.every((r) => r.left >= 0 && r.right <= window.innerWidth + 0.5), noScrollX: document.documentElement.scrollWidth <= window.innerWidth };
+        });
+        check(`página do jogo em ${vp.name}: 6 baralhos, nada vazando pro lado`, fit.tiles === 6 && fit.inside && fit.noScrollX, fit);
+        if (vp.name === "360x650") await shot(alice.page, `cara-pagina-${vp.name}.png`);
+      }
+      await alice.page.setViewport(DESKTOP);
+    }
 
     // ── Test bot: Alice alone in a new room plays a best of 1 against it ──────
     suite("Cara a Cara: robô de teste");

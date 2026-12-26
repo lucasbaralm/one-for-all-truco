@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConnectionProblem } from "@/components/ConnectionProblem";
+import { RoomSwitch } from "@/components/rooms/RoomSwitch";
 import { useAuthUser } from "@/lib/supabase/useAuthUser";
 import type { PartyUser } from "@/lib/party/usePartyRoom";
 import { BOT_LEVEL_LABEL } from "@/lib/domino/labels";
@@ -57,7 +58,12 @@ function DominoOnline({ roomId, user, setup }: { roomId: string; user: PartyUser
     }
     return <Connecting text={`Conectando à sala ${roomId}...`} />;
   }
-  if (session.view.phase === "lobby") return <DominoLobbyRoom session={session} roomId={roomId} onExit={exit} />;
+  const withSwitch = (screen: ReactNode) => (
+    <RoomSwitch game="domino" me={session.me} view={session.view} send={session.send}>
+      {screen}
+    </RoomSwitch>
+  );
+  if (session.view.phase === "lobby") return withSwitch(<DominoLobbyRoom session={session} roomId={roomId} onExit={exit} />);
 
   // "Me against bots" is a room like any other: only the title changes.
   let title = `Sala ${roomId}`;
@@ -65,7 +71,7 @@ function DominoOnline({ roomId, user, setup }: { roomId: string; user: PartyUser
     const bots = session.view.players.filter((p) => p.bot);
     title = `Contra ${bots.length} ${bots.length === 1 ? "bot" : "bots"} · ${BOT_LEVEL_LABEL[bots[0].bot!]}`;
   }
-  return <DominoGame session={session} onExit={exit} title={title} />;
+  return withSwitch(<DominoGame session={session} onExit={exit} title={title} />);
 }
 
 export default function DominoRoom({ roomId, setup }: { roomId: string; setup?: BotsSetup }) {

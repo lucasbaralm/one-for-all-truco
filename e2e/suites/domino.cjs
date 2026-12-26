@@ -9,7 +9,7 @@
 //     each one's hand secret from the other, a spectator seeing no hand at all.
 // PNGs in e2e/out/.
 
-const { BASE, suite, check, newUser, waitSel, sleep, shot, peek, waitFor, exists } = require("../kit.cjs");
+const { BASE, suite, check, say, newUser, waitSel, sleep, shot, peek, waitFor, exists } = require("../kit.cjs");
 
 const VIEWPORTS = [
   { name: "1536x730", w: 1536, h: 730 },
@@ -91,11 +91,59 @@ async function layoutAt(page, vp, label) {
 }
 
 /**
+ * Waits for the element to stop moving and returns how long it moved (ms). The hand slides for a moment when a tile enters or
+ * leaves: a click aimed during that slide lands on the neighbour tile, which is disabled, and the move never happens. A person
+ * can't react that fast, this driver can.
+ */
+const settled = (page, sel) =>
+  page.evaluate(
+    (s) =>
+      new Promise((done) => {
+        const t0 = performance.now();
+        let last = "";
+        let since = t0;
+        const look = () => {
+          const r = document.querySelector(s)?.getBoundingClientRect();
+          const now = performance.now();
+          const at = r ? `${Math.round(r.left)},${Math.round(r.top)}` : "";
+          if (at !== last) {
+            last = at;
+            since = now;
+          }
+          if ((r && now - since >= 100) || now - t0 > 3000) done(Math.round(since - t0));
+          else requestAnimationFrame(look);
+        };
+        look();
+      }),
+    sel
+  );
+
+/** Records in the page what each click really hit, to explain a move that never reached the server. */
+const watchClicks = (page) =>
+  page.evaluate(() => {
+    window.__clicks = [];
+    if (window.__watching) return;
+    window.__watching = true;
+    const name = (e) => (e && e.closest && (e.closest("button")?.outerHTML || e.outerHTML)) || String(e);
+    for (const type of ["pointerdown", "pointerup", "click"])
+      window.addEventListener(type, (e) => window.__clicks.push(`${type}@${Math.round(e.clientX)},${Math.round(e.clientY)} ${name(e.target).slice(0, 150)}`), true);
+  });
+const clickReport = (page) =>
+  page.evaluate(() => {
+    const cards = [...document.querySelectorAll("[data-domino-hand] button[data-domino-tile]")].map((b) => {
+      const r = b.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return `${b.dataset.dominoTile}${b.dataset.legal === "true" ? "*" : ""}${b.dataset.selected ? "!" : ""}${hit === b || b.contains(hit) ? "" : ` coberta por ${hit && hit.outerHTML.slice(0, 80)}`}`;
+    });
+    return { clicks: window.__clicks, cards, ends: [...document.querySelectorAll("[data-domino-end]")].map((e) => e.dataset.dominoEnd), status: [...document.querySelectorAll("[data-domino-status]")].map((e) => e.textContent) };
+  });
+
+/**
  * Plays every human seat of `users` through the screen until the match ends. Before each move the screen is
  * compared with the server. Returns counters for the final checks.
  */
 async function playThrough(room, users, { onMyTurn, maxMs = 8 * 60_000 } = {}) {
-  const stats = { moves: 0, draws: 0, endChoices: 0, mismatches: [], leaks: 0, lastSeq: {} };
+  const stats = { slide: 0, moves: 0, draws: 0, endChoices: 0, mismatches: [], leaks: 0, lastSeq: {} };
   const t0 = Date.now();
   while (Date.now() - t0 < maxMs) {
     const first = await view(room, users[0].name);
@@ -113,10 +161,13 @@ async function playThrough(room, users, { onMyTurn, maxMs = 8 * 60_000 } = {}) {
       }, 6000, "a tela concordar com o servidor").catch(() => false);
       if (!agree) stats.mismatches.push({ who: u.name, screen: await screenState(u.page), srv: { hand: v.hand.length, legal: v.legal.length, chain: v.chain.length, scores: v.scores } });
       if (onMyTurn) await onMyTurn(u, v);
+      await watchClicks(u.page);
+      let asked = null;
       if (v.legal.length > 0) {
+        stats.slide = Math.max(stats.slide, await settled(u.page, '[data-domino-hand] button[data-legal="true"]'));
         await u.page.click('[data-domino-hand] button[data-legal="true"]');
         // A tile that fits both ends (different numbers) asks which end: pick one.
-        const asked = await waitFor(() => exists(u.page, "[data-domino-end]"), 700, "a escolha da ponta").catch(() => false);
+        asked = await waitFor(() => exists(u.page, "[data-domino-end]"), 700, "a escolha da ponta").catch(() => false);
         if (asked) {
           stats.endChoices++;
           await u.page.click('[data-domino-end="right"]');
@@ -126,7 +177,12 @@ async function playThrough(room, users, { onMyTurn, maxMs = 8 * 60_000 } = {}) {
         stats.draws++;
       } else continue;
       const moved = await waitFor(async () => (await view(room, u.name)).eventSeq !== v.eventSeq, 8000, "o servidor aceitar a jogada").catch(() => false);
-      if (!moved) stats.mismatches.push({ who: u.name, stuck: true });
+      if (!moved) {
+        const what = { who: u.name, stuck: true, move: v.legal.length > 0 ? "tile" : "draw", asked, legal: v.legal, ends: v.ends, chain: v.chain.length, hand: v.handNumber, ...(await clickReport(u.page)) };
+        stats.mismatches.push(what);
+        say(`      jogada ignorada: ${JSON.stringify(what)}`);
+        await shot(u.page, `domino-ignorada-${room}-${stats.moves}.png`);
+      }
       stats.moves++;
       acted = true;
     }
@@ -219,6 +275,7 @@ module.exports = async function domino({ browser, stack }) {
       const fv = await view(room, "Ana");
       check("a partida acabou com alguém na meta", fv.phase === "game_over" && fv.scores.some((s) => s >= 3), fv.scores);
       const drawn = fv.standings.reduce((n, s) => n + s.drawn, 0);
+      say(`  · a mão levou no máximo ${stats.slide} ms pra parar de deslizar`);
       check("o histórico de compras bate com os cliques em Comprar (cada clique compra 1 ou mais)", drawn >= stats.draws, { drawn, clicks: stats.draws });
       for (const u of [ana, beto]) check(`${u.name}: nenhum erro no console`, u.errors.length === 0, u.errors.slice(0, 3));
     } finally {

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// Runs the E2E suites (Monopoly / Banco Imobiliário, Dominó, Adedonha, Cara a Cara and the menu) against the real stack (see e2e/kit.cjs).
+// Runs the E2E suites (Monopoly / Banco Imobiliário, Dominó, Adedonha, Cara a Cara, changing game, the room list and the menu) against the real stack (see e2e/kit.cjs).
 //
 //   node e2e/run.cjs                 # everything
 //   node e2e/run.cjs menu solo       # only these
 //   SPEED=12 NO_NEXT=1 node e2e/run.cjs server
+//   LANES=3 node e2e/run.cjs         # three suites at a time on the same stack (needs about 1 GB of free memory each)
 //
-// Suites: menu · server · errors · solo-{monopoly,banco} · multi-{monopoly,banco} · build-{monopoly,banco} · layout-{monopoly,banco} · domino · adedonha · cara · security
+// Suites: menu · server · errors · solo-{monopoly,banco} · multi-{monopoly,banco} · build-{monopoly,banco} · layout-{monopoly,banco} · domino · adedonha · cara · cara-edge · rooms · security
 // (shortcuts: `solo`, `multi`, `build` and `layout` = both editions)
 // Variables: SPEED (divides the bots' waits on the server, default 8) · NO_NEXT=1 (doesn't bring up Next; `server` only)
 // Everything (server, Next, Chrome) comes up and goes down on its own; screenshots go to e2e/out/.
@@ -27,9 +28,13 @@ const SUITES = {
   adedonha: (ctx) => require("./suites/adedonha.cjs")(ctx),
   domino: (ctx) => require("./suites/domino.cjs")(ctx),
   cara: (ctx) => require("./suites/cara.cjs")(ctx),
+  "cara-edge": (ctx) => require("./suites/cara-edge.cjs")(ctx),
+  rooms: (ctx) => require("./suites/rooms.cjs")(ctx),
   security: (ctx) => require("./suites/security.cjs")(ctx),
 };
 
+/** Suites that can't share the stack with others: the room list starts empty, the marathon measures the server. */
+const ALONE = new Set(["rooms", "server"]);
 const GROUPS = { solo: ["solo-monopoly", "solo-banco"], multi: ["multi-monopoly", "multi-banco"], layout: ["layout-monopoly", "layout-banco"], build: ["build-monopoly", "build-banco"] };
 
 (async () => {
@@ -56,14 +61,29 @@ const GROUPS = { solo: ["solo-monopoly", "solo-banco"], multi: ["multi-monopoly"
       await w.close();
       console.log(`  (aquecimento do Next: ${Math.round((Date.now() - t0) / 1000)}s)`);
     }
-    for (const w of wanted) {
+    const runSuite = async (w) => {
       const t0 = Date.now();
       try {
         await SUITES[w](ctx);
       } catch (e) {
         kit.check(`a suíte '${w}' terminou sem estourar`, false, String(e && e.stack ? e.stack : e).split("\n").slice(0, 4).join(" | "));
       }
-      console.log(`  (${w}: ${Math.round((Date.now() - t0) / 1000)}s)`);
+      kit.say(`  (${w}: ${Math.round((Date.now() - t0) / 1000)}s)`);
+    };
+    const lanes = Math.max(1, Number(process.env.LANES) || 1);
+    if (lanes === 1) for (const w of wanted) await runSuite(w);
+    else {
+      // Every suite makes its own rooms and people, so they don't get in each other's way, except ALONE.
+      for (const w of wanted.filter((x) => ALONE.has(x))) await runSuite(w);
+      const queue = wanted.filter((x) => !ALONE.has(x));
+      await Promise.all(
+        Array.from({ length: lanes }, async () => {
+          for (let w = queue.shift(); w; w = queue.shift()) {
+            const next = w;
+            await kit.buffered(() => runSuite(next));
+          }
+        })
+      );
     }
     // The fake Supabase behaves like the locked-down database: after ALL suites, nothing may have been refused.
     kit.suite("Banco trancado (depois de todas as suítes)");

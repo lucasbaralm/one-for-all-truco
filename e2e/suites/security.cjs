@@ -134,13 +134,11 @@ module.exports = async function security({ browser }) {
     await u.page.evaluate(() => [...document.querySelectorAll("button")].find((b) => /Criar Sala/.test(b.innerText)).click());
     const went = await waitFor(() => /^\/game\/[A-Z]{4}$/.test(new URL(u.page.url()).pathname), 20000, "ir pra sala nova").catch(() => false);
     check("Criar Sala leva pra uma sala nova (código de 4 letras)", went, u.page.url());
-    // The Fodinha waiting room uses Supabase Realtime (presence), which the fake Supabase doesn't have: that
-    // WebSocket failing is expected here. So are 404s from the room server's root, which the health check pings
-    // on purpose. Anything else is a real error.
+    // 404s from the room server's root are expected: the health check pings it on purpose. Anything else is a real error.
     await sleep(1500);
-    const expected404 = (url) => url === `http://localhost:${PORTS.party}/` || url.includes("/realtime/");
-    const realErrors = u.errors.filter((e) => !/realtime\/v1\/websocket/.test(e) && !/status of 404/.test(e));
-    check("nenhum erro no console (fora o Realtime que o Supabase de mentira não tem)", realErrors.length === 0, realErrors.slice(0, 3));
+    const expected404 = (url) => url === `http://localhost:${PORTS.party}/`;
+    const realErrors = u.errors.filter((e) => !/status of 404/.test(e));
+    check("nenhum erro no console (a sala de espera é do servidor de jogo, sem o Realtime do Supabase)", realErrors.length === 0, realErrors.slice(0, 3));
     check("os únicos 404 são o ping do servidor de jogo", notFound.every(expected404), notFound.filter((x) => !expected404(x)));
     await u.close();
   }

@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CaraRoom from "./cara";
 import { FakeConn, makeHarness, stubSupabase } from "./test-utils";
+import { deckPool } from "../src/lib/cara/catalog";
 import { BOT_ID, CARA_VERSION, createLobby } from "../src/lib/cara/engine";
 import type { CaraState, CaraView } from "../src/lib/cara/engine";
 import { TIMING } from "../src/lib/cara/timing";
+import { REACTION_EMOJIS } from "../src/lib/party-codes";
 
 // Cara a Cara room server with fake connections: what the base does not cover. Each person's secret character and
 // flipped cards reach only them (never the other player or a spectator) until the round ends, the room keeps 2
@@ -57,6 +59,25 @@ describe("sala", () => {
     await h.say(ana, { type: "start" });
     expect(view(bia)!).toMatchObject({ phase: "playing", deck: "anime" });
     expect(view(bia)!.board).toHaveLength(30);
+  });
+
+  it("cada baralho de uma série (JoJo, Hora de Aventura, Arcane, X-Men) dá um tabuleiro só dele", async () => {
+    for (const deck of ["jojo", "adventure", "arcane", "xmen"] as const) {
+      const h = makeHarness(CaraRoom);
+      const ana = await h.connect("Ana");
+      const bia = await h.connect("Bia");
+      await h.say(ana, { type: "join", name: "Ana" });
+      await h.say(bia, { type: "join", name: "Bia" });
+      await h.say(ana, { type: "set_deck", deck });
+      expect(view(bia)!.deck).toBe(deck);
+      await h.say(ana, { type: "start" });
+      const v = view(bia)!;
+      expect(v).toMatchObject({ phase: "playing", deck });
+      const pool = new Set(deckPool(deck));
+      expect(v.board).toHaveLength(30);
+      expect(v.board.every((id) => pool.has(id))).toBe(true);
+      expect(pool.has(v.mySecret!)).toBe(true);
+    }
   });
 });
 
@@ -213,7 +234,8 @@ describe("robô de teste", () => {
     }
     await h.say(ana, { type: "ask", text: "É do tipo Fogo?" });
     vi.advanceTimersByTime(TIMING.BOT_THINK_MAX_MS);
-    expect(["yes", "no", "unsure"]).toContain(view(ana)!.questions.at(-1)!.answer);
+    // (look the question up: the robot may already have asked its own one within the same think window)
+    expect(["yes", "no", "unsure"]).toContain(view(ana)!.questions.find((q) => q.by === "Ana" && q.text === "É do tipo Fogo?")!.answer);
     expect(view(ana)!.mySecret).not.toBeNull();
     // the bot's secret stays on the server too (its id is on the public board, so look for it as a secret)
     const botSecret = ctlOf(h).state.round!.secrets[BOT_ID];
@@ -234,6 +256,92 @@ describe("robô de teste", () => {
     vi.useRealTimers();
     await new Promise((r) => setTimeout(r, 50));
     expect(history).toHaveLength(0);
+  });
+});
+
+describe("sala: cantos", () => {
+  it("reação vai pros outros (não volta pra quem mandou); emoji fora da lista é ignorado", async () => {
+    const h = await match(1);
+    const emoji = REACTION_EMOJIS[0];
+    const before = h.ana.sent.length;
+    await h.say(h.ana, { type: "emoji", emoji });
+    expect(h.bia.last<{ type: string }>("emoji")).toEqual({ type: "emoji", emoji, fromPlayerId: "Ana" });
+    expect(h.zed.last<{ type: string }>("emoji")).toEqual({ type: "emoji", emoji, fromPlayerId: "Ana" });
+    expect(h.ana.sent.length).toBe(before);
+    const biaBefore = h.bia.sent.length;
+    await h.say(h.ana, { type: "emoji", emoji: "<script>" });
+    expect(h.bia.sent.length).toBe(biaBefore);
+  });
+
+  it("no lobby quem cai tem 15 s pra voltar; depois sai da sala e o host passa pro outro", async () => {
+    vi.useFakeTimers();
+    const h = makeHarness(CaraRoom);
+    const ana = await h.connect("Ana");
+    const bia = await h.connect("Bia");
+    await h.say(ana, { type: "join", name: "Ana" });
+    await h.say(bia, { type: "join", name: "Bia" });
+    h.drop(ana);
+    expect(view(bia)!.players.find((p) => p.id === "Ana")!.connected).toBe(false);
+    vi.advanceTimersByTime(14_000);
+    expect(view(bia)!.players).toHaveLength(2);
+    vi.advanceTimersByTime(2_000);
+    expect(view(bia)!.players.map((p) => p.id)).toEqual(["Bia"]);
+    expect(view(bia)!.hostId).toBe("Bia");
+  });
+
+  it("quem volta dentro dos 15 s continua na sala (e continua host)", async () => {
+    vi.useFakeTimers();
+    const h = makeHarness(CaraRoom);
+    const ana = await h.connect("Ana");
+    const bia = await h.connect("Bia");
+    await h.say(ana, { type: "join", name: "Ana" });
+    await h.say(bia, { type: "join", name: "Bia" });
+    h.drop(ana);
+    vi.advanceTimersByTime(5_000);
+    const again = await h.connect("Ana");
+    await h.say(again, { type: "join", name: "Ana" });
+    vi.advanceTimersByTime(20_000);
+    expect(view(bia)!.players.map((p) => [p.id, p.connected])).toEqual([["Ana", true], ["Bia", true]]);
+    expect(view(bia)!.hostId).toBe("Ana");
+  });
+
+  it("o host sozinho com o robô cai no lobby: passados os 15 s a sala fica vazia (o robô não fica sozinho)", async () => {
+    vi.useFakeTimers();
+    const h = makeHarness(CaraRoom);
+    const ana = await h.connect("Ana");
+    await h.say(ana, { type: "join", name: "Ana" });
+    await h.say(ana, { type: "add_bot" });
+    h.drop(ana);
+    vi.advanceTimersByTime(16_000);
+    expect(ctlOf(h).state.players).toEqual([]);
+    const bia = await h.connect("Bia");
+    await h.say(bia, { type: "join", name: "Bia" });
+    expect(view(bia)!).toMatchObject({ hostId: "Bia", players: [{ id: "Bia" }] });
+  });
+
+  it("mensagens estranhas não derrubam a sala nem mudam o jogo", async () => {
+    const h = await match(1);
+    const st = ctlOf(h).state;
+    for (const junk of [
+      { type: "ask" },
+      { type: "ask", text: { evil: true } },
+      { type: "answer", answer: "talvez" },
+      { type: "guess", characterId: 42 },
+      { type: "flip", characterId: "p1", down: "yes" },
+      { type: "aloud", seen: "0" },
+      { type: "set_deck", deck: "../../etc" },
+      { type: "nao_existe" },
+      { nada: 1 },
+    ]) {
+      await h.say(h.ana, junk);
+    }
+    await h.server.onMessage!("isso não é json", h.ana as never);
+    expect(ctlOf(h).state.round).toEqual(st.round);
+    expect(ctlOf(h).state.turnId).toBe(st.turnId);
+    // and the room still works
+    const asker = st.turnId === "Ana" ? h.ana : h.bia;
+    await h.say(asker, { type: "ask", text: "É azul?" });
+    expect(ctlOf(h).state.step).toBe("answer");
   });
 });
 

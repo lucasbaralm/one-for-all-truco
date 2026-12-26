@@ -10,6 +10,8 @@ import { Check, Crown, Eye, HelpCircle, LogOut, SmilePlus, Volume2, VolumeX, Wif
 import { Button } from "@/components/ui/button";
 import { FeedHistoryButton, FeedList } from "@/components/feed/EventFeed";
 import { GameOverPanel } from "@/components/GameOverPanel";
+import { ChangeGameButton } from "@/components/rooms/RoomSwitch";
+import { RoomTitle } from "@/components/rooms/RoomTitle";
 import { PlayerAvatar } from "@/components/game/PlayerAvatar";
 import { ScoreDelta } from "@/components/game/ScoreDelta";
 import { letterPool } from "@/lib/adedonha/categories";
@@ -150,7 +152,7 @@ export default function AdedonhaGame({ session, onExit, title }: AdedonhaGamePro
             <LogOut className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sair</span>
           </Button>
           <span className="min-w-0 flex-1 truncate text-sm font-black tracking-wide text-white/90">
-            {title} <span className="hidden font-semibold text-white/50 sm:inline">· Adedonha (Stop)</span>
+            <RoomTitle title={title} /> <span className="hidden font-semibold text-white/50 sm:inline">· Adedonha (Stop)</span>
           </span>
           {session.status === "reconnecting" && (
             <span className="flex items-center gap-1 rounded-full bg-red-500/20 px-2 py-0.5 text-xs font-bold text-red-300">
@@ -163,6 +165,7 @@ export default function AdedonhaGame({ session, onExit, title }: AdedonhaGamePro
             </span>
           )}
           <div className="flex items-center gap-1">
+            <ChangeGameButton variant="header" />
             <FeedHistoryButton entries={session.feed} />
             {hasOtherHumans && !spectator && (
               <button onClick={() => setShowEmojis((v) => !v)} aria-label="Reações" className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/50 text-white hover:bg-black/70">

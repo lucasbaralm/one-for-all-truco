@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConnectionProblem } from "@/components/ConnectionProblem";
+import { RoomSwitch } from "@/components/rooms/RoomSwitch";
 import { useAuthUser } from "@/lib/supabase/useAuthUser";
 import type { PartyUser } from "@/lib/party/usePartyRoom";
 import { BOT_LEVEL_LABEL } from "@/lib/uno/labels";
@@ -57,7 +58,12 @@ function UnoOnline({ roomId, user, setup }: { roomId: string; user: PartyUser; s
     }
     return <Connecting text={`Conectando à sala ${roomId}...`} />;
   }
-  if (session.view.phase === "lobby") return <UnoLobbyRoom session={session} roomId={roomId} onExit={exit} />;
+  const withSwitch = (screen: ReactNode) => (
+    <RoomSwitch game="uno" me={session.me} view={session.view} send={session.send}>
+      {screen}
+    </RoomSwitch>
+  );
+  if (session.view.phase === "lobby") return withSwitch(<UnoLobbyRoom session={session} roomId={roomId} onExit={exit} />);
 
   // "Me against bots" is a room like the others, only the title changes.
   let title = `Sala ${roomId}`;
@@ -65,7 +71,7 @@ function UnoOnline({ roomId, user, setup }: { roomId: string; user: PartyUser; s
     const bots = session.view.players.filter((p) => p.bot);
     title = `Contra ${bots.length} ${bots.length === 1 ? "bot" : "bots"} · ${BOT_LEVEL_LABEL[bots[0].bot!]}`;
   }
-  return <UnoGame session={session} onExit={exit} title={title} />;
+  return withSwitch(<UnoGame session={session} onExit={exit} title={title} />);
 }
 
 export default function UnoRoom({ roomId, setup }: { roomId: string; setup?: BotsSetup }) {

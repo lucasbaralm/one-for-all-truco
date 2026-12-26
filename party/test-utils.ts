@@ -1,4 +1,7 @@
 import { vi } from "vitest";
+import type { Game } from "../src/lib/games";
+import type { RoomEntry } from "../src/lib/rooms";
+import type { TravelGroup } from "./room-link";
 import type { Conn, ConnContext, RoomHandler, RoomPort } from "./room-types";
 
 // Utilities for the room server tests: a "fake" room (only what
@@ -27,23 +30,46 @@ export class FakeConn {
 
 export function makeHarness<R extends RoomHandler>(
   RoomClass: new (room: RoomPort) => R,
-  { env = {}, storage: initialStorage }: { env?: Record<string, string>; storage?: Record<string, unknown> } = {}
+  {
+    env = {},
+    storage: initialStorage,
+    game = "ludo",
+    id = "ABCD",
+    sendGroup = async () => true,
+  }: {
+    env?: Record<string, string>;
+    storage?: Record<string, unknown>;
+    /** Which game the room says it is, and its code. */
+    game?: Game;
+    id?: string;
+    /** The rooms of the other games (default: every one accepts the group). */
+    sendGroup?: RoomPort["sendGroup"];
+  } = {}
 ) {
   const conns = new Map<string, FakeConn>();
   const store = new Map<string, unknown>(Object.entries(initialStorage ?? {}));
-  const room = {
-    id: "ABCD",
+  /** Groups this room sent away, and everything it told the room list. */
+  const sentGroups: { game: Game; room: string; group: TravelGroup }[] = [];
+  const published: (RoomEntry | null)[] = [];
+  const room: RoomPort = {
+    id,
+    game,
     env: { SUPABASE_URL: "http://supabase.test", SUPABASE_ANON_KEY: "anon", ...env },
     storage: {
-      get: async (k: string) => store.get(k),
+      get: async <T,>(k: string) => store.get(k) as T | undefined,
       put: async (k: string, v: unknown) => void store.set(k, v),
     },
     broadcast: (msg: string, without: string[] = []) => {
       for (const c of conns.values()) if (!without.includes(c.id)) c.send(msg);
     },
-    getConnections: () => conns.values(),
+    getConnections: <S,>() => conns.values() as unknown as Iterable<Conn<S>>,
+    sendGroup: async (to, code, group) => {
+      sentGroups.push({ game: to, room: code, group });
+      return sendGroup(to, code, group);
+    },
+    publish: (entry) => void published.push(entry),
   };
-  const server = new RoomClass(room as unknown as RoomPort);
+  const server = new RoomClass(room);
   const connect = async (name: string, token = `user:${name}`, claimed = name) => {
     const conn = new FakeConn(`c-${name}-${conns.size}`);
     conns.set(conn.id, conn);
@@ -56,7 +82,7 @@ export function makeHarness<R extends RoomHandler>(
     conns.delete(conn.id);
     server.onClose!(conn as unknown as Conn);
   };
-  return { server, conns, store, connect, say, drop };
+  return { server, conns, store, connect, say, drop, sentGroups, published };
 }
 
 export interface SupabaseStubOptions {

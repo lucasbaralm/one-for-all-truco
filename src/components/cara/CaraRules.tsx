@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { motion } from "framer-motion";
 
 const RULES: { icon: string; title: string; text: string }[] = [
-  { icon: "🃏", title: "O tabuleiro", text: "A cada rodada saem 30 personagens sorteados do baralho escolhido (Pokémon: qualquer um dos 1025; Anime: Arcane, Chainsaw Man, X-Men '97, Frieren, Aranhaverso, Fionna e Cake e JoJo). Os dois jogadores veem o MESMO tabuleiro." },
+  { icon: "🃏", title: "O tabuleiro", text: "A cada rodada saem 30 personagens sorteados do baralho escolhido (Pokémon: qualquer um dos 1025; Anime: Arcane, Chainsaw Man, X-Men '97, Frieren, Aranhaverso, Fionna e Cake e JoJo; ou um baralho só de JoJo, Hora de Aventura, Arcane ou X-Men, onde o selo da carta diz a parte, a cidade ou o lado). Os dois jogadores veem o MESMO tabuleiro." },
   { icon: "🤫", title: "Seu personagem", text: "Cada um recebe um personagem secreto do tabuleiro, diferente do outro. O objetivo é descobrir o do adversário antes que ele descubra o seu." },
   { icon: "❓", title: "Perguntar", text: "Na sua vez, escreva uma pergunta de sim ou não (\"É do tipo Fogo?\", \"Usa óculos?\"). O outro responde Sim, Não ou Não sei, e aí a vez passa pra ele." },
   { icon: "🔁", title: "Sim, pergunta de novo", text: "Variação que o host liga na sala (\"Depois de um Sim\"): quem ouvir Sim continua com a vez e pode perguntar de novo ou chutar. Não e Não sei passam a vez como sempre." },

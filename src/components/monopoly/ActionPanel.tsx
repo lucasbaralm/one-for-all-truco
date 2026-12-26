@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactNode, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { Gavel, Handshake, Landmark, Loader2, Lock, ScrollText, Skull, Dices } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getEdition } from "@/lib/monopoly/editions";
@@ -295,11 +295,11 @@ export function ActionPanel({
         </span>
       </div>
 
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={`${view.step}-${current?.id}-${view.auction?.bidder ?? ""}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-          {body}
-        </motion.div>
-      </AnimatePresence>
+      {/* No exit animation on purpose: with <AnimatePresence mode="wait">, a step that changed again before the old one
+          had faded out could leave the old panel there for good, and the player without the button to roll. */}
+      <motion.div key={`${view.step}-${current?.id}-${view.auction?.bidder ?? ""}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.15 }}>
+        {body}
+      </motion.div>
 
       {tradeWith && (
         <div className="space-y-1.5 rounded-xl border border-sky-300/40 bg-sky-400/10 p-2 text-sm text-sky-100" data-mono-trade-waiting="">

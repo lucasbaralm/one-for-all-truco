@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Bot, Check, Copy, Crown, Eye, LogOut, Play, Plus, UserX, WifiOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlayerAvatar } from "@/components/game/PlayerAvatar";
+import { ChangeGameButton } from "@/components/rooms/RoomSwitch";
 import { BotLevel, MAX_PLAYERS, MIN_PLAYERS } from "@/lib/uno/engine";
 import { BOT_LEVEL_LABEL } from "@/lib/uno/labels";
 import { UnoRulesList } from "./UnoRules";
@@ -71,6 +72,7 @@ export default function UnoLobbyRoom({ session, roomId, onExit }: { session: Uno
             </AnimatePresence>
             {copied ? "Copiado!" : "Copiar link"}
           </Button>
+          <ChangeGameButton variant="lobby" />
           <Button onClick={onExit} variant="ghost" size="sm" className="gap-1.5 text-zinc-400">
             <LogOut className="h-3.5 w-3.5" /> Sair
           </Button>

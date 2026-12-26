@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConnectionProblem } from "@/components/ConnectionProblem";
+import { RoomSwitch } from "@/components/rooms/RoomSwitch";
 import { useAuthUser } from "@/lib/supabase/useAuthUser";
 import type { PartyUser } from "@/lib/party/usePartyRoom";
 import AdedonhaGame from "./AdedonhaGame";
@@ -55,8 +56,13 @@ function AdedonhaOnline({ roomId, user }: { roomId: string; user: PartyUser }) {
     }
     return <Connecting text={`Conectando à sala ${roomId}...`} />;
   }
-  if (session.view.phase === "lobby") return <AdedonhaLobbyRoom session={session} roomId={roomId} onExit={exit} />;
-  return <AdedonhaGame session={session} onExit={exit} title={`Sala ${roomId}`} />;
+  const withSwitch = (screen: ReactNode) => (
+    <RoomSwitch game="adedonha" me={session.me} view={session.view} send={session.send}>
+      {screen}
+    </RoomSwitch>
+  );
+  if (session.view.phase === "lobby") return withSwitch(<AdedonhaLobbyRoom session={session} roomId={roomId} onExit={exit} />);
+  return withSwitch(<AdedonhaGame session={session} onExit={exit} title={`Sala ${roomId}`} />);
 }
 
 export default function AdedonhaRoom({ roomId }: { roomId: string }) {

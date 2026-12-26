@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Bot, Check, Copy, Crown, Eye, LogOut, Play, Plus, UserX, WifiOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlayerAvatar } from "@/components/game/PlayerAvatar";
+import { ChangeGameButton } from "@/components/rooms/RoomSwitch";
 import { getEdition } from "@/lib/monopoly/editions";
 import { BotLevel, LIMIT_OPTIONS, MAX_PLAYERS, MIN_PLAYERS } from "@/lib/monopoly/engine";
 import { BOT_LEVEL_LABEL, limitLabel, money } from "@/lib/monopoly/labels";
@@ -74,6 +75,7 @@ export default function MonopolyLobbyRoom({ session, roomId, onExit }: { session
             </AnimatePresence>
             {copied ? "Copiado!" : "Copiar link"}
           </Button>
+          <ChangeGameButton variant="lobby" />
           <Button onClick={onExit} variant="ghost" size="sm" className="gap-1.5 text-zinc-400" data-mono-lobby-exit="">
             <LogOut className="h-3.5 w-3.5" /> Sair
           </Button>

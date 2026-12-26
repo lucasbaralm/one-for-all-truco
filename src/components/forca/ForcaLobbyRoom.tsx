@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, Copy, Crown, Eye, LogOut, Play, UserX, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlayerAvatar } from "@/components/game/PlayerAvatar";
+import { ChangeGameButton } from "@/components/rooms/RoomSwitch";
 import { MAX_PLAYERS, MIN_PLAYERS, ROUND_CHOICES } from "@/lib/forca/engine";
 import { ROUNDS_LABEL } from "@/lib/forca/labels";
 import { ForcaRulesList } from "./ForcaRules";
@@ -50,6 +51,7 @@ export default function ForcaLobbyRoom({ session, roomId, onExit }: { session: F
             </AnimatePresence>
             {copied ? "Copiado!" : "Copiar link"}
           </Button>
+          <ChangeGameButton variant="lobby" />
           <Button onClick={onExit} variant="ghost" size="sm" className="gap-1.5 text-zinc-400">
             <LogOut className="h-3.5 w-3.5" /> Sair
           </Button>

@@ -16,6 +16,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawn, execSync } = require("node:child_process");
 const { createHmac } = require("node:crypto");
+const { AsyncLocalStorage } = require("node:async_hooks");
 
 const ROOT = path.resolve(__dirname, "..");
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -32,19 +33,33 @@ const GATE_COOKIE_VALUE = createHmac("sha256", GATE_PASSWORD).update("fodinha-ga
 
 // ── test results ────────────────────────────────────────────────────────────
 const results = { pass: 0, fail: 0, failures: [] };
-let currentSuite = "";
+// With several suites at the same time (LANES, see run.cjs) each one keeps its own section name and its own lines, which
+// are printed together when it ends.
+const lane = new AsyncLocalStorage();
+const alone = { suite: "", lines: null };
+const here = () => lane.getStore() || alone;
+function say(line) {
+  const { lines } = here();
+  if (lines) lines.push(line);
+  else console.log(line);
+}
+/** Runs a suite with its output held back until it finishes. */
+function buffered(fn) {
+  const store = { suite: "", lines: [] };
+  return lane.run(store, fn).finally(() => console.log(store.lines.join("\n")));
+}
 function suite(name) {
-  currentSuite = name;
-  console.log(`\n━━ ${name}`);
+  here().suite = name;
+  say(`\n━━ ${name}`);
 }
 function check(name, cond, detail) {
   if (cond) {
     results.pass++;
-    console.log(`  ✓ ${name}`);
+    say(`  ✓ ${name}`);
   } else {
     results.fail++;
-    results.failures.push(`[${currentSuite}] ${name}${detail !== undefined ? ` — ${typeof detail === "string" ? detail : JSON.stringify(detail)}` : ""}`);
-    console.log(`  ✗ ${name}${detail !== undefined ? `\n      ${typeof detail === "string" ? detail : JSON.stringify(detail)}` : ""}`);
+    results.failures.push(`[${here().suite}] ${name}${detail !== undefined ? ` — ${typeof detail === "string" ? detail : JSON.stringify(detail)}` : ""}`);
+    say(`  ✗ ${name}${detail !== undefined ? `\n      ${typeof detail === "string" ? detail : JSON.stringify(detail)}` : ""}`);
   }
   return !!cond;
 }
@@ -359,6 +374,6 @@ async function shot(page, file, opts = {}) {
 }
 
 module.exports = {
-  ROOT, BASE, PORTS, SUPABASE_URL, SERVICE_KEY, GATE_PASSWORD, GATE_COOKIE_VALUE, sleep, suite, check, summary, results,
+  ROOT, BASE, PORTS, SUPABASE_URL, SERVICE_KEY, GATE_PASSWORD, GATE_COOKIE_VALUE, sleep, suite, check, say, buffered, summary, results,
   startStack, launchBrowser, newUser, peek, rawPlayer, waitFor, waitSel, clickSel, domClick, text, exists, shot, sessionJson,
 };

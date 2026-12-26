@@ -12,6 +12,8 @@ declare namespace Cloudflare {
     Domino: DurableObjectNamespace;
     Adedonha: DurableObjectNamespace;
     Cara: DurableObjectNamespace;
+    // Not a game: the live list of rooms (worker/directory.ts).
+    Directory: DurableObjectNamespace<import("./directory").Directory>;
     SUPABASE_URL: string;
     SUPABASE_ANON_KEY: string;
     // Optional: lets the Worker restore a paused Supabase project (party/supabaseWake.ts). A personal access token
