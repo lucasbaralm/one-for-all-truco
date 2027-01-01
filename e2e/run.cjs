@@ -7,7 +7,7 @@
 //   ATTACH=1 node e2e/run.cjs damas  # uses the stack that `node e2e/stack.cjs` left running (nothing is killed at the end)
 //   LANES=3 node e2e/run.cjs         # three suites at a time on the same stack (needs about 1 GB of free memory each)
 //
-// Suites: menu · server · errors · solo-{monopoly,banco} · multi-{monopoly,banco} · build-{monopoly,banco} · layout-{monopoly,banco} · domino · adedonha · cara · cara-edge · rabisco · conchavo · memoria · damas · minas · vinteum · botao · sinuca · minigolfe · trivia · rooms · security
+// Suites: outside · menu · server · errors · solo-{monopoly,banco} · multi-{monopoly,banco} · build-{monopoly,banco} · layout-{monopoly,banco} · domino · adedonha · cara · cara-edge · rabisco · conchavo · memoria · damas · minas · vinteum · botao · sinuca · minigolfe · trivia · rooms · security
 // (shortcuts: `solo`, `multi`, `build` and `layout` = both editions)
 // Variables: SPEED (divides the bots' waits on the server, default 8) · NO_NEXT=1 (doesn't bring up Next; `server` only)
 // Everything (server, Next, Chrome) comes up and goes down on its own; screenshots go to e2e/out/.
@@ -15,6 +15,7 @@
 const kit = require("./kit.cjs");
 
 const SUITES = {
+  outside: (ctx) => require("./suites/outside.cjs")(ctx),
   menu: (ctx) => require("./suites/menu.cjs")(ctx),
   server: (ctx) => require("./suites/server.cjs")(ctx),
   "solo-monopoly": (ctx) => require("./suites/solo.cjs")(ctx, "monopoly"),
@@ -98,6 +99,8 @@ const GROUPS = { solo: ["solo-monopoly", "solo-banco"], multi: ["multi-monopoly"
         })
       );
     }
+    kit.suite("Nada de outros sites (depois de todas as suítes)");
+    kit.check("nenhuma tela pediu arquivo a outro site", kit.outside.size === 0, [...kit.outside].slice(0, 5));
     // The fake Supabase behaves like the locked-down database: after ALL suites, nothing may have been refused.
     kit.suite("Banco trancado (depois de todas as suítes)");
     const sec = stack.mock.security;

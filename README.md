@@ -417,6 +417,7 @@ node e2e/stack.cjs                     # only brings up the stack (to open the g
 
 | Suite | What it proves |
 | --- | --- |
+| `outside` | opens the menu, the page of every game and a room of every game with other sites out of reach: nothing is asked of them, no broken picture, and the font opens |
 | `menu` | the menu has the 21 games; each edition's lobby (bots, difficulty, length, create/join by code, rules); the 23-theme picker changes the background and remembers the choice |
 | `server` | raw WebSocket: login (4001), the two editions kept separate, permissions (host, turn, step), junk input, kicking, spectator and a **marathon** of 6 rooms playing whole matches without a single rejected action |
 | `solo-*` | one person playing THROUGH THE SCREEN against bots from the first move to the end and the rematch; the screen agrees with the server (money, pieces, owners, houses, dice, turn) at every check; history recorded |
@@ -537,7 +538,7 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The font is [Nunito](https://github.com/googlefonts/nunito) (SIL Open Font License), kept in `src/app/fonts/` and loaded with `next/font/local`. Nothing the games show comes from another site, neither on a deploy nor while loading: pictures, fonts and sounds live in this repo.
 
 ## Learn More
 

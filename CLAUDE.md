@@ -199,6 +199,13 @@ player and of a spectator. Reveal it in `toView` only when the phase allows (rou
   created. Screenshots go to `e2e/out/`. Leaving a page with `goto("about:blank")` may put it in Chrome's back/forward cache (its JS heap
   survives a `goBack()`); the screen follows the server a few ms after a `peek` sees a change, so wait on the screen too.
 
+## No files from other sites
+
+The games must not depend on another site for a file (picture, font, sound, script), neither on a deploy nor while loading: put it in the
+repo (`public/`, or `src/app/fonts/` with `next/font/local`; never `next/font/google`, whose download once failed a production build).
+`src/lib/outside.test.ts` refuses outside addresses in `src/` and `public/`; the E2E browsers cannot reach other sites, and every run fails
+if a page asked for one. Allowed: the site's own services (Supabase for login and profile photos, the room server, STUN/TURN for calls).
+
 ## Style
 
 - Player-facing text in Brazilian Portuguese; code comments, README and this file in English.

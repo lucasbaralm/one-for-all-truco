@@ -275,6 +275,8 @@ async function launchBrowser(extraArgs = []) {
       "--no-sandbox", "--disable-gpu", "--autoplay-policy=no-user-gesture-required",
       "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
       "--disable-features=CalculateNativeWinOcclusion",
+      // No way out to other sites: a game that needs one breaks here, not when that site is down.
+      "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE 127.0.0.1",
       ...extraArgs,
     ],
     defaultViewport: { width: 1536, height: 730 },
@@ -290,6 +292,18 @@ const sessionJson = (name) =>
     refresh_token: "x",
     user: { id: `id-${name}`, aud: "authenticated", role: "authenticated", email: `${name}@test.dev`, user_metadata: { username: name } },
   });
+
+/** Every address on another site that a person's page asked for (address → section). run.cjs wants it empty at the end. */
+const outside = new Map();
+function watchOutside(page) {
+  const { suite: where } = here();
+  page.on("request", (r) => {
+    const url = r.url();
+    if (!/^(https?|wss?):/.test(url)) return;
+    const { hostname, origin, pathname } = new URL(url);
+    if (hostname !== "localhost" && hostname !== "127.0.0.1") outside.set(origin + pathname, where);
+  });
+}
 
 /**
  * A logged-in person (fake session). Each person gets their OWN Chrome (their own window, clean profile): in a tab that is not
@@ -311,6 +325,7 @@ async function newUser(browser, name, { viewport, token, shared } = {}) {
     } catch {}
   }, "sb-localhost-auth-token", json);
   const errors = [];
+  watchOutside(page);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text());
@@ -401,6 +416,7 @@ async function shot(page, file, opts = {}) {
 }
 
 module.exports = {
+  outside,
   ROOT, BASE, PORTS, SUPABASE_URL, SERVICE_KEY, GATE_PASSWORD, GATE_COOKIE_VALUE, sleep, suite, check, say, buffered, summary, results,
   startStack, attachStack, launchBrowser, newUser, peek, rawPlayer, waitFor, waitSel, clickSel, domClick, text, exists, shot, sessionJson,
 };
