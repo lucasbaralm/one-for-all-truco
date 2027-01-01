@@ -60,3 +60,16 @@ export function freeSeatKey(state: SeatedState, me: string, max: number | null):
   if (ids.includes(me) || (max !== null && ids.length >= max)) return null;
   return `${String(state.gameNumber ?? 0)}:${ids.join(",")}`;
 }
+
+/** How long a join may go unanswered before the client connects again. */
+export const JOIN_ANSWER_MS = 5000;
+/** Times in a row: after that something else is wrong, and trying forever would only hide it. */
+export const JOIN_RETRIES = 3;
+
+/**
+ * Every join gets an answer: a state with me in it, or an error (room full, match on). A lobby with a free seat and
+ * without me, and no error, means the request got lost on the way (the room restarted at that very moment).
+ */
+export function joinWasLost(state: SeatedState | null, me: string, max: number | null, refused: boolean): boolean {
+  return state !== null && !refused && freeSeatKey(state, me, max) !== null;
+}

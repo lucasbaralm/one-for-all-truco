@@ -8,7 +8,7 @@ import type { MoveFailedMessage, RoomMovedMessage } from "@/lib/party-codes";
 import { supabase } from "@/lib/supabase/client";
 import { partyHost } from "@/lib/services";
 import { moveNotice } from "./moveNotice";
-import { RoomStatus, freeSeatKey, statusAfterClose, statusAfterOpen } from "./roomRules";
+import { JOIN_ANSWER_MS, JOIN_RETRIES, RoomStatus, freeSeatKey, joinWasLost, statusAfterClose, statusAfterOpen } from "./roomRules";
 
 export type { RoomStatus };
 
@@ -59,6 +59,11 @@ export function usePartyRoom<M extends { type: string }>({
   const justOpened = useRef(false);
   /** Leaving for good, or already on the way to another room: nothing asks for a seat again. */
   const leaving = useRef(false);
+  /** What came back since the last join: a request that gets no answer at all is made again on a new connection. */
+  const answer = useRef<{ state: object | null; refused: boolean }>({ state: null, refused: false });
+  const answerTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lostJoins = useRef(0);
+  useEffect(() => () => clearTimeout(answerTimer.current), []);
   const userRef = useRef(user);
   const handlerRef = useRef(onMessage);
   useEffect(() => {
@@ -67,7 +72,21 @@ export function usePartyRoom<M extends { type: string }>({
   }, [user, onMessage]);
 
   const maxSeats = GAMES[gameOfParty(party) ?? "fodinha"].max;
-  const join = () => socket.send(JSON.stringify({ type: "join", name: userRef.current.name, avatarUrl: userRef.current.avatarUrl }));
+  const join = () => {
+    socket.send(JSON.stringify({ type: "join", name: userRef.current.name, avatarUrl: userRef.current.avatarUrl }));
+    answer.current.refused = false;
+    clearTimeout(answerTimer.current);
+    answerTimer.current = setTimeout(() => {
+      const { state, refused } = answer.current;
+      if (leaving.current || !joinWasLost(state, userRef.current.name, maxSeats, refused)) {
+        lostJoins.current = 0;
+        return;
+      }
+      if (++lostJoins.current > JOIN_RETRIES) return;
+      console.warn("room: the request for a seat got no answer, connecting again");
+      socket.reconnect();
+    }, JOIN_ANSWER_MS);
+  };
 
   /** The host changed the game: the whole group is in another room now, go after it (the old one leaves the history). */
   const follow = (message: RoomMovedMessage) => {
@@ -106,9 +125,11 @@ export function usePartyRoom<M extends { type: string }>({
       leaving.current = false;
       seatAsked.current = null;
       justOpened.current = true;
+      answer.current.state = null;
       join();
     },
     onClose: (event) => {
+      clearTimeout(answerTimer.current);
       const { status: next, stopRetrying } = statusAfterClose(event.code);
       setStatus(next);
       if (stopRetrying) socket.close();
@@ -128,9 +149,11 @@ export function usePartyRoom<M extends { type: string }>({
         moveNotice.show({ kind: "failed", error: (message as unknown as MoveFailedMessage).error });
         return;
       }
+      if (message.type === "error") answer.current.refused = true;
       if (message.type === "state") {
         setStatus("open");
-        askForFreeSeat((message as unknown as { state: object }).state);
+        answer.current.state = (message as unknown as { state: object }).state;
+        askForFreeSeat(answer.current.state);
       }
       handlerRef.current(message, (m) => socket.send(JSON.stringify(m)));
     },
