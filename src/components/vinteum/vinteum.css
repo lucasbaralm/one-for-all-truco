@@ -1,0 +1,540 @@
+/* The 21 table: a felt with a wooden rim and little party flags on top. It measures the stage (container `kit`): house, the
+   others and me, one under the other; on a wide stage my cards and my buttons sit side by side. */
+.v21-table {
+  --v21-gap: 0.4rem;
+  --v21-house-card: min(17cqh, 30cqw, 9.5rem);
+  --v21-my-card: min(20cqh, 36cqw, 11.5rem);
+  --v21-seat-card: min(8.5cqh, 14.5cqw, 5rem);
+  --v21-chip: min(11.8cqw, 3rem);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: var(--v21-gap);
+  padding: 1rem 0.6rem 0.6rem;
+  overflow: hidden;
+  border: 0.4rem solid #6b3f1d;
+  border-radius: 1.6rem;
+  background: radial-gradient(ellipse at 50% 30%, #15695c, #0b4640 60%, #07322f);
+  box-shadow: inset 0 0 0 2px #e0b25a, inset 0 0 2.5rem rgb(0 0 0 / 0.45);
+  color: #fdf6e3;
+}
+.v21-flags {
+  position: absolute;
+  inset: 2px 0.6rem auto;
+  height: 0.8rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='13' viewBox='0 0 96 13'%3E%3Cpath d='M0 1h96' stroke='%23fdf6e3' stroke-opacity='.5'/%3E%3Cpath d='M4 1h14v11l-7-4-7 4z' fill='%23f08c6c'/%3E%3Cpath d='M28 1h14v11l-7-4-7 4z' fill='%23f2c14e'/%3E%3Cpath d='M52 1h14v11l-7-4-7 4z' fill='%2374c0fc'/%3E%3Cpath d='M76 1h14v11l-7-4-7 4z' fill='%23b197fc'/%3E%3C/svg%3E") center / auto 100% repeat-x;
+}
+
+/* cards */
+.v21-hand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+/* Every card but the last gives up its width first, so a long hand overlaps instead of growing. */
+.v21-place {
+  min-width: 0;
+  flex: 0 1 calc(var(--v21-card) * 0.77);
+}
+.v21-place:last-child {
+  flex: none;
+}
+.v21-card,
+.v21-slot {
+  flex: none;
+  height: var(--v21-card);
+  aspect-ratio: 60 / 84;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35));
+}
+.v21-slot + .v21-slot {
+  margin-left: calc(var(--v21-card) * 0.06);
+}
+.v21-slot {
+  border: 2px dashed rgb(253 246 227 / 0.3);
+  border-radius: 10%;
+}
+.v21-total {
+  flex: none;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: #fdf6e3;
+  color: #1c1917;
+  font-size: 0.8rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.v21-total-big {
+  padding: 0.15rem 0.8rem;
+  font-size: 1.25rem;
+}
+.v21-total.v21-over {
+  background: #c92a2a;
+  color: #fff;
+}
+
+/* the house */
+.v21-house {
+  --v21-card: var(--v21-house-card);
+  display: grid;
+  /* the name and the total keep their place: a long hand overlaps its cards instead of pushing them out */
+  grid-template-columns: minmax(4.2rem, 1fr) minmax(0, auto) minmax(4.2rem, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+}
+.v21-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+  text-align: right;
+}
+.v21-label strong {
+  font-size: 1rem;
+  font-weight: 900;
+}
+.v21-label span {
+  font-size: 0.7rem;
+  opacity: 0.75;
+}
+.v21-label-end {
+  align-items: flex-start;
+}
+.v21-round {
+  position: absolute;
+  top: 1.1rem;
+  left: 0.9rem;
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+.v21-feed {
+  display: none;
+}
+
+/* the others */
+.v21-seats {
+  --v21-card: var(--v21-seat-card);
+  display: flex;
+  min-height: 0;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--v21-gap);
+}
+.v21-seat {
+  position: relative;
+  display: flex;
+  width: min(calc((100% - 2 * var(--v21-gap)) / 3), 15rem);
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.3rem 0.4rem;
+  border-radius: 0.8rem;
+  border: 0 solid;
+  border-top-width: 3px;
+  background: rgb(0 0 0 / 0.32);
+}
+.v21-seats[data-count="1"] .v21-seat,
+.v21-seats[data-count="2"] .v21-seat {
+  width: min(calc((100% - var(--v21-gap)) / 2), 15rem);
+}
+.v21-out {
+  opacity: 0.55;
+}
+.v21-who {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.v21-avatar {
+  width: 1.1rem;
+  height: 1.1rem;
+  font-size: 0.6rem;
+}
+.v21-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.v21-seatchips {
+  color: #f2c14e;
+  font-variant-numeric: tabular-nums;
+}
+.v21-seathand {
+  --v21-chip: calc(var(--v21-card) * 0.8);
+  display: flex;
+  height: var(--v21-card);
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+}
+.v21-seathand .v21-total {
+  padding-inline: 0.35rem;
+  font-size: 0.7rem;
+}
+.v21-note-pill {
+  overflow: hidden;
+  border-radius: 999px;
+  padding: 0 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.45;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.v21-wait {
+  color: #f2c14e;
+}
+.v21-set,
+.v21-off {
+  color: #d6e4df;
+}
+.v21-note-pill.v21-good {
+  background: #2b8a3e;
+}
+.v21-note-pill.v21-bad {
+  background: #a61e1e;
+}
+.v21-note-pill.v21-even {
+  background: #495057;
+}
+
+/* me */
+.v21-me {
+  --v21-card: var(--v21-my-card);
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  border-radius: 1.1rem;
+  background: rgb(0 0 0 / 0.28);
+}
+.v21-mine {
+  display: flex;
+  min-width: 0;
+  height: var(--v21-card);
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+}
+/* choosing the bet: the chips need the room, and there are no cards yet */
+.v21-mine:has(.v21-hint) {
+  height: auto;
+}
+.v21-panel {
+  display: flex;
+  width: min(100%, 36rem);
+  min-width: 0;
+  align-self: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.v21-purse {
+  font-size: 0.85rem;
+  text-align: center;
+}
+.v21-purse b {
+  color: #f2c14e;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+.v21-note {
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  opacity: 0.9;
+}
+.v21-watching {
+  align-items: center;
+}
+.v21-watching .v21-clock {
+  width: min(100%, 22rem);
+}
+.v21-result {
+  border-radius: 0.8rem;
+  padding: 0.5rem;
+  background: rgb(0 0 0 / 0.25);
+  font-size: 1.15rem;
+  font-weight: 900;
+  text-align: center;
+}
+.v21-result.v21-good {
+  background: #2b8a3e;
+}
+.v21-result.v21-bad {
+  background: #a61e1e;
+}
+.v21-result.v21-even {
+  background: #495057;
+}
+.v21-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.v21-chips {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: min(1.3cqw, 0.5rem);
+}
+.v21-chips > button:not(.v21-btn) {
+  border-radius: 999px;
+  transition: transform 0.12s, opacity 0.12s;
+}
+.v21-chips > button:not(.v21-btn):not(:disabled):hover {
+  transform: translateY(-3px);
+}
+.v21-chips > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+.v21-moves {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.v21-moves > .v21-btn {
+  padding-inline: 0.3rem;
+}
+.v21-btn {
+  min-height: 2.9rem;
+  border-radius: 0.8rem;
+  padding: 0.2rem 0.6rem;
+  background: rgb(253 246 227 / 0.16);
+  color: #fdf6e3;
+  font-weight: 800;
+  line-height: 1.1;
+  transition: filter 0.12s, opacity 0.12s;
+}
+.v21-btn small {
+  font-size: 0.75em;
+  opacity: 0.8;
+}
+.v21-btn:not(:disabled):hover {
+  filter: brightness(1.15);
+}
+.v21-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.v21-btn:focus-visible,
+.v21-chips > button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.v21-small {
+  min-height: 2.5rem;
+  padding-inline: min(1.8cqw, 0.6rem);
+  font-size: 0.8rem;
+}
+.v21-main {
+  background: #f2c14e;
+  color: #1c1917;
+}
+.v21-stop {
+  background: #e8e2d0;
+  color: #1c1917;
+}
+
+/* chips */
+.v21-chip {
+  display: grid;
+  width: var(--v21-chip);
+  height: var(--v21-chip);
+  place-items: center;
+  border-radius: 999px;
+  background: repeating-conic-gradient(from 11.25deg, #fdf6e3 0 22.5deg, var(--v21-color) 22.5deg 45deg);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+.v21-chip > span {
+  display: grid;
+  width: 74%;
+  height: 74%;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--v21-color);
+  box-shadow: 0 0 0 1.5px #fdf6e3;
+  color: #fff;
+  font-size: calc(var(--v21-chip) * 0.34);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.v21-spot {
+  --v21-chip: min(calc(var(--v21-card) * 0.42), 3rem);
+  flex: none;
+  text-align: center;
+}
+.v21-spot p {
+  margin-top: 0.15rem;
+  color: #f2c14e;
+  font-size: 0.85rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.v21-pile {
+  position: relative;
+  width: var(--v21-chip);
+  height: calc(var(--v21-chip) * 1.6);
+}
+.v21-pile > span {
+  position: absolute;
+  left: 0;
+}
+
+/* a small phone: two rows of people still have to fit between the house and me */
+@container kit (max-aspect-ratio: 13/10) and (max-height: 620px) {
+  .v21-table {
+    --v21-house-card: 14cqh;
+    --v21-my-card: 18cqh;
+    --v21-seat-card: 7.5cqh;
+    padding-bottom: 0.4rem;
+  }
+  .v21-me {
+    gap: 0.3rem;
+    padding-block: 0.35rem;
+  }
+  .v21-moves {
+    font-size: 0.92rem;
+  }
+}
+
+/* a wide stage: my cards on the left, my buttons on the right, everybody else in one row */
+@container kit (min-aspect-ratio: 13/10) {
+  .v21-table {
+    --v21-house-card: min(22cqh, 9rem);
+    --v21-my-card: min(27cqh, 11rem);
+    --v21-seat-card: min(13cqh, 5.4rem);
+    --v21-chip: min(9.5cqh, 3.6rem);
+    --v21-gap: 0.6rem;
+    padding: 1.1rem 1.2rem 0.8rem;
+  }
+  .v21-seat {
+    width: min(calc((100% - 5 * var(--v21-gap)) / 6), 13rem);
+  }
+  .v21-seats[data-count="1"] .v21-seat,
+  .v21-seats[data-count="2"] .v21-seat {
+    width: 15rem;
+  }
+  .v21-seats[data-count="3"] .v21-seat,
+  .v21-seats[data-count="4"] .v21-seat,
+  .v21-seats[data-count="5"] .v21-seat {
+    width: min(calc((100% - 4 * var(--v21-gap)) / 5), 15rem);
+  }
+  .v21-me:not(.v21-watching) {
+    display: grid;
+    width: min(100%, 60rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    justify-self: center;
+    gap: 1.2rem;
+    padding: 0.6rem 1.2rem;
+  }
+  .v21-round {
+    left: 1.3rem;
+    font-size: 0.9rem;
+  }
+  .v21-total-big {
+    font-size: 1.5rem;
+  }
+  .v21-who {
+    font-size: 0.82rem;
+  }
+  .v21-note-pill {
+    font-size: 0.75rem;
+  }
+}
+@container kit (min-aspect-ratio: 13/10) and (min-width: 1050px) {
+  .v21-feed {
+    position: absolute;
+    top: 1.2rem;
+    right: 1.2rem;
+    display: block;
+    width: 17rem;
+    max-height: 7rem;
+    overflow: hidden;
+  }
+}
+
+/* a phone lying down: the house on the left of the others, everything tighter */
+@container kit (min-aspect-ratio: 13/10) and (max-height: 330px) {
+  .v21-table {
+    --v21-house-card: min(30cqh, 5rem);
+    --v21-my-card: min(38cqh, 6.5rem);
+    --v21-seat-card: min(15cqh, 2.6rem);
+    --v21-chip: min(14cqh, 2.2rem);
+    --v21-gap: 0.3rem;
+    grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr);
+    padding: 0.7rem 0.5rem 0.3rem;
+  }
+  .v21-flags {
+    height: 0.6rem;
+  }
+  .v21-round,
+  .v21-label span {
+    display: none;
+  }
+  .v21-house {
+    grid-template-columns: auto auto;
+    gap: 0.1rem 0.4rem;
+    align-content: center;
+    min-width: 9rem;
+  }
+  .v21-house .v21-hand {
+    grid-row: 1 / 3;
+    max-width: 8.5rem;
+  }
+  .v21-label {
+    grid-column: 2;
+    align-items: flex-start;
+  }
+  .v21-label strong {
+    font-size: 0.8rem;
+  }
+  .v21-seat {
+    padding: 0.1rem 0.3rem;
+    gap: 0.1rem;
+  }
+  .v21-seats .v21-seat[data-v21-seat] {
+    width: calc((100% - 4 * var(--v21-gap)) / 5);
+  }
+  .v21-who {
+    font-size: 0.7rem;
+  }
+  .v21-avatar {
+    display: none;
+  }
+  .v21-me,
+  .v21-me:not(.v21-watching) {
+    grid-column: 1 / -1;
+    padding: 0.2rem 0.8rem;
+  }
+  .v21-panel,
+  .v21-controls {
+    gap: 0.2rem;
+  }
+  .v21-purse {
+    font-size: 0.75rem;
+    line-height: 1.1;
+  }
+  .v21-purse b {
+    font-size: 0.85rem;
+  }
+  .v21-btn {
+    min-height: 2.1rem;
+  }
+  .v21-result {
+    padding: 0.25rem;
+  }
+}

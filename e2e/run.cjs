@@ -4,9 +4,10 @@
 //   node e2e/run.cjs                 # everything
 //   node e2e/run.cjs menu solo       # only these
 //   SPEED=12 NO_NEXT=1 node e2e/run.cjs server
+//   ATTACH=1 node e2e/run.cjs damas  # uses the stack that `node e2e/stack.cjs` left running (nothing is killed at the end)
 //   LANES=3 node e2e/run.cjs         # three suites at a time on the same stack (needs about 1 GB of free memory each)
 //
-// Suites: menu · server · errors · solo-{monopoly,banco} · multi-{monopoly,banco} · build-{monopoly,banco} · layout-{monopoly,banco} · domino · adedonha · cara · cara-edge · rooms · security
+// Suites: menu · server · errors · solo-{monopoly,banco} · multi-{monopoly,banco} · build-{monopoly,banco} · layout-{monopoly,banco} · domino · adedonha · cara · cara-edge · rabisco · conchavo · memoria · damas · minas · vinteum · botao · sinuca · minigolfe · trivia · rooms · security
 // (shortcuts: `solo`, `multi`, `build` and `layout` = both editions)
 // Variables: SPEED (divides the bots' waits on the server, default 8) · NO_NEXT=1 (doesn't bring up Next; `server` only)
 // Everything (server, Next, Chrome) comes up and goes down on its own; screenshots go to e2e/out/.
@@ -29,12 +30,24 @@ const SUITES = {
   domino: (ctx) => require("./suites/domino.cjs")(ctx),
   cara: (ctx) => require("./suites/cara.cjs")(ctx),
   "cara-edge": (ctx) => require("./suites/cara-edge.cjs")(ctx),
+  rabisco: (ctx) => require("./suites/rabisco.cjs")(ctx),
+  conchavo: (ctx) => require("./suites/conchavo.cjs")(ctx),
+  memoria: (ctx) => require("./suites/memoria.cjs")(ctx),
+  damas: (ctx) => require("./suites/damas.cjs")(ctx),
+  minas: (ctx) => require("./suites/minas.cjs")(ctx),
+  vinteum: (ctx) => require("./suites/vinteum.cjs")(ctx),
+  botao: (ctx) => require("./suites/botao.cjs")(ctx),
+  sinuca: (ctx) => require("./suites/sinuca.cjs")(ctx),
+  minigolfe: (ctx) => require("./suites/minigolfe.cjs")(ctx),
+  trivia: (ctx) => require("./suites/trivia.cjs")(ctx),
   rooms: (ctx) => require("./suites/rooms.cjs")(ctx),
   security: (ctx) => require("./suites/security.cjs")(ctx),
 };
 
 /** Suites that can't share the stack with others: the room list starts empty, the marathon measures the server. */
 const ALONE = new Set(["rooms", "server"]);
+/** Suites that open people in the shared browser; in the others each person has their own, and an idle one costs 350 MB. */
+const SHARED = new Set(["errors", "rooms", "security"]);
 const GROUPS = { solo: ["solo-monopoly", "solo-banco"], multi: ["multi-monopoly", "multi-banco"], layout: ["layout-monopoly", "layout-banco"], build: ["build-monopoly", "build-banco"] };
 
 (async () => {
@@ -42,15 +55,15 @@ const GROUPS = { solo: ["solo-monopoly", "solo-banco"], multi: ["multi-monopoly"
   const wanted = asked.length ? asked.flatMap((a) => GROUPS[a] || [a]) : Object.keys(SUITES);
   for (const w of wanted) if (!SUITES[w]) throw new Error(`suíte desconhecida: ${w} (use: ${Object.keys(SUITES).join(", ")})`);
   const onlyServer = wanted.every((w) => w === "server");
-  const stack = await kit.startStack({ speed: Number(process.env.SPEED) || 8, next: !(process.env.NO_NEXT || onlyServer) });
+  const stack = process.env.ATTACH ? await kit.attachStack() : await kit.startStack({ speed: Number(process.env.SPEED) || 8, next: !(process.env.NO_NEXT || onlyServer) });
   let browser = null;
   let ok = false;
   try {
-    if (!onlyServer) browser = await kit.launchBrowser();
+    if (!onlyServer && (!process.env.ATTACH || wanted.some((w) => SHARED.has(w)))) browser = await kit.launchBrowser();
     const ctx = { stack, browser };
     // Next (dev) compiles each route on a browser's FIRST visit, and that can take a minute: warms up first,
     // otherwise the first suite times out waiting for the screen (looks like a game failure, but it's just compilation).
-    if (browser && !process.env.NO_WARMUP) {
+    if (browser && !process.env.NO_WARMUP && !process.env.ATTACH) {
       const t0 = Date.now();
       const w = await kit.newUser(browser, "Aquece", { shared: true });
       for (const path of ["/lobby", "/lobby/monopoly", "/lobby/banco", "/monopoly/AQUECE1?bots=1&level=easy&limit=20", "/banco/AQUECE2?bots=1&level=easy&limit=20"]) {

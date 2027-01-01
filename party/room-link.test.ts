@@ -2,18 +2,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GAMES, GAME_IDS, type Game } from "../src/lib/games";
 import type { RoomEntry } from "../src/lib/rooms";
 import AdedonhaRoom from "./adedonha";
+import BotaoRoom from "./botao";
 import CaraRoom from "./cara";
+import ConchavoRoom from "./conchavo";
+import DamasRoom from "./damas";
 import DobbleRoom from "./dobble";
 import DominoRoom from "./domino";
 import ForcaRoom from "./forca";
 import LudoRoom from "./ludo";
+import MemoriaRoom from "./memoria";
 import MimicaRoom from "./mimica";
+import MinasRoom from "./minas";
+import MinigolfeRoom from "./minigolfe";
 import { BancoRoom, MonopolyRoom } from "./monopoly";
 import { HEARTBEAT_MS, MOVED_TTL_MS, travelGroup } from "./room-link";
 import type { RoomFactory, RoomPort } from "./room-types";
 import FodinhaRoom from "./server";
 import { FakeConn, makeHarness, stubSupabase } from "./test-utils";
+import RabiscoRoom from "./rabisco";
+import SinucaRoom from "./sinuca";
+import TriviaRoom from "./trivia";
 import UnoRoom from "./uno";
+import VinteumRoom from "./vinteum";
 
 // Changing game and the live room list, with the REAL room of every game on both ends: a tiny "Worker" here creates the
 // rooms by game and code, like worker/adapter.ts does with Durable Objects.
@@ -30,6 +40,16 @@ const ROOMS: Record<Game, RoomFactory> = {
   domino: DominoRoom,
   adedonha: AdedonhaRoom,
   cara: CaraRoom,
+  rabisco: RabiscoRoom,
+  conchavo: ConchavoRoom,
+  memoria: MemoriaRoom,
+  damas: DamasRoom,
+  minas: MinasRoom,
+  vinteum: VinteumRoom,
+  botao: BotaoRoom,
+  sinuca: SinucaRoom,
+  minigolfe: MinigolfeRoom,
+  trivia: TriviaRoom,
 };
 
 type Harness = ReturnType<typeof makeHarness>;

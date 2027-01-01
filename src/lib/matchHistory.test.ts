@@ -14,6 +14,7 @@ describe("histórico de partidas: de que jogo é cada linha", () => {
     expect(gameOf("DOMINO:K3K3")).toBe("domino");
     expect(gameOf("ADEDONHA:K3K3")).toBe("adedonha");
     expect(gameOf("CARA:K3K3")).toBe("cara");
+    for (const g of ["rabisco", "conchavo", "memoria", "damas", "minas", "vinteum", "botao", "sinuca", "minigolfe", "trivia"]) expect(gameOf(`${g.toUpperCase()}:K3K3`)).toBe(g);
     expect(gameOf("ABCD")).toBe("fodinha");
     // "LUDO" without the colon is not Ludo (a Fodinha room code can be LUDO)
     expect(gameOf("LUDO")).toBe("fodinha");
@@ -31,6 +32,7 @@ describe("histórico de partidas: de que jogo é cada linha", () => {
     expect(roomCodeOf("DOMINO:ABCD")).toBe("ABCD");
     expect(roomCodeOf("ADEDONHA:ABCD")).toBe("ABCD");
     expect(roomCodeOf("CARA:ABCD")).toBe("ABCD");
+    for (const g of ["RABISCO", "CONCHAVO", "MEMORIA", "DAMAS", "MINAS", "VINTEUM", "BOTAO", "SINUCA", "MINIGOLFE", "TRIVIA"]) expect(roomCodeOf(`${g}:ABCD`)).toBe("ABCD");
     expect(roomCodeOf("ABCD")).toBe("ABCD");
   });
 });
@@ -89,6 +91,22 @@ describe("describeResult — Monopoly e Banco Imobiliário", () => {
     expect(describeResult("monopoly", { name: "Ana", score: 2350 })).toBe("Ana (patrimônio $2.350)");
     expect(describeResult("monopoly", { name: "Bia", score: 0 })).toBe("Bia (patrimônio $0)");
     expect(describeResult("banco", { name: "Cris", score: 12500 })).toBe("Cris (patrimônio R$ 12.500)");
+  });
+});
+
+describe("describeResult: os dez mais novos", () => {
+  const of = (game: Parameters<typeof describeResult>[0], score: number) => describeResult(game, { name: "Ana", score });
+  it("cada um na sua medida, com singular", () => {
+    expect(of("rabisco", 42)).toBe("Ana (42 pts)");
+    expect(of("conchavo", 1)).toBe("Ana (1º lugar)");
+    expect([of("memoria", 1), of("memoria", 7)]).toEqual(["Ana (1 par)", "Ana (7 pares)"]);
+    expect([of("damas", 1), of("damas", 0)]).toEqual(["Ana (1 peça)", "Ana (0 peças)"]);
+    expect(of("minas", 87)).toBe("Ana (87% do campo)");
+    expect([of("vinteum", 1), of("vinteum", 130)]).toEqual(["Ana (1 ficha)", "Ana (130 fichas)"]);
+    expect([of("sinuca", 1), of("sinuca", 7)]).toEqual(["Ana (1 bola)", "Ana (7 bolas)"]);
+    expect([of("minigolfe", 1), of("minigolfe", 23)]).toEqual(["Ana (1 tacada)", "Ana (23 tacadas)"]);
+    expect(of("trivia", 900)).toBe("Ana (900 pts)");
+    expect([of("botao", 1), of("botao", 3)]).toEqual(["Ana (1 gol)", "Ana (3 gols)"]);
   });
 });
 

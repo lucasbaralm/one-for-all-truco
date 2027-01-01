@@ -98,6 +98,63 @@ async function atEverySize(page, name, sel, { before, file } = {}) {
   check(name, bad.length === 0, bad);
 }
 
+/** The first request for a seat never reaches the room (as when it restarts at that very moment): the screen connects again by itself. */
+async function lostJoin(browser) {
+  suite("Salas: o pedido de lugar que se perde");
+  const lose = () => {
+    const send = WebSocket.prototype.send;
+    window.__joins = 0;
+    WebSocket.prototype.send = function (data) {
+      if (typeof data === "string" && data.includes('"type":"join"') && ++window.__joins === 1) return undefined;
+      return send.call(this, data);
+    };
+  };
+  const users = [];
+  const raws = [];
+  try {
+    // an older game and a new one: the connection is the same code
+    await Promise.all(
+      [["uno", "Perdida Um"], ["damas", "Perdida Dois"]].map(async ([game, name]) => {
+        const u = await newUser(browser, name, { shared: true });
+        users.push(u);
+        await u.page.evaluateOnNewDocument(lose);
+        const room = code();
+        await u.page.goto(BASE + path(game, room), { waitUntil: "domcontentloaded" });
+        const ok = await seated(game, room, [name], 25000);
+        check(`${game}: senta sozinho mesmo assim, no segundo pedido`, ok && (await u.page.evaluate(() => window.__joins)) === 2, await u.page.evaluate(() => window.__joins));
+      }).concat(
+        (async () => {
+          // refused because the room is full: that is an answer, nobody keeps connecting
+          const room = code();
+          raws.push(rawPlayer(room, "damas", "Cheia Um"), rawPlayer(room, "damas", "Cheia Dois"));
+          await Promise.all(raws.map((p) => p.waitFor((v) => v.players.length === 2)));
+          const u = await newUser(browser, "Sobrou", { shared: true });
+          users.push(u);
+          await u.page.evaluateOnNewDocument(() => {
+            const Real = WebSocket;
+            window.__sockets = 0;
+            window.WebSocket = class extends Real {
+              constructor(url, protocols) {
+                super(url, protocols);
+                if (String(url).includes("/parties/")) window.__sockets++;
+              }
+            };
+          });
+          await u.page.goto(BASE + path("damas", room), { waitUntil: "domcontentloaded" });
+          await waitSel(u.page, "[data-kit-lobby]", 30000);
+          const before = await u.page.evaluate(() => window.__sockets);
+          await sleep(7000);
+          const after = await u.page.evaluate(() => window.__sockets);
+          check("sala cheia: quem sobrou assiste sem ficar reconectando", before === after && before > 0, { before, after });
+        })(),
+      ),
+    );
+  } finally {
+    raws.forEach((p) => p.ws.terminate());
+    await Promise.all(users.map((u) => u.close().catch(() => {})));
+  }
+}
+
 module.exports = async function roomsSuite({ browser }) {
   // This suite walks through games the kit doesn't warm up: Next compiles them all at once here.
   const t0 = Date.now();
@@ -145,7 +202,7 @@ module.exports = async function roomsSuite({ browser }) {
     await atEverySize(ana.page, "o botão cabe no lobby em todas as telas", '[data-change-game="lobby"]', { file: "lobby-ludo" });
     await press(ana.page, '[data-change-game="lobby"]');
     const offered = await ana.page.$$eval("[data-change-to]", (b) => b.map((x) => x.getAttribute("data-change-to")));
-    check("a janela oferece os outros 10 jogos", offered.length === 10 && !offered.includes("ludo"), offered);
+    check("a janela oferece os outros 20 jogos", offered.length === 20 && !offered.includes("ludo"), offered);
     check("sem escolher, não dá pra confirmar", await ana.page.$eval("[data-change-confirm]", (b) => b.disabled));
     check("no lobby não há aviso de partida", !(await ana.page.$('[data-change-warning="match"]')));
     await press(ana.page, '[data-change-to="cara"]');
@@ -304,7 +361,7 @@ module.exports = async function roomsSuite({ browser }) {
     await Promise.all([bia, caio, duda].map((u) => open(u, "/lobby")));
     const W = code();
     await open(ana, path("dobble", W));
-    for (const g of ["forca", "mimica", "monopoly", "banco", "domino", "adedonha", "cara"]) {
+    for (const g of ["forca", "mimica", "monopoly", "banco", "domino", "adedonha", "cara", "rabisco", "conchavo", "memoria", "damas", "minas", "vinteum", "botao", "sinuca", "minigolfe", "trivia"]) {
       await changeTo(ana.page, g);
       const there = await everybodyAt([ana], path(g, W), 60000);
       const button = there && (await soft(waitSel(ana.page, '[data-change-game="lobby"]', 30000)));
@@ -316,6 +373,8 @@ module.exports = async function roomsSuite({ browser }) {
       check(`${g}: chega, continua host e o botão cabe na tela de 360x650`, there && button && bad.length === 0, { at: at(ana.page), bad });
     }
 
+    await lostJoin(browser);
+
     suite("Salas: sem erros na tela");
     for (const u of all) check(`nenhum erro de página com ${u.name}`, realErrors(u).length === 0, realErrors(u).slice(0, 3));
   } finally {
@@ -323,3 +382,4 @@ module.exports = async function roomsSuite({ browser }) {
     await Promise.all(all.map((u) => u.close().catch(() => {})));
   }
 };
+module.exports.lostJoin = lostJoin;

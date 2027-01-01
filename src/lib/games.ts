@@ -31,6 +31,16 @@ export const GAMES: Record<Game, GameInfo> = {
   domino: { label: "Dominó", party: "domino", route: "domino", min: 2, max: 4, accent: "#d97706", emoji: "🧩" },
   adedonha: { label: "Adedonha", party: "adedonha", route: "adedonha", min: 2, max: 10, accent: "#06b6d4", emoji: "✋" },
   cara: { label: "Cara a Cara", party: "cara", route: "cara", min: 2, max: 2, accent: "#e11d48", emoji: "🕵️" },
+  rabisco: { label: "Rabisco", party: "rabisco", route: "rabisco", min: 2, max: 10, accent: "#ea580c", emoji: "✏️" },
+  conchavo: { label: "Conchavo", party: "conchavo", route: "conchavo", min: 2, max: 6, accent: "#b45309", emoji: "🤫" },
+  memoria: { label: "Memória", party: "memoria", route: "memoria", min: 2, max: 6, accent: "#0d9488", emoji: "🧠" },
+  damas: { label: "Damas", party: "damas", route: "damas", min: 2, max: 2, accent: "#b4532a", emoji: "👑" },
+  minas: { label: "Campo Minado", party: "minas", route: "minas", min: 2, max: 6, accent: "#4d7c0f", emoji: "💣" },
+  vinteum: { label: "Vinte e Um", party: "vinteum", route: "vinteum", min: 2, max: 6, accent: "#047857", emoji: "♠️" },
+  botao: { label: "Futebol de Botão", party: "botao", route: "botao", min: 2, max: 2, accent: "#15803d", emoji: "⚽" },
+  sinuca: { label: "Sinuca", party: "sinuca", route: "sinuca", min: 2, max: 4, accent: "#0f766e", emoji: "🎱" },
+  minigolfe: { label: "Minigolfe", party: "minigolfe", route: "minigolfe", min: 2, max: 8, accent: "#65a30d", emoji: "⛳" },
+  trivia: { label: "Trivia", party: "trivia", route: "trivia", min: 2, max: 10, accent: "#7c3aed", emoji: "💡" },
 };
 
 export const GAME_IDS = Object.keys(GAMES) as Game[];

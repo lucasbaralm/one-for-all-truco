@@ -2,7 +2,7 @@
 // dice roll to the game-over panel and the rematch. Checks all along that the screen says the same as the
 // server (money, pieces, owners, houses, mortgages, dice, turn) and that the history was written.
 
-const { BASE, suite, check, newUser, waitSel, sleep, peek, shot } = require("../kit.cjs");
+const { BASE, suite, check, newUser, waitSel, sleep, peek, waitFor, shot } = require("../kit.cjs");
 const { GAME_OVER, uiPlayUntil, present, click, screen } = require("../driver.cjs");
 const { compare } = require("../common.cjs");
 
@@ -95,7 +95,11 @@ module.exports = async function solo({ browser, stack }, edition = "monopoly") {
     check("a classificação é ordenada por patrimônio (vivos) — o 1º é o vencedor", srv.standings[0].playerId === srv.winnerId && srv.standings.filter((s) => !s.bankrupt).every((s, i, a) => i === 0 || a[i - 1].netWorth >= s.netWorth));
     await shot(page, `${edition}-solo-fim.png`);
 
-    const hist = stack.mock.history.filter((h) => h.room_id === `${isBR ? "BANCO" : "MONOPOLY"}:${room}`);
+    const rows = () => stack.mock.history.filter((h) => h.room_id === `${isBR ? "BANCO" : "MONOPOLY"}:${room}`);
+    // With ATTACH the history is read twice a second; the wait after the first row is for a second one that should not exist.
+    await waitFor(() => rows().length > 0, 8000, "o histórico").catch(() => {});
+    await sleep(700);
+    const hist = rows();
     check("o histórico foi gravado no Supabase (prefixo da edição) com o vencedor", hist.length === 1 && hist[0].winner_name === winner.name && Array.isArray(hist[0].players_summary) && hist[0].players_summary.length === 3, hist);
 
     // ── rematch: alone against bots, starts another game right away

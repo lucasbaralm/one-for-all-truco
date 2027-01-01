@@ -1,0 +1,589 @@
+/* Rabisco: a sketchbook on the table. The sizes come from .rab-fit (a size container), which is the stage of the match less
+   whatever the phone keyboard covers. The paper is always 4:3 and as big as the rest allows. */
+
+.rab-fit {
+  container: rab / size;
+  position: absolute;
+  inset: 0;
+}
+
+.rab-table {
+  --ink: #3b2a1a;
+  --cream: #fbf3df;
+  --rough: 255px 14px 225px 14px / 14px 225px 14px 255px;
+  --bar: 3.9rem;
+  --deck: 3rem;
+  /* Upright: under the paper, the scores (--rows of five) and a few guesses. */
+  --below: calc(var(--rows) * 2.45rem + 4.2rem);
+  --paper: min(100cqw, (100cqh - var(--bar) - var(--deck) - var(--below) - 1.5rem) * 4 / 3);
+  height: 100%;
+  display: grid;
+  gap: 0.5rem;
+  justify-content: center;
+  grid-template-columns: min(100cqw, 46rem);
+  grid-template-rows: var(--bar) auto auto auto minmax(0, 1fr);
+  grid-template-areas: "bar" "paper" "deck" "scores" "guesses";
+  color: var(--ink);
+}
+.rab-table[data-role="draw"] {
+  --deck: 7.3rem;
+}
+.rab-table[data-role="watch"] {
+  --deck: 0rem;
+}
+
+/* ── The word ── */
+.rab-bar {
+  grid-area: bar;
+  container: rabbar / inline-size;
+  min-width: 0;
+}
+.rab-bar-word {
+  height: 2.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rab-round {
+  font-weight: 900;
+  color: #fde68a;
+}
+.rab-letters {
+  --w: min(1.65rem, 100cqw / var(--n) - 3px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px calc(var(--w) * 0.8);
+}
+.rab-word {
+  display: inline-flex;
+  gap: 3px;
+}
+.rab-letter,
+.rab-mark {
+  width: var(--w);
+  height: min(2.1rem, var(--w) * 1.35);
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--w) * 0.78);
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  color: white;
+}
+.rab-mark {
+  width: calc(var(--w) * 0.5);
+}
+.rab-letter {
+  border-bottom: 3px solid #fbbf24;
+  background: rgb(255 255 255 / 0.08);
+  border-radius: 4px 5px 2px 3px;
+}
+.rab-letter-open {
+  background: var(--cream);
+  color: var(--ink);
+}
+.rab-chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.5rem;
+  padding: 0 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.rab-level-easy {
+  background: #bbf7d0;
+  color: #14532d;
+}
+.rab-level-medium {
+  background: #fde68a;
+  color: #713f12;
+}
+.rab-level-hard {
+  background: #fecaca;
+  color: #7f1d1d;
+}
+@container rabbar (max-width: 32rem) {
+  .rab-letters-long {
+    --w: min(1.1rem, 170cqw / var(--n) - 3px);
+  }
+  .rab-letters-long .rab-letter {
+    border-bottom-width: 2px;
+    height: 1.1rem;
+  }
+}
+
+/* ── The paper ── */
+.rab-paper {
+  grid-area: paper;
+  container: rabpaper / size;
+  position: relative;
+  justify-self: center;
+  width: var(--paper);
+  aspect-ratio: 4 / 3;
+  background: var(--cream);
+  border-radius: 6px 9px 5px 8px;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(120 80 40 / 0.35), 4px 5px 0 -1px #e8dab8, 7px 9px 0 -2px #d9c89f;
+}
+/* The canvas is white; multiplied over the cream sheet, white becomes paper. */
+.rab-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  mix-blend-mode: multiply;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.rab-canvas-mine {
+  cursor: crosshair;
+  touch-action: none;
+}
+/* Rings of the sketchbook. */
+.rab-paper::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  left: 3%;
+  right: 3%;
+  top: -7px;
+  height: 14px;
+  background: radial-gradient(ellipse 3px 7px at 50% 50%, transparent 55%, #a8a29e 58% 88%, transparent 92%) 0 0 / 22px 14px repeat-x;
+  pointer-events: none;
+}
+.rab-ring {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1.5px solid rgb(0 0 0 / 0.55);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7);
+  opacity: 0;
+  pointer-events: none;
+}
+.rab-hand {
+  font-family: "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Neue", ui-rounded, sans-serif;
+}
+.rab-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4cqh;
+  padding: 3cqh 5cqw;
+  border-radius: inherit;
+  background: repeating-linear-gradient(to bottom, transparent 0 calc(10cqh - 1px), rgb(56 130 190 / 0.18) calc(10cqh - 1px) 10cqh), var(--cream);
+}
+.rab-pick {
+  --c: #16a34a;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(100%, 26rem);
+  min-height: min(3.6rem, 21cqh);
+  padding: 0.25rem 0.9rem;
+  border: 3px solid var(--c);
+  border-radius: var(--rough);
+  background: white;
+  color: #1c1917;
+  font-size: clamp(0.95rem, 4.6cqw, 1.3rem);
+  font-weight: 900;
+}
+.rab-pick:hover {
+  background: color-mix(in srgb, var(--c) 16%, white);
+}
+.rab-pick-medium {
+  --c: #d97706;
+}
+.rab-pick-hard {
+  --c: #dc2626;
+}
+.rab-pick-level {
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 0.8rem;
+  line-height: 1.15;
+  color: color-mix(in srgb, var(--c) 80%, black);
+}
+.rab-pick-level small {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #57534e;
+}
+.rab-note {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 4cqh;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 92%;
+  max-height: 80%;
+  overflow: hidden;
+  padding: 0.5rem 1.1rem 0.6rem;
+  text-align: center;
+  background: #fff4a8;
+  border-radius: 3px 4px 14px 3px;
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.35);
+}
+
+/* ── Under the paper: the tools or the field ── */
+.rab-tools {
+  grid-area: deck;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.rab-palette {
+  display: grid;
+  grid-template-columns: repeat(9, min(2.2rem, (100cqw - 2rem) / 9));
+  gap: 4px;
+}
+.rab-color {
+  height: 2rem;
+  border-radius: 9px 7px 10px 6px;
+  border: 2px solid rgb(255 255 255 / 0.35);
+}
+.rab-color[aria-pressed="true"] {
+  outline: 3px solid #fbbf24;
+  outline-offset: 1px;
+  border-color: #1c1917;
+}
+.rab-buttons {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+  justify-content: center;
+}
+.rab-tool {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 2.7rem;
+  height: 2.4rem;
+  display: grid;
+  place-items: center;
+  border-radius: 10px 8px 11px 7px;
+  background: var(--cream);
+  color: var(--ink);
+}
+.rab-tool:hover {
+  background: white;
+}
+.rab-tool[aria-pressed="true"] {
+  background: #fbbf24;
+}
+.rab-field {
+  grid-area: deck;
+  display: flex;
+  gap: 0.4rem;
+  height: 3rem;
+  width: 100%;
+  max-width: 34rem;
+  justify-self: center;
+}
+.rab-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 1rem;
+  /* 16px: iOS zooms the page into any field with a smaller font. */
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1c1917;
+  background: var(--cream);
+  border: 3px solid #ea580c;
+  border-radius: var(--rough);
+  outline: none;
+}
+.rab-field input:focus {
+  box-shadow: 0 0 0 3px rgb(251 146 60 / 0.4);
+}
+.rab-field input:read-only {
+  border-color: #a8a29e;
+  background: #e7dfcc;
+}
+.rab-field input::placeholder {
+  color: #78716c;
+}
+.rab-field button {
+  width: 3rem;
+  display: grid;
+  place-items: center;
+  border-radius: 12px 9px 13px 8px;
+  background: #ea580c;
+  color: white;
+}
+.rab-field button:disabled {
+  opacity: 0.45;
+}
+
+/* ── Scores and guesses ── */
+.rab-scores {
+  grid-area: scores;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 4px;
+  align-content: start;
+}
+.rab-player {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 2.2rem;
+  padding: 0 0.2rem;
+  border: 2px solid transparent;
+  border-radius: 10px 7px 12px 6px;
+  background: var(--cream);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+/* Half a letter tells more than "...". */
+.rab-player .truncate {
+  text-overflow: clip;
+}
+.rab-avatar {
+  width: 1.2rem;
+  height: 1.2rem;
+  font-size: 0.65rem;
+}
+/* Little room: the marks sit on the corner, over the edge. */
+.rab-player .rab-badge,
+.rab-player .rab-badge-solved {
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  border-radius: 999px;
+  background: var(--cream);
+}
+.rab-points small,
+.rab-crown,
+.rab-badge-solved svg {
+  display: none;
+}
+.rab-player-draws {
+  border-color: #ea580c;
+}
+.rab-player-solved {
+  background: #c7f0c2;
+}
+.rab-player-text {
+  min-width: 0;
+  flex: 1;
+  line-height: 1.1;
+}
+.rab-points {
+  font-size: 0.72rem;
+  color: #78593a;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rab-points small {
+  font-size: inherit;
+}
+/* The "+10" that rises from the score was made for a dark table. */
+.rab-points .text-emerald-300 {
+  color: #15803d;
+  text-shadow: 0 0 4px white;
+}
+.rab-badge {
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 1.5px;
+  flex-shrink: 0;
+}
+.rab-badge-solved {
+  flex-shrink: 0;
+  padding: 0 0.2rem;
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.7rem;
+  color: #166534;
+}
+.rab-guesses {
+  grid-area: guesses;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px 12px 7px 10px;
+  background: var(--cream);
+  font-size: 0.85rem;
+}
+.rab-guess {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.16rem 0.3rem;
+  border-radius: 6px;
+}
+/* The player colors are made for a dark table: a thin dark edge keeps the light ones readable on paper. */
+.rab-guess b {
+  flex-shrink: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  filter: brightness(0.62) saturate(1.3);
+}
+.rab-guess-right {
+  background: #c7f0c2;
+  font-weight: 800;
+  color: #14532d;
+}
+.rab-guess-close {
+  background: #ffe08a;
+}
+.rab-guess em {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-style: normal;
+  font-weight: 900;
+  color: #92400e;
+}
+.rab-empty {
+  padding: 0.16rem 0.3rem;
+  color: #8a6f4d;
+}
+
+/* Tall but wide (a tablet, half a screen): scores and guesses side by side. */
+@container rab (min-width: 40rem) and (max-aspect-ratio: 13/10) {
+  .rab-table {
+    --below: max(9.5rem, var(--pairs) * 2.75rem);
+    grid-template-columns: minmax(0, 22rem) minmax(0, 24rem);
+    grid-template-rows: var(--bar) auto auto minmax(0, 1fr);
+    grid-template-areas: "bar bar" "paper paper" "deck deck" "scores guesses";
+  }
+  .rab-scores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Room for the names: the marks go back inside. */
+@container rab (min-width: 40rem) {
+  .rab-player {
+    gap: 0.4rem;
+    height: 2.5rem;
+    padding: 0 0.4rem;
+    font-size: 0.85rem;
+  }
+  .rab-player .truncate {
+    text-overflow: ellipsis;
+  }
+  .rab-avatar {
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: 0.75rem;
+  }
+  .rab-player .rab-badge,
+  .rab-player .rab-badge-solved {
+    position: static;
+    background: none;
+  }
+  .rab-points small,
+  .rab-crown,
+  .rab-badge-solved svg {
+    display: inline;
+  }
+}
+
+/* Typing on a phone: only the word, the drawing and the field. */
+@container rab (max-height: 27rem) and (max-aspect-ratio: 13/10) {
+  .rab-table {
+    --below: 0rem;
+    grid-template-rows: var(--bar) auto auto;
+    grid-template-areas: "bar" "paper" "deck";
+  }
+  .rab-scores,
+  .rab-guesses {
+    display: none;
+  }
+}
+
+/* Lying down: scores, paper and guesses side by side. */
+@container rab (min-aspect-ratio: 13/10) {
+  .rab-table,
+  .rab-table[data-role="draw"] {
+    --deck: 3.4rem;
+    --below: 0rem;
+    --center: max(var(--paper), min(36.5rem, 100cqw - 21rem));
+    --paper: min(100cqw - 24rem, (100cqh - var(--bar) - var(--deck) - 1.6rem) * 4 / 3);
+    column-gap: 1rem;
+    grid-template-columns: minmax(0, 14rem) var(--center) minmax(0, 19rem);
+    grid-template-rows: var(--bar) auto var(--deck) minmax(0, 1fr);
+    grid-template-areas: "scores bar guesses" "scores paper guesses" "scores deck guesses" "scores . guesses";
+  }
+  .rab-scores {
+    grid-template-columns: 1fr;
+    grid-auto-rows: minmax(0, 3rem);
+  }
+  .rab-player {
+    height: auto;
+    font-size: 0.9rem;
+  }
+  .rab-tools {
+    flex-direction: row;
+    gap: 0.75rem;
+  }
+  .rab-palette {
+    grid-template-columns: repeat(9, 1.5rem);
+    gap: 3px;
+  }
+  .rab-color {
+    height: 1.5rem;
+    border-radius: 7px 5px 8px 5px;
+  }
+  .rab-buttons {
+    width: auto;
+  }
+  .rab-tool {
+    flex: none;
+    width: 2.35rem;
+    height: 2.6rem;
+  }
+}
+
+/* A phone lying down: the paper on the left, the rest on the right. */
+@container rab (min-aspect-ratio: 13/10) and (max-height: 24rem) {
+  .rab-table,
+  .rab-table[data-role="draw"] {
+    --paper: min(52cqw, (100cqh - 0.8rem) * 4 / 3);
+    grid-template-columns: var(--paper) minmax(0, 1fr);
+    grid-template-rows: var(--bar) auto minmax(0, 1fr);
+    grid-template-areas: "paper bar" "paper deck" "paper guesses";
+  }
+  .rab-scores {
+    display: none;
+  }
+  .rab-paper {
+    align-self: center;
+  }
+  .rab-tools {
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .rab-buttons {
+    width: 100%;
+  }
+  .rab-tool {
+    flex: 1 1 0;
+    width: auto;
+  }
+}

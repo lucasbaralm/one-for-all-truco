@@ -1,4 +1,4 @@
-# Fodinha, Ludo, Dobble, Uno, Forca, Mímica, Monopoly, Banco Imobiliário, Dominó, Adedonha & Cara a Cara
+# Fodinha and 20 other games: Ludo, Dobble, Uno, Forca, Mímica, Monopoly, Banco Imobiliário, Dominó, Adedonha, Cara a Cara, Rabisco, Conchavo, Memória, Damas, Campo Minado, Vinte e Um, Futebol de Botão, Sinuca, Minigolfe & Trivia
 
 Multiplayer board and card games in Next.js + PartyServer (Cloudflare Workers/Durable Objects) + Supabase (login). After
 login, `/lobby` is the menu where you pick the game:
@@ -16,6 +16,16 @@ login, `/lobby` is the menu where you pick the game:
 | Dominó | `/lobby/domino` | `/domino/[sala]` (binding `Domino`, `party/domino.ts`) |
 | Adedonha (Stop) | `/lobby/adedonha` | `/adedonha/[sala]` (binding `Adedonha`, `party/adedonha.ts`) |
 | Cara a Cara (Guess Who) | `/lobby/cara` | `/cara/[sala]` (binding `Cara`, `party/cara.ts`) |
+| Rabisco (draw and guess) | `/lobby/rabisco` | `/rabisco/[sala]` (binding `Rabisco`, `party/rabisco.ts`) |
+| Conchavo (bluffing) | `/lobby/conchavo` | `/conchavo/[sala]` (binding `Conchavo`, `party/conchavo.ts`) |
+| Memória (pairs) | `/lobby/memoria` | `/memoria/[sala]` (binding `Memoria`, `party/memoria.ts`) |
+| Damas (Brazilian draughts) | `/lobby/damas` | `/damas/[sala]` (binding `Damas`, `party/damas.ts`) |
+| Campo Minado (versus minesweeper) | `/lobby/minas` | `/minas/[sala]` (binding `Minas`, `party/minas.ts`) |
+| Vinte e Um (21, toy chips) | `/lobby/vinteum` | `/vinteum/[sala]` (binding `Vinteum`, `party/vinteum.ts`) |
+| Futebol de Botão (button football) | `/lobby/botao` | `/botao/[sala]` (binding `Botao`, `party/botao.ts`) |
+| Sinuca (pool, 8-ball) | `/lobby/sinuca` | `/sinuca/[sala]` (binding `Sinuca`, `party/sinuca.ts`) |
+| Minigolfe (mini golf) | `/lobby/minigolfe` | `/minigolfe/[sala]` (binding `Minigolfe`, `party/minigolfe.ts`) |
+| Trivia (quiz) | `/lobby/trivia` | `/trivia/[sala]` (binding `Trivia`, `party/trivia.ts`) |
 
 Ludo, Dobble and Uno have "Contra Bots" (against bots): it is a regular server room with the URL
 `?bots=3&level=hard&color=red` (Ludo), `?bots=3&level=hard&mode=tower` (Dobble) or `?bots=3&level=hard` (Uno). The room
@@ -33,12 +43,12 @@ So does **Dominó**: `?bots=3&level=hard&target=6` (with 3 bots it is played in 
 ```bash
 cp .dev.vars.example .dev.vars   # once: the Worker's SUPABASE_URL and SUPABASE_ANON_KEY (same project as .env.local)
 npm run dev            # Next on :3000
-npm run party:dev      # room servers (all eleven games) on :1999, `wrangler dev`
+npm run party:dev      # room servers (all twenty-one games) on :1999, `wrangler dev`
 npm test               # vitest
 npm run typecheck:worker   # Worker types (the root `tsc` is the browser one)
 ```
 
-All eleven games run in the SAME Worker (`worker/index.ts`, configured in `wrangler.jsonc`): one Durable Object
+All twenty-one games run in the SAME Worker (`worker/index.ts`, configured in `wrangler.jsonc`): one Durable Object
 per game, one instance per room. The binding name is the URL segment (`/parties/ludo/ABCD`), so a room code
 from one game never collides with another's. The client finds the Worker through `NEXT_PUBLIC_PARTY_HOST`
 (the old name `NEXT_PUBLIC_PARTYKIT_HOST` still works as a fallback).
@@ -227,6 +237,79 @@ Two people (or one and the test bot) (`src/lib/cara/`, `party/cara.ts`, `src/com
   (W.O.). An empty room pauses, and the 60 s start over when someone comes back.
 - History prefix `CARA:` (score = rounds won). The server accepts `CARA_SPEED` in end-to-end tests.
 
+## Memória (pairs)
+
+2 to 6 players, with bots if you like (`?bots=3&level=hard&deck=azulejos&pairs=18`). All cards start face down and every picture appears twice. On your turn, flip
+two: a pair is yours and you go again; otherwise they turn back and the turn passes. You have 20 seconds per card. Most pairs wins; ties go to
+the longest streak, then to fewer misses. The host picks the deck (Bichos, Comidas, Passeio, or Azulejos, whose tiles look alike on purpose)
+and 16, 24, 36 or 48 cards. Bots only remember cards that were shown: easy ones forget almost everything, hard ones almost nothing.
+
+## Campo Minado (versus minesweeper)
+
+2 to 6 players clear the same minefield at the same time, each on their own copy, with bots if you like (`?bots=3&level=hard&field=large`). The
+middle starts open, a number counts the mines in the 8 squares around it, and the first to open every safe square wins. Stepping on a mine
+doesn't eliminate you: you are stuck for 5 seconds. Flag with the right button, F or a long press; click a number with all its flags to open
+around it. Fields: Quintal (9x9, 12 mines), Sítio (12x12, 26), Fazenda (16x14, 44). After 15 minutes the most cleared field wins.
+
+## Damas (Brazilian draughts)
+
+For 2, or against a bot (`?bots=1&level=hard`). Men move one square forward and capture both ways. Capturing is mandatory, and you must take
+the most pieces you can. A man that ends its move on the last row becomes a king, which moves and captures from any distance. You win by
+taking every piece or leaving the other side without a move. The same position three times, or 20 moves each with only kings and no capture,
+is a draw. Touch a piece and then its square, or drag it. Colors swap on a rematch. There is no clock, but after a minute away the other
+player can claim the win.
+
+## Conchavo (bluffing)
+
+For 2 to 6, with bots if you like (`?bots=3&level=hard`). Everybody starts with 2 hidden allies and 2 coins. On your turn do something plain
+(odd job +1, whip-round +2, scandal for 8 coins) or claim a character and use their power, true or not. Anybody may doubt: a caught liar
+loses an ally, a wrong doubter loses one instead. Some characters block others, and a block can be doubted too. With 11 coins or more the
+scandal is mandatory. The last one with an ally wins. Whoever does not answer in 18 s lets it pass.
+
+## Vinte e Um (21 with toy chips)
+
+2 to 6 players, bots welcome (`?bots=3&level=hard&rounds=8`), 5, 8 or 12 rounds. Everybody starts with 100 toy chips: no money, nothing carries
+over to the next match. All bet (minimum 5) and play at the same time: one more card, stop, or double (two cards only: double the bet,
+exactly one more card). Face cards are worth 10, the ace 11 or 1. The house shows one card and draws to 17. A win pays the bet, an ace plus a
+ten-value card at the start pays 3 to 2, a tie returns the bet. 15 s to bet and 25 s to play; time up means the minimum bet or stopping. Most
+chips at the end wins.
+
+## Futebol de Botão (button football)
+
+2 players, or 1 against the bot (`?bots=1&level=hard&goals=3`), on a wooden table. On your turn, pull one of your five buttons back like a
+slingshot and let go. If it touches the ball before a rival button you play again, up to 3 touches; hitting a rival first is a foul and passes
+the turn, and so does touching nothing. The keeper follows the ball by itself between flicks and stands still during them. Whoever concedes
+kicks off, and own goals count for the other side. First to 1, 2, 3 or 5 goals wins. After 60 turns the leader wins; if tied, golden goal for
+20 more turns, then a draw. 30 s per turn.
+
+## Rabisco (draw and guess)
+
+2 to 10 players, no bots. Each turn one person picks one of three words (easy, medium +2, hard +5) and draws it while the others type guesses.
+Accents and case don't matter, a small typo in a long word passes, and a near miss shows "quase!" only to whoever typed it. Right guesses are
+worth 10, 8, 7, 6, then 5 points; the first one leaves the others at most 25 s. The drawer earns up to 10 points, by the share of people who
+got it, plus the word's bonus. Up to three letters open as hints. The host picks 1 to 4 rounds and 60 to 120 s per drawing.
+
+## Sinuca (8-ball)
+
+For 2 people, or 4 in pairs (partners alternate); with 3, add a bot (`?bots=1&level=hard`, or `bots=3` for pairs). Tap or drag to aim, pull the
+force bar and let go to shoot; push it back up to cancel. The first ball pocketed without a foul decides who has solids (1 to 7) and stripes
+(9 to 15), and pocketing your own keeps the turn. Pocketing the cue ball, hitting nothing or the wrong ball first, no ball reaching a rail, a
+weak break or running out of the 45 s is a foul: the other side places the cue ball anywhere. The 8 goes last: early or with a foul loses the
+match, and on the break it returns to the table. After 40 shots in a row with nothing pocketed, the side with fewer balls left wins.
+
+## Trivia (quiz)
+
+2 to 10 players, bots welcome (`?bots=3&level=hard&count=10&seconds=15`): four options, one right, everybody answers in secret and the first
+answer is final. A right answer is worth 1000 to 500 points by speed, plus 50 per hit in a row (up to 200); wrong or no answer is 0. Questions
+get harder and the last one is worth double. The host picks the themes (8), the questions (5, 10, 15, 20) and the seconds (10, 15, 20). Equal
+scores at the top are a draw.
+
+## Minigolfe (mini golf)
+
+2 to 8 players, bots welcome (`?bots=3&level=hard&holes=6`): everybody putts at the same time on the same hole, and balls don't touch each other.
+Pull back and let go; go back to the start or press Esc to give up the putt. Water costs one extra stroke. A hole ends after 7 strokes or 90 s, and
+not finishing it counts 8. Fewest strokes over 3, 6 or 9 holes wins; ties go to whoever won more holes, then it is a draw.
+
 ## Themes
 
 `src/lib/themes.ts` is the single registry (icon, label, background, dark layer, card backs, borders, group). 23 themes in 3 groups: Clássicos (the original 11),
@@ -307,32 +390,34 @@ A new game with rooms inherits from `GameRoom` (`party/game-room.ts`) and gets i
 
 ## End-to-end testing
 
-The room servers accept `LUDO_SPEED` / `DOBBLE_SPEED` / `UNO_SPEED` / `FORCA_SPEED` / `MIMICA_SPEED` / `MONOPOLY_SPEED` / `BANCO_SPEED` / `DOMINO_SPEED` / `ADEDONHA_SPEED` / `CARA_SPEED` (they divide all the bot and
+The room servers accept `LUDO_SPEED` / `DOBBLE_SPEED` / `UNO_SPEED` / `FORCA_SPEED` / `MIMICA_SPEED` / `MONOPOLY_SPEED` / `BANCO_SPEED` / `DOMINO_SPEED` / `ADEDONHA_SPEED` / `CARA_SPEED` / `RABISCO_SPEED` / `CONCHAVO_SPEED` / `MEMORIA_SPEED` / `DAMAS_SPEED` / `MINAS_SPEED` / `VINTEUM_SPEED` / `BOTAO_SPEED` / `SINUCA_SPEED` / `MINIGOLFE_SPEED` / `TRIVIA_SPEED` (they divide all the bot and
 animation waits; they do not exist in production) so whole matches run in minutes:
 `npx wrangler dev --port 1999 --var LUDO_SPEED:8 --var DOBBLE_SPEED:8 --var UNO_SPEED:8 --var FORCA_SPEED:8 --var MIMICA_SPEED:8`
 (a fake Supabase also plugs in here: `--var SUPABASE_URL:http://localhost:4010`, which takes precedence over `.dev.vars`).
 
-### E2E suites (`e2e/`): Monopoly, Banco Imobiliário, Dominó, Adedonha, Cara a Cara, changing game and the room list
+### E2E suites (`e2e/`): the board games, Dominó, Adedonha, Cara a Cara, the ten newest games, changing game and the room list
 
 This brings up the real stack with no credentials: a fake Supabase (`:4010`, which recognizes the token `user:<name>`), `wrangler dev` (`:1999`),
 `next dev` (`:3000`) and real browsers (Puppeteer + the system Chrome; `CHROME_PATH` changes the path), one per person, already "logged in"
 with a fake session. No passwords, no production.
 
 ```bash
-npm run e2e                               # everything (= node e2e/run.cjs) (about 10 min)
+npm run e2e                               # everything (= node e2e/run.cjs) (about 25 min)
 node e2e/run.cjs menu errors server    # only these
 node e2e/run.cjs solo multi layout     # both editions
 node e2e/run.cjs domino adedonha cara  # the newer games (about 4 min)
 node e2e/run.cjs cara cara-edge        # Cara a Cara, main flows and corners (about 8 min)
+node e2e/run.cjs rabisco conchavo memoria damas minas vinteum botao sinuca minigolfe trivia   # the ten newest
 node e2e/run.cjs rooms                 # changing the game of a room and the live room list
 LANES=3 node e2e/run.cjs               # everything, three suites at a time (about 1 GB of free memory each)
 SPEED=12 node e2e/run.cjs solo-banco   # bot waits ÷12
+ATTACH=1 node e2e/run.cjs damas        # on the stack that `node e2e/stack.cjs` left running, without restarting anything
 node e2e/stack.cjs                     # only brings up the stack (to open the game by hand / investigate a failure)
 ```
 
 | Suite | What it proves |
 | --- | --- |
-| `menu` | the menu has the 11 games; each edition's lobby (bots, difficulty, length, create/join by code, rules); the 23-theme picker changes the background and remembers the choice |
+| `menu` | the menu has the 21 games; each edition's lobby (bots, difficulty, length, create/join by code, rules); the 23-theme picker changes the background and remembers the choice |
 | `server` | raw WebSocket: login (4001), the two editions kept separate, permissions (host, turn, step), junk input, kicking, spectator and a **marathon** of 6 rooms playing whole matches without a single rejected action |
 | `solo-*` | one person playing THROUGH THE SCREEN against bots from the first move to the end and the rematch; the screen agrees with the server (money, pieces, owners, houses, dice, turn) at every check; history recorded |
 | `multi-*` | two people + a bot: lobby/host/kicking, trades (propose, decline, cancel, accept), mortgage, auction (or "don't buy" in Banco), spectator, reloading, reaction, dropping the connection (bot takes over) and coming back, giving up, end of game and returning to the room |
@@ -342,6 +427,16 @@ node e2e/stack.cjs                     # only brings up the stack (to open the g
 | `adedonha` | three people, three rounds: lobby settings, secret answers (from others and from spectators), STOP only with everything filled, an answer typed at the instant of someone else's STOP counting, repeated 5, wrong letter 0, majority cancellation (1 vote out of 2 does not cancel), a round that ends on time, reloading in the middle without losing anything, screen points equal to the server's, end of game and history; layout while writing and checking at 5 sizes |
 | `cara` | two people play a best of 3 THROUGH THE SCREEN: the lobby page creating a room with the deck (six of them), only the host changing deck or best of, secrets and flipped cards never reaching the other player or a spectator, a question answered, a question asked aloud passed from each side, a best of 1 against the test bot in free guess mode with "Pergunta de novo" on (a miss passes the turn, shows in the log and flips the card; after a Sim the robot keeps the turn; no history row), flips kept across a reload, a right guess and a wrong guess, the round end reveal, game over and history; then a Pokémon board and a walkover after the other player leaves; every card picture comes from the site itself and the match makes no request to another host; layout of the asking, answering and waiting (aloud button) screens at 5 sizes (all 30 cards on screen); a room of each one-series deck (JoJo, Hora de Aventura, Arcane, X-Men) against the robot, its 30 pictures and group badges; the deck pickers at 5 sizes |
 | `cara-edge` | the corners of Cara a Cara, three people through the screen: joining by a typed code (lower case, stray spaces), a third person in a full lobby only watching and taking the seat when the host kicks someone (the kicked person sees the "removed" screen), the host leaving and the crown passing on, the question box limits and suggestion chips, cancelling a guess, a reload on both sides while a question waits, both players tapping the aloud buttons at once (the turn passes once), flips and "Desvirar todas", a free-guess miss and the same card guessed again (refused, with the notice), someone opening the room mid round only watching, reactions, the rules dialog and the questions log on a phone, a player leaving the tab (the room sees it even when Chrome keeps the page in its back/forward cache) and coming back with the Back button, "ready" from one player and the countdown, the round end on a 360x650 phone, the rematch and a second match, removing and calling the test robot again |
+| `memoria` | against bots to the end; people taking turns (only the current one flips, a pair keeps the turn), no face of a card that is down ever in the page, settings, spectator, reload, rematch, history; 48 cards and 6 players clickable at 5 sizes |
+| `minas` | against bots to the end; two people racing on the same field (each only gets their own squares), flags, the stuck overlay after a mine, percent bars, spectator, reload, settings, rematch, history; every square of the largest field clickable at 5 sizes |
+| `damas` | against the bot for many moves; two people through the screen (move, mandatory and multiple capture, resign, walkover, rematch with the colors swapped), spectator, reload, history; every square clickable at 5 sizes |
+| `conchavo` | against bots to the end; three people and a spectator (doubt, block, coins checked against the server), hands never reaching the others, reload mid turn, history; 6 players at 5 sizes with every decision button clickable |
+| `vinteum` | against bots to the end; two people and a spectator (bet, hit, stand, double, totals equal to the server's), the house's hidden card never in the page, no result before its last card, reload, rematch, history; 6 seats at 6 sizes |
+| `botao` | against the bot with real mouse and finger drags; two people (the same flick ends on the same table on both screens and on the server, touches, fouls, goal, golden goal, a whole draw), a background tab, spectator, reload, settings, rematch, history; buttons grabbable at 5 sizes |
+| `rabisco` | several people through the screen: live strokes, bucket, eraser, undo and clear equal on every canvas, right, close and wrong guesses, hint, give up, reload mid drawing for who draws and who guesses, the word never sent to a guesser, end panel, history; 10 players, touch and the keyboard open at the usual sizes |
+| `sinuca` | against a bot with real mouse and finger drags; two people (a shot ends on the same table on both screens and on the server, not possible out of turn), pairs in the lobby, ball in hand, spectator, reload, rematch, history; cue ball reachable at 5 sizes |
+| `trivia` | against bots to the end; people answering in secret (early close, timeout, points equal to the server's), spectator, reload that keeps the answer, rematch with new questions, history; the bank's longest question at 5 sizes |
+| `minigolfe` | a course against bots and one with two people putting at once (drags on the screen compared with the server, giving up a putt, reload in the middle of a putt), spectator, rematch, history; 8 players at 5 sizes |
 | `rooms` | four people through the screen: the menu's room list (empty, Entrar, Assistir, rooms that empty out leaving it, 401 without a login), the host changing the game in the lobby, mid match and from the end panel (only the host has the button), everybody arriving with the same host, seats and code, whoever watches and whoever was reloading included, a game with fewer seats and the seat that frees up being taken, an old link, a code in use in the other game, going back to the first game, the browser's Back button; Fodinha's waiting room (seats, dragging the order, start, reload, vote to end); the button in every lobby, the picker and the list at 5 sizes |
 
 Prerequisites: Chrome installed and ports 3000/1999/4010 free (the suite kills whatever is on them and **deletes `.next`**, because Next caches what it
@@ -365,7 +460,7 @@ Then, on Vercel, set `NEXT_PUBLIC_PARTY_HOST=fodinha-party.<subdominio>.workers.
 a new Next deploy (`NEXT_PUBLIC_*` variables are embedded in the build). The old PartyKit stays up until
 you delete it, so rolling back is just restoring the variable. No data to migrate: rooms are ephemeral and the
 history stays in Supabase. When adding a new game: a class in `worker/index.ts`, a binding in `wrangler.jsonc` and a NEW
-migration (`v2`...) listing the class; never edit `v1` after the deploy. `Mimica` is in `v2`, `Monopoly` + `Banco` in `v3`, `Domino` + `Adedonha` in `v4`, `Cara` in `v5` and `Directory` (the room list, not a game) in `v6`; the next game goes in `v7`.
+migration (`v2`...) listing the class; never edit `v1` after the deploy. `Mimica` is in `v2`, `Monopoly` + `Banco` in `v3`, `Domino` + `Adedonha` in `v4`, `Cara` in `v5`, `Directory` (the room list, not a game) in `v6` and `Rabisco`, `Conchavo`, `Memoria`, `Damas`, `Minas`, `Vinteum`, `Botao`, `Sinuca`, `Minigolfe` and `Trivia` in `v7`; the next game goes in `v8`.
 
 **Keeping Supabase awake.** Supabase's free plan pauses a project that goes a week without database activity, and nothing on the
 site touches Supabase while nobody is playing. So the Worker has a daily Cron Trigger (`triggers.crons` in
@@ -407,7 +502,7 @@ What protects what (reviewed on 2026-11-28):
   out of the gate. Note the gate only guards the site: Supabase sign-ups go through Supabase's own API, so turn off open sign-ups in
   Supabase if the site must stay private.
 - **Secret game information** never leaves the room servers: each connection gets its own view (Fodinha, Uno, Dominó, Adedonha, Monopoly,
-  Forca, Cara a Cara). Fodinha (`src/lib/game/view.ts`) sends only your own cards, except in the blind one-card round, where it is the opposite.
+  Forca, Cara a Cara, Rabisco, Conchavo, Memória, Campo Minado, Vinte e Um, Trivia). Fodinha (`src/lib/game/view.ts`) sends only your own cards, except in the blind one-card round, where it is the opposite.
 - **Game state** lives in each room's own storage (Durable Objects). Fodinha used to keep it in the Supabase `rooms` table with the public
   key; `db-setup.js` now removes all public access to that table.
 - **Room list** (`GET /rooms`): any logged-in person sees every room with people in it (code, host, names and photos of who is there), and can open

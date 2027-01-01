@@ -182,6 +182,7 @@ async function startStack({ speed = 8, next = true, persist } = {}) {
     "--var", `DOMINO_SPEED:${speed}`, "--var", `ADEDONHA_SPEED:${speed}`,
     // Capped at 4: the Cara a Cara round end overlay (12 s) must stay up long enough for the suite to read it.
     "--var", `CARA_SPEED:${Math.min(speed, 4)}`,
+    ...["RABISCO", "CONCHAVO", "MEMORIA", "DAMAS", "MINAS", "VINTEUM", "BOTAO", "SINUCA", "MINIGOLFE", "TRIVIA"].flatMap((g) => ["--var", `${g}_SPEED:${Math.min(speed, 4)}`]),
   ], { env: { WRANGLER_SEND_METRICS: "false", CI: "1" } });
   await waitFor(() => /Ready on/i.test(party.text()), 120000, "o wrangler (room servers)");
 
@@ -214,7 +215,7 @@ async function startStack({ speed = 8, next = true, persist } = {}) {
       killPorts([PORTS.next]);
     }
     // compiles the routes on the first visit (otherwise the test's first navigation times out)
-    for (const p of ["/gate", "/lobby", "/lobby/monopoly", "/lobby/banco", "/monopoly/WARM", "/banco/WARM", "/lobby/domino", "/domino/WARM", "/lobby/adedonha", "/adedonha/WARM", "/lobby/cara", "/cara/WARM"]) {
+    for (const p of ["/gate", "/lobby", "/lobby/monopoly", "/lobby/banco", "/monopoly/WARM", "/banco/WARM", "/lobby/domino", "/domino/WARM", "/lobby/adedonha", "/adedonha/WARM", "/lobby/cara", "/cara/WARM", "/lobby/rabisco", "/rabisco/WARM", "/lobby/conchavo", "/conchavo/WARM", "/lobby/memoria", "/memoria/WARM", "/lobby/damas", "/damas/WARM", "/lobby/minas", "/minas/WARM", "/lobby/vinteum", "/vinteum/WARM", "/lobby/botao", "/botao/WARM", "/lobby/sinuca", "/sinuca/WARM", "/lobby/minigolfe", "/minigolfe/WARM", "/lobby/trivia", "/trivia/WARM"]) {
       try {
         await fetch(`${BASE}${p}`, { headers: { cookie: `fodinha_gate=${GATE_COOKIE_VALUE}` }, redirect: "manual" });
       } catch {}
@@ -234,14 +235,40 @@ async function startStack({ speed = 8, next = true, persist } = {}) {
   };
 }
 
+/**
+ * Uses a stack that is already running (`node e2e/stack.cjs`) instead of starting one: several suites, from several
+ * terminals, can share it. The history is read over HTTP and refreshed twice a second.
+ */
+async function attachStack() {
+  const history = [];
+  const refresh = async () => {
+    const rows = await fetch(`${SUPABASE_URL}/rest/v1/match_history`).then((r) => r.json());
+    history.splice(0, history.length, ...rows);
+  };
+  await waitFor(() => refresh().then(() => true), 5000, "a pilha de testes no ar (node e2e/stack.cjs)");
+  const timer = setInterval(() => refresh().catch(() => {}), 500);
+  return { mock: { history, security: { historyRejected: [], roomsHits: [] } }, async stop() { clearInterval(timer); } };
+}
+
 // ── browsers ────────────────────────────────────────────────────────────────
 let puppeteer;
+/** The profiles of this run (about 33 MB each): thrown away at the end, when Chrome no longer holds their files. */
+const profiles = [];
+process.on("exit", () => {
+  for (const dir of profiles) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    } catch {}
+  }
+});
 async function launchBrowser(extraArgs = []) {
   puppeteer = puppeteer || require("puppeteer");
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "fodinha-chrome-"));
+  profiles.push(userDataDir);
   return puppeteer.launch({
     executablePath: CHROME,
     headless: true,
-    userDataDir: fs.mkdtempSync(path.join(os.tmpdir(), "fodinha-chrome-")),
+    userDataDir,
     // Several people = several tabs: without these flags Chrome "freezes" the animations of tabs that are not in front
     // (framer-motion waits for requestAnimationFrame) and the screen of whoever is not focused looks stuck.
     args: [
@@ -375,5 +402,5 @@ async function shot(page, file, opts = {}) {
 
 module.exports = {
   ROOT, BASE, PORTS, SUPABASE_URL, SERVICE_KEY, GATE_PASSWORD, GATE_COOKIE_VALUE, sleep, suite, check, say, buffered, summary, results,
-  startStack, launchBrowser, newUser, peek, rawPlayer, waitFor, waitSel, clickSel, domClick, text, exists, shot, sessionJson,
+  startStack, attachStack, launchBrowser, newUser, peek, rawPlayer, waitFor, waitSel, clickSel, domClick, text, exists, shot, sessionJson,
 };

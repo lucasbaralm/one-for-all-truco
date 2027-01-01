@@ -7,6 +7,16 @@ import { useServiceStatus } from "@/components/ServiceStatus";
 import { ProfileHeader } from "@/components/lobby/ProfileHeader";
 import { MatchHistory } from "@/components/lobby/MatchHistory";
 import { RoomList } from "@/components/rooms/RoomList";
+import { RabiscoArt } from "@/components/rabisco/RabiscoArt";
+import { ConchavoArt } from "@/components/conchavo/ConchavoArt";
+import { MemoriaArt } from "@/components/memoria/MemoriaArt";
+import { DamasArt } from "@/components/damas/DamasArt";
+import { MinasArt } from "@/components/minas/MinasArt";
+import { VinteumArt } from "@/components/vinteum/VinteumArt";
+import { BotaoArt } from "@/components/botao/BotaoArt";
+import { SinucaArt } from "@/components/sinuca/SinucaArt";
+import { MinigolfeArt } from "@/components/minigolfe/MinigolfeArt";
+import { TriviaArt } from "@/components/trivia/TriviaArt";
 import { LUDO_COLORS } from "@/components/ludo/colors";
 import { GROUP_COLOR } from "@/lib/monopoly/editions";
 import { pokemonArtwork } from "@/lib/cara/catalog";
@@ -581,7 +591,7 @@ export default function GameMenu() {
             art={<AdedonhaArt />}
             delay={0.95}
             offline={offline}
-            className="lg:col-span-2 lg:col-start-2"
+            className="lg:col-span-2"
           />
           <GameCard
             href="/lobby/cara"
@@ -591,6 +601,116 @@ export default function GameMenu() {
             accent="#e11d48"
             art={<CaraArt />}
             delay={1.05}
+            offline={offline}
+            className="lg:col-span-2"
+          />
+          <GameCard
+            href="/lobby/rabisco"
+            title="Rabisco"
+            tagline="Desenhe a palavra secreta e corra pra adivinhar o desenho dos outros antes do tempo acabar."
+            chips={["2 a 10 jogadores", "Online", "Desenho"]}
+            accent="#ea580c"
+            art={<RabiscoArt />}
+            delay={1.15}
+            offline={offline}
+            className="lg:col-span-2"
+          />
+          <GameCard
+            href="/lobby/conchavo"
+            title="Conchavo"
+            tagline="Blefe, duvide e derrube os aliados dos outros no Arraial do Cochicho. Quem mente melhor fica por último."
+            chips={["2 a 6 jogadores", "Blefe", "Contra bots"]}
+            accent="#b45309"
+            art={<ConchavoArt />}
+            delay={1.25}
+            offline={offline}
+            className="lg:col-span-2"
+          />
+          <GameCard
+            href="/lobby/memoria"
+            title="Memória"
+            tagline="Vire duas cartas, ache os pares e não esqueça onde estava aquela. Quatro baralhos, até 48 cartas."
+            chips={["2 a 6 jogadores", "Online", "Contra bots"]}
+            accent="#0d9488"
+            art={<MemoriaArt />}
+            delay={1.35}
+            offline={offline}
+            className="lg:col-span-2"
+          />
+          <GameCard
+            href="/lobby/damas"
+            title="Damas"
+            tagline="As regras brasileiras de sempre: captura obrigatória, lei da maioria e dama voadora."
+            chips={["2 jogadores", "Online", "Contra bot"]}
+            accent="#b4532a"
+            art={<DamasArt />}
+            delay={1.45}
+            offline={offline}
+            className="lg:col-span-2"
+          />
+          <GameCard
+            href="/lobby/minas"
+            title="Campo Minado"
+            tagline="Todo mundo no mesmo campo ao mesmo tempo: quem limpar primeiro vence, quem pisar na mina espera."
+            chips={["2 a 6 jogadores", "Corrida", "Contra bots"]}
+            accent="#4d7c0f"
+            art={<MinasArt />}
+            delay={1.55}
+            offline={offline}
+            className="lg:col-span-2"
+          />
+          <GameCard
+            href="/lobby/vinteum"
+            title="Vinte e Um"
+            tagline="Chegue perto de 21 sem estourar e vença a banca. Fichas de brincadeira: ganha quem juntar mais."
+            chips={["2 a 6 jogadores", "Cartas", "Contra bots"]}
+            accent="#047857"
+            art={<VinteumArt />}
+            delay={1.65}
+            offline={offline}
+            className="lg:col-span-2"
+          />
+          <GameCard
+            href="/lobby/botao"
+            title="Futebol de Botão"
+            tagline="Puxe, mire e solte: petelecos com física de verdade, tabela na borda e gol de placa."
+            chips={["2 jogadores", "Física", "Contra bot"]}
+            accent="#15803d"
+            art={<BotaoArt />}
+            delay={1.75}
+            offline={offline}
+            className="lg:col-span-2"
+          />
+          <GameCard
+            href="/lobby/sinuca"
+            title="Sinuca"
+            tagline="Lisas contra listradas, e a 8 por último. Mire, dose a força e cuidado pra não matar a branca."
+            chips={["2 ou 4 jogadores", "Física", "Contra bots"]}
+            accent="#0f766e"
+            art={<SinucaArt />}
+            delay={1.85}
+            offline={offline}
+            className="lg:col-span-2"
+          />
+          <GameCard
+            href="/lobby/minigolfe"
+            title="Minigolfe"
+            tagline="Todo mundo taca ao mesmo tempo: desvie do moinho, fuja da água e feche o buraco com menos tacadas."
+            chips={["2 a 8 jogadores", "Física", "Contra bots"]}
+            accent="#65a30d"
+            art={<MinigolfeArt />}
+            delay={1.95}
+            offline={offline}
+            className="lg:col-span-2"
+          />
+          <GameCard
+            href="/lobby/trivia"
+            title="Trivia"
+            tagline="Quatro alternativas e o tempo correndo: quem acerta mais rápido ganha mais pontos."
+            chips={["2 a 10 jogadores", "Quiz", "Contra bots"]}
+            accent="#7c3aed"
+            art={<TriviaArt />}
+            delay={2.05}
             offline={offline}
             className="lg:col-span-2"
           />

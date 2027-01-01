@@ -1,0 +1,418 @@
+/* Minigolfe: a garden of cut paper. The table measures the stage of the room kit (container `kit`): stacked on a phone or
+   half a screen, with the people on the right on a wide one. */
+.golf {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 8px;
+  grid-template: "info" auto "people" auto "field" minmax(0, 1fr) / minmax(0, 1fr);
+}
+.golf-info {
+  grid-area: info;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 14px;
+  background: rgb(10 32 18 / 0.72);
+  padding: 6px 12px;
+}
+.golf-kicker {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #bef264;
+}
+.golf-time {
+  flex: 1 1 0;
+  min-width: 90px;
+}
+.golf-people {
+  grid-area: people;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(150px, 22%), 1fr));
+  gap: 5px;
+}
+.golf-person {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  border-radius: 10px;
+  background: rgb(10 32 18 / 0.72);
+  padding: 4px 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #f4f4f5;
+}
+.golf-person[data-me] {
+  outline: 2px solid rgb(190 242 100 / 0.7);
+  outline-offset: -2px;
+}
+.golf-person[data-done] {
+  background: rgb(10 32 18 / 0.45);
+}
+.golf-dot {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  border-radius: 999px;
+  border: 1.5px solid #fff;
+}
+.golf-strokes {
+  min-width: 1.5em;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.14);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.golf-total {
+  min-width: 1.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #bef264;
+}
+
+.golf-field {
+  grid-area: field;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  /* the finger pulls the ball, it never scrolls the page */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.golf-live {
+  cursor: grab;
+}
+.golf-live:active {
+  cursor: grabbing;
+}
+.golf-paper {
+  position: relative;
+  border-radius: 22px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+}
+.golf-ball {
+  pointer-events: none;
+}
+.golf-other {
+  opacity: 0.72;
+}
+.golf-other[data-home] .golf-name {
+  display: none;
+}
+.golf-name {
+  font-size: 11px;
+  font-weight: 800;
+  fill: #fff;
+  paint-order: stroke;
+  stroke: rgb(15 40 20 / 0.85);
+  stroke-width: 3px;
+}
+.golf-ring {
+  animation: golf-ring 1.5s ease-in-out infinite;
+}
+@keyframes golf-ring {
+  50% {
+    opacity: 0.25;
+    transform: scale(1.25);
+  }
+}
+.golf-flag {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: golf-flag 2.2s ease-in-out infinite;
+}
+@keyframes golf-flag {
+  50% {
+    transform: scaleX(0.82) skewY(5deg);
+  }
+}
+.golf-power {
+  position: absolute;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #14210c;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* What just happened, over the field; none of it catches the finger. */
+.golf-banner,
+.golf-moment {
+  grid-area: field;
+  place-self: center;
+  z-index: 20;
+  max-width: 94%;
+  text-align: center;
+  pointer-events: none;
+}
+.golf-banner {
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: #fff8e7;
+  padding: 10px 26px;
+  color: #23401a;
+  box-shadow: 0 8px 0 rgb(0 0 0 / 0.22);
+  animation: golf-banner 2.1s ease both;
+}
+.golf-banner span {
+  font-size: 0.75rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #4f7a2f;
+}
+.golf-banner strong {
+  font-size: 1.35rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+@keyframes golf-banner {
+  0% {
+    opacity: 0;
+    transform: translateY(-26px) rotate(-3deg);
+  }
+  14%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(18px) rotate(2deg);
+    visibility: hidden;
+  }
+}
+.golf-moment {
+  border-radius: 999px;
+  padding: 8px 24px;
+  font-size: clamp(1.15rem, 5cqw, 2.1rem);
+  font-weight: 900;
+  line-height: 1.15;
+  box-shadow: 0 7px 0 rgb(0 0 0 / 0.22);
+  animation: golf-moment 1.7s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.golf-moment-good {
+  background: #d9f99d;
+  color: #23401a;
+}
+.golf-moment-bad {
+  background: #bfe8ff;
+  color: #0c4a6e;
+}
+.golf-moment-news {
+  align-self: start;
+  margin-top: 10px;
+  background: #ffd93d;
+  padding: 4px 16px;
+  font-size: 0.95rem;
+  color: #5b3200;
+}
+.golf-moment-ace {
+  background: #ffd93d;
+  color: #5b3200;
+}
+@keyframes golf-moment {
+  0% {
+    opacity: 0;
+    transform: scale(0.5) rotate(-6deg);
+  }
+  18%,
+  78% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+}
+
+/* The scorecard */
+.golf-card-back {
+  grid-area: 1 / 1 / -1 / -1;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  background: rgb(6 24 12 / 0.62);
+  overflow: auto;
+}
+.golf-card {
+  max-width: 100%;
+  border-radius: 18px;
+  background: #fff8e7;
+  padding: 16px 18px;
+  color: #23401a;
+  box-shadow: 0 9px 0 rgb(0 0 0 / 0.25);
+}
+.golf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+.golf-table th,
+.golf-table td {
+  padding: 3px 6px;
+  text-align: center;
+}
+.golf-table thead {
+  font-size: 0.78rem;
+  color: #4f7a2f;
+}
+.golf-par th {
+  border-bottom: 2px dashed #cbbf98;
+  font-weight: 600;
+}
+.golf-table [data-now] {
+  background: rgb(148 217 88 / 0.28);
+}
+.golf-table tbody tr[data-me] {
+  font-weight: 800;
+}
+.golf-table .golf-who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 190px;
+  text-align: left;
+}
+.golf-card .golf-dot {
+  border-color: #23401a;
+}
+.golf-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75em;
+  height: 1.75em;
+  border-radius: 999px;
+}
+.golf-good {
+  background: #2f9e44;
+  color: #fff;
+}
+.golf-bad {
+  background: #e03131;
+  color: #fff;
+}
+.golf-over {
+  box-shadow: inset 0 0 0 2px #f0a35a;
+}
+.golf-diff {
+  margin-left: 2px;
+  font-weight: 700;
+  color: #4f7a2f;
+}
+/* TimeBar comes in light colors, for dark backgrounds */
+.golf-card-time > div {
+  background: rgb(35 64 26 / 0.2);
+}
+.golf-card-time > span {
+  color: #23401a;
+}
+.golf-next {
+  min-height: 42px;
+  flex: none;
+  border-radius: 12px;
+  background: #2f9e44;
+  padding: 0 16px;
+  font-weight: 900;
+  color: #fff;
+}
+.golf-next:hover {
+  background: #37b24d;
+}
+.golf-next:disabled {
+  background: #cbbf98;
+  color: #23401a;
+}
+
+@container kit (min-aspect-ratio: 13/10) {
+  .golf {
+    gap: 10px;
+    grid-template: "field info" auto "field people" minmax(0, 1fr) / minmax(0, 1fr) clamp(180px, 19cqw, 250px);
+  }
+  .golf-info {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 10px 12px;
+  }
+  .golf-time {
+    flex: none;
+  }
+  .golf-people {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    overflow-y: auto;
+  }
+  .golf-person {
+    padding: 7px 10px;
+    font-size: 0.9rem;
+  }
+}
+@container kit (max-width: 480px) {
+  .golf {
+    gap: 6px;
+  }
+  .golf-people {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .golf-person {
+    padding: 2px 7px;
+    font-size: 0.75rem;
+  }
+  /* five or more: four in a row, only this hole's strokes (the totals are on the scorecard) */
+  .golf-people:has(> :nth-child(5)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .golf-people:has(> :nth-child(5)) .golf-person {
+    gap: 4px;
+    padding: 2px 5px;
+    font-size: 0.7rem;
+  }
+  .golf-people:has(> :nth-child(5)) .golf-total {
+    display: none;
+  }
+  .golf-name {
+    font-size: 9.5px;
+  }
+  .golf-card {
+    padding: 12px 10px;
+  }
+  .golf-table {
+    font-size: 0.8rem;
+  }
+  .golf-table th,
+  .golf-table td {
+    padding: 3px;
+  }
+  .golf-table .golf-who {
+    max-width: 92px;
+  }
+  .golf-mark {
+    width: 1.55em;
+    height: 1.55em;
+  }
+  .golf-diff {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .golf-ring,
+  .golf-flag {
+    animation: none;
+  }
+}
