@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import * as adedonha from "./adedonha/engine";
+import * as botao from "./botao/engine";
 import * as cara from "./cara/engine";
+import * as conchavo from "./conchavo/engine";
+import * as damas from "./damas/engine";
 import * as dobble from "./dobble/engine";
 import * as domino from "./domino/engine";
 import * as forca from "./forca/engine";
@@ -8,16 +11,23 @@ import * as fodinha from "./game/lobby";
 import { GAMES, GAME_IDS, gameOfParty, isGame, randomRoomCode, roomPath, seatsLabel, watchersIn } from "./games";
 import * as ludo from "./ludo/engine";
 import { HISTORY_PREFIX } from "./matchHistory";
+import * as memoria from "./memoria/engine";
 import * as mimica from "./mimica/engine";
+import * as minas from "./minas/engine";
+import * as minigolfe from "./minigolfe/engine";
 import * as monopoly from "./monopoly/engine";
+import * as rabisco from "./rabisco/engine";
 import { mulberry32 } from "./random";
+import * as sinuca from "./sinuca/engine";
+import * as trivia from "./trivia/engine";
 import * as uno from "./uno/engine";
+import * as vinteum from "./vinteum/engine";
 
 // The catalog repeats numbers that belong to the engines (the home page must not load all of them): this keeps both equal.
 
 describe("catálogo de jogos", () => {
   it("as vagas são as do motor de cada jogo", () => {
-    for (const [game, engine] of Object.entries({ adedonha, dobble, domino, forca, ludo, mimica, monopoly, banco: monopoly, uno }) as [keyof typeof GAMES, { MIN_PLAYERS: number; MAX_PLAYERS: number }][]) {
+    for (const [game, engine] of Object.entries({ adedonha, dobble, domino, forca, ludo, mimica, monopoly, banco: monopoly, uno, rabisco, conchavo, memoria, damas, minas, vinteum, botao, sinuca, minigolfe, trivia }) as [keyof typeof GAMES, { MIN_PLAYERS: number; MAX_PLAYERS: number }][]) {
       expect([game, GAMES[game].min, GAMES[game].max]).toEqual([game, engine.MIN_PLAYERS, engine.MAX_PLAYERS]);
     }
     expect([GAMES.cara.min, GAMES.cara.max]).toEqual([cara.PLAYERS, cara.PLAYERS]);

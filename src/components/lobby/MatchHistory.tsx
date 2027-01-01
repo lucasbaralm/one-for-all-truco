@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { History, Trophy } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
-import { Game, HISTORY_PREFIX as PREFIX, PREFIXED_GAMES, Summary, describeResult, gameOf, roomCodeOf } from "@/lib/matchHistory";
+import { DRAW, Game, HISTORY_PREFIX as PREFIX, PREFIXED_GAMES, Summary, describeResult, gameOf, roomCodeOf } from "@/lib/matchHistory";
 
 const BADGE: Record<Game, { label: string; className: string }> = {
   fodinha: { label: "Fodinha", className: "bg-red-500/20 text-red-300" },
@@ -18,6 +18,16 @@ const BADGE: Record<Game, { label: string; className: string }> = {
   domino: { label: "Dominó", className: "bg-amber-500/20 text-amber-200" },
   adedonha: { label: "Adedonha", className: "bg-cyan-500/20 text-cyan-300" },
   cara: { label: "Cara a Cara", className: "bg-rose-500/20 text-rose-300" },
+  rabisco: { label: "Rabisco", className: "bg-orange-500/20 text-orange-300" },
+  conchavo: { label: "Conchavo", className: "bg-amber-600/20 text-amber-300" },
+  memoria: { label: "Memória", className: "bg-teal-500/20 text-teal-300" },
+  damas: { label: "Damas", className: "bg-orange-700/30 text-orange-200" },
+  minas: { label: "Campo Minado", className: "bg-lime-500/20 text-lime-300" },
+  vinteum: { label: "Vinte e Um", className: "bg-emerald-500/20 text-emerald-300" },
+  botao: { label: "Futebol de Botão", className: "bg-green-500/20 text-green-300" },
+  sinuca: { label: "Sinuca", className: "bg-teal-600/20 text-teal-300" },
+  minigolfe: { label: "Minigolfe", className: "bg-lime-600/20 text-lime-300" },
+  trivia: { label: "Trivia", className: "bg-violet-500/20 text-violet-300" },
 };
 
 interface MatchRow {
@@ -77,7 +87,7 @@ export function MatchHistory({ game, limit = 5 }: { game?: Game; limit?: number 
                 </div>
                 <div className="flex items-center gap-2">
                   <Trophy className="w-4 h-4 text-yellow-500" />
-                  <span className="text-white font-bold text-lg">{match.winner_name} venceu!</span>
+                  <span className="text-white font-bold text-lg">{match.winner_name === DRAW ? DRAW : `${match.winner_name} venceu!`}</span>
                 </div>
                 <div className="text-sm text-zinc-400">{match.players_summary.map((p) => describeResult(g, p)).join(" • ")}</div>
               </div>

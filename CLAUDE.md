@@ -35,6 +35,19 @@ storage persistence and restore, kicking, reactions, WebRTC signal relay (`suppo
 the server key and `room_id = historyPrefix() + roomCode`. With `perViewer()` true it sends one message per connection
 (`stateMessage(state, viewerId)`); viewer `null` = someone only watching.
 
+### The room kit (use it for a new game)
+
+The ten newest games share everything that is not the game itself; a new one should start from here instead of copying an older game:
+
+- `src/lib/roomkit/`: `seats.ts` (seats, host, bots, the `SeatMessage` protocol, `?bots=&level=`), `controller.ts` (`SeatController`: host permissions,
+  pause, game clock, timers; a game implements `start`, `play`, `toLobby`, `schedule`), `feed.ts` (`diffWith`). Rabisco, Conchavo, Memória and Damas
+  were written before `SeatController` and have controllers of their own, with the same messages.
+- `party/seat-room.ts` (`SeatRoom`): `GameRoom` for a state with `version`, `phase` and `players`; a game's room is its controller, `toView` and the
+  history row. `party/seat-room.test.ts` runs the same contract against every one of them: add yours to `ROOMS`.
+- `src/components/roomkit/`: `useSeatSession`, `WithUser` + `RoomScreens` (login, connecting, kicked, changing game), `SeatLobby` + `Choice`, `GameFrame`
+  (header, status, reactions, rules, leaving, end panel; the table goes inside `.kit-stage`, a size container named `kit`), `TimeBar`, `useEventSounds`,
+  `GameLobbyPage`. A draw is `winnerId: null` with `MatchEnd.headline`, and `"Empate"` (`DRAW`) as the winner's name in the history. When a pair wins together, set `MatchEnd.won` (Sinuca).
+
 ### Between rooms: changing game and the room list
 
 - `src/lib/games.ts` is the catalog of games (label, `party`, route, seats, color, emoji) used by both features; `games.test.ts` checks the
@@ -49,7 +62,8 @@ the server key and `room_id = historyPrefix() + roomCode`. With `perViewer()` tr
 - **Room list**: a room calls `report()` after anything that changes who is there or the phase (`GameRoom` does it), `RoomLink` drops the repeats
   and sends a heartbeat every 60 s; `RoomDirectory` (`party/directory.ts`) lives in memory in ONE `Directory` object and serves `GET /rooms` to
   whoever has a valid login. Nothing about the match may go into `RoomEntry` (a test checks its keys).
-- `usePartyRoom` also asks for a seat when one frees up in the lobby and I am only watching (`freeSeatKey` in `roomRules.ts`), until `leave` is sent.
+- `usePartyRoom` also asks for a seat when one frees up in the lobby and I am only watching (`freeSeatKey` in `roomRules.ts`), until `leave` is sent. A join that gets
+  no answer in 5 s (`joinWasLost`: a lobby with a free seat, without me and without an error) makes it connect again, up to 3 times.
 
 ### Secrets
 
@@ -64,7 +78,7 @@ player and of a spectator. Reveal it in `toView` only when the phase allows (rou
 3. `worker/index.ts`: import and `export const <Binding> = partyServer(<Game>Room, "<game>")`. `worker/env.d.ts`: the binding and `<GAME>_SPEED`.
 4. `wrangler.jsonc`: a binding (its NAME is the URL segment `/parties/<binding lowercased>/<room>`, the client's `party:`)
    and a NEW migration tag listing the class. Never edit an existing tag. Used: v1 Main/Ludo/Dobble/Uno/Forca, v2 Mimica,
-   v3 Monopoly/Banco, v4 Domino/Adedonha, v5 Cara, v6 Directory (the room list). Next game: v7.
+   v3 Monopoly/Banco, v4 Domino/Adedonha, v5 Cara, v6 Directory (the room list), v7 Rabisco/Conchavo/Memoria/Damas/Minas/Vinteum/Botao/Sinuca/Minigolfe/Trivia. Next game: v8.
 5. `src/lib/matchHistory.ts`: add to `Game`, `HISTORY_PREFIX` (`"<GAME>:"`) and `describeResult`; `src/components/lobby/MatchHistory.tsx`:
    a `BADGE`; cases in `src/lib/matchHistory.test.ts`. `src/lib/games.ts`: its entry in `GAMES` (then `room-link.test.ts` covers moving to and from it).
    In the screens: `<RoomSwitch>` around the content of `<Game>Room.tsx`, `<ChangeGameButton>` in the lobby and in the match header.
@@ -119,6 +133,45 @@ player and of a spectator. Reveal it in `toView` only when the phase allows (rou
   side) can skip typing: `passAloud` lets either one pass the asker's turn, with a `seen` question count so two taps pass only once. The board grid picks 10x3, 6x5, 5x6 or
   3x10 from its container's aspect (`cara.css`). Two E2E suites: `cara` (the main flows) and
   `cara-edge` (join by code, kick, leave, watchers, reloads, simultaneous taps, repeated guess, Back button, rematch).
+- **Memória** (`memoria`): `board` and the bots' `memory` never leave the server (`toView` sends `faces`, null = down); `chooseFlip` may only
+  match positions in its memory. `settle` closes the two open cards after `MISS_MS`/`PAIR_MS`. `components/memoria/layout.ts` picks the columns
+  (pure, tested); `azulejos.ts` holds the 24 tiles as data. `Cards.tsx` drops a face from the DOM once the card has turned back. Deck and size
+  also come from `?deck=&pairs=`.
+- **Campo Minado** (`minas`): one `mines` layout, and per player `open`/`flags`; `toView` sends only my `squares` (a string, one letter per
+  square: `0-8 ? f x`, plus `m w` at the end) and everybody's percent, so mines never leave the server before the end. `layout.ts` (pure) sizes
+  the squares and decides what a tap means (`tapOn`). Bots cheat by design (they know the safe squares; the level sets pace and slips), and
+  `nextBot` keeps their pace across other people's moves. Setup also comes from `?field=`.
+- **Damas** (`damas`): public state, but `toView` sends `moves` only to whoever has the turn. `board.ts` has the rules (squares 0..63, majority
+  law), `steps.ts` turns legal moves into touches (next landing, ambiguous routes) and keeps each piece's identity, and `useBoard.ts` replays
+  the rival's move hop by hop. A move is sent only when whole. `awaySince` restarts when the room is restored.
+- **Conchavo** (`conchavo`): steps `action`, `react`, `block`, `lose`, `ransom`, `swap`; replies carry `stepNo`, so a late click is refused, and
+  a pass while others still think keeps the same step and clock. `ACTIONS` in `cards.ts` drives rules, screen and bots; bots only use their own
+  hand, face up cards and their own peeks (tested by shuffling the rest). `toView` never says whether a claim is true.
+  `components/conchavo/table.ts` (pure, tested) holds what the screen says; the reveal covers rivals and scene, never the decision panel.
+- **Vinte e Um** (`vinteum`): toy chips only, 100 per match. Everybody acts at once, so the controller keeps one due time per bot or dropped
+  player. Public state except the house's second card and the deck (`toView`). The server settles a round in one step; `useHouseReveal` opens the
+  house's cards on the server clock and holds results, chips and feed lines until the last one. `testkit.ts` deals fixed hands for tests. Rounds
+  also come from `?rounds=`.
+- **Futebol de Botão** (`botao`): only the flick travels. The server runs `physics.ts` (fixed step, only + - * / and sqrt, so every machine
+  agrees) and each screen replays it from `replay.from` (`film.ts`, `usePlayback.ts`), then settles on `table`; nothing on screen may reveal the
+  result before the film ends. `settle` keeps the ball off the border and buttons out of the keepers. `aim.ts` maps screen to pitch for both
+  sides, lying or standing (pure, tested). `Pitch.tsx` moves the pieces without React. Goals also come from `?goals=`.
+- **Rabisco** (`rabisco`): no bots, 2 to 10. The drawing is NOT in the state: `ink` (one pen movement, relayed to all but its sender) and
+  `canvas` (everything: on connect, on a new turn, or to a drawer whose ink was refused), saved under the storage key `drawing` at most once a
+  second. `ink.ts` `applyInk` runs on both sides. `components/rabisco/sketch.ts` paints outside React, on the same canvas size for everybody
+  (the bucket works on pixels) and segment by segment. The word and the "close" result are cut in `toView`.
+- **Sinuca** (`sinuca`): public state; only the shot travels (`{no, vx, vy, cue?}`). The server runs `physics.ts` (fixed step, only + - * / and
+  sqrt), and screens replay `replay` (`film.ts`, `usePlayback.ts`) before settling on `table`; nothing may reveal the result earlier. `judge` in
+  `engine.ts` holds the fouls. `player.side` is 0/1 by seat parity, `group` belongs to side 0, and `winnerId` is the first player of the winning
+  side. `aim.ts` maps the screen to the table, lying or standing (pure, tested); its `ROOM` numbers must match `sinuca.css`. After changing the
+  physics, check the break and bot strength again (`simulation.test.ts`).
+- **Trivia** (`trivia`): the bank (`questions/`, `bank.ts`) is server only; screens import values only from `config.ts`, `feed.ts` and `setup.ts`
+  (`bank.test.ts` walks the imports). `toView` cuts the right answer and others' choices until `reveal`. `used` survives rematches so questions
+  don't repeat. `answer` and `next` carry `no`, so late clicks don't count. Setup also comes from `?themes=&count=&seconds=`.
+- **Minigolfe** (`minigolfe`): public state; only the putt travels (`{vx, vy, at}`). The server runs `physics.ts` (fixed step, only + - * / and sqrt) on
+  arrival, but the result only counts at `land`. Screens replay `roll` by the hole's clock (`film.ts`, `clock.ts`), so a reload stays in step. Moving
+  obstacles are a pure function of that clock. `fit.ts` maps the screen to the hole, lying or standing. After changing the physics or `holes.ts`,
+  check bot strength again (`bot.test.ts`). Holes also come from `?holes=`.
 
 ## Screens and layout
 
@@ -141,6 +194,7 @@ player and of a spectator. Reveal it in `toView` only when the phase allows (rou
   `stack.mock.history`), `wrangler dev` :1999 with `*_SPEED` vars, `next dev` :3000, one system Chrome per person (`kit.newUser`).
   `kit.peek(room, party, name)` reads one person's raw view without taking a seat; check the screen against it. Ports are killed
   and `.next` is deleted on start. A Next compile error looks like a timeout: run `node e2e/stack.cjs` and open the page.
+  `ATTACH=1 node e2e/run.cjs <suite>` uses the stack that `node e2e/stack.cjs` left running (nothing is restarted or killed): the quick way to repeat a suite.
   `LANES=3` runs three suites at a time on the same stack (`rooms` and `server` always run alone); a suite must only touch rooms it
   created. Screenshots go to `e2e/out/`. Leaving a page with `goto("about:blank")` may put it in Chrome's back/forward cache (its JS heap
   survives a `goBack()`); the screen follows the server a few ms after a `peek` sees a change, so wait on the screen too.

@@ -1,0 +1,27 @@
+/* The space of a match under the header and the status line. It measures itself: each game lays out its table with container
+   queries (`@container kit (min-aspect-ratio: 13/10)`, cqw/cqh), never with tuned vh values. */
+.kit-stage {
+  container: kit / size;
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* Narrow phones: with six buttons in the header the room code would be cut. */
+@media (max-width: 429px) {
+  .kit-header {
+    gap: 0.375rem;
+  }
+  .kit-header > span {
+    letter-spacing: 0;
+  }
+  .kit-header-buttons {
+    gap: 0.125rem;
+  }
+  .kit-header-buttons button {
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+  }
+}

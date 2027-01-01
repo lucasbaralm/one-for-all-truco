@@ -22,6 +22,16 @@
       { "name": "Domino", "class_name": "Domino" },
       { "name": "Adedonha", "class_name": "Adedonha" },
       { "name": "Cara", "class_name": "Cara" },
+      { "name": "Rabisco", "class_name": "Rabisco" },
+      { "name": "Conchavo", "class_name": "Conchavo" },
+      { "name": "Memoria", "class_name": "Memoria" },
+      { "name": "Damas", "class_name": "Damas" },
+      { "name": "Minas", "class_name": "Minas" },
+      { "name": "Vinteum", "class_name": "Vinteum" },
+      { "name": "Botao", "class_name": "Botao" },
+      { "name": "Sinuca", "class_name": "Sinuca" },
+      { "name": "Minigolfe", "class_name": "Minigolfe" },
+      { "name": "Trivia", "class_name": "Trivia" },
       // Not a game: the live list of rooms (worker/directory.ts), read by GET /rooms.
       { "name": "Directory", "class_name": "Directory" }
     ]
@@ -33,7 +43,8 @@
     { "tag": "v3", "new_sqlite_classes": ["Monopoly", "Banco"] },
     { "tag": "v4", "new_sqlite_classes": ["Domino", "Adedonha"] },
     { "tag": "v5", "new_sqlite_classes": ["Cara"] },
-    { "tag": "v6", "new_sqlite_classes": ["Directory"] }
+    { "tag": "v6", "new_sqlite_classes": ["Directory"] },
+    { "tag": "v7", "new_sqlite_classes": ["Rabisco", "Conchavo", "Memoria", "Damas", "Minas", "Vinteum", "Botao", "Sinuca", "Minigolfe", "Trivia"] }
   ],
 
   // SUPABASE_URL and SUPABASE_ANON_KEY are NOT kept here:

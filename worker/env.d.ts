@@ -12,6 +12,16 @@ declare namespace Cloudflare {
     Domino: DurableObjectNamespace;
     Adedonha: DurableObjectNamespace;
     Cara: DurableObjectNamespace;
+    Rabisco: DurableObjectNamespace;
+    Conchavo: DurableObjectNamespace;
+    Memoria: DurableObjectNamespace;
+    Damas: DurableObjectNamespace;
+    Minas: DurableObjectNamespace;
+    Vinteum: DurableObjectNamespace;
+    Botao: DurableObjectNamespace;
+    Sinuca: DurableObjectNamespace;
+    Minigolfe: DurableObjectNamespace;
+    Trivia: DurableObjectNamespace;
     // Not a game: the live list of rooms (worker/directory.ts).
     Directory: DurableObjectNamespace<import("./directory").Directory>;
     SUPABASE_URL: string;
@@ -35,5 +45,15 @@ declare namespace Cloudflare {
     DOMINO_SPEED?: string;
     ADEDONHA_SPEED?: string;
     CARA_SPEED?: string;
+    RABISCO_SPEED?: string;
+    CONCHAVO_SPEED?: string;
+    MEMORIA_SPEED?: string;
+    DAMAS_SPEED?: string;
+    MINAS_SPEED?: string;
+    VINTEUM_SPEED?: string;
+    BOTAO_SPEED?: string;
+    SINUCA_SPEED?: string;
+    MINIGOLFE_SPEED?: string;
+    TRIVIA_SPEED?: string;
   }
 }

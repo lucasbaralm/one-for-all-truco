@@ -333,7 +333,11 @@ module.exports = async function multi({ browser, stack }, edition = "monopoly") 
   const aOver = await a.page.evaluate((sel) => document.querySelector(sel).innerText, GAME_OVER);
   const bOver = await b.page.evaluate((sel) => document.querySelector(sel).innerText, GAME_OVER);
   check("os dois painéis dizem o lugar de cada um (quem desistiu por último fica em 2º: Alice 2º, Bruno 3º)", /2º lugar/.test(aOver) && /3º lugar/.test(bOver), { aOver: aOver.slice(0, 60), bOver: bOver.slice(0, 60) });
-  const hist = stack.mock.history.filter((h) => h.room_id === `${isBR ? "BANCO" : "MONOPOLY"}:${room}`);
+  const rows = () => stack.mock.history.filter((h) => h.room_id === `${isBR ? "BANCO" : "MONOPOLY"}:${room}`);
+  // With ATTACH the history is read twice a second; the wait after the first row is for a second one that should not exist.
+  await waitFor(() => rows().length > 0, 8000, "o histórico").catch(() => {});
+  await sleep(700);
+  const hist = rows();
   check("o histórico foi gravado uma vez, com o bot como vencedor", hist.length === 1 && /Robô/.test(hist[0].winner_name), hist);
   await a.page.evaluate((sel) => [...document.querySelector(sel).querySelectorAll("button")].find((x) => /Voltar para a sala/.test(x.innerText)).click(), GAME_OVER);
   await waitSel(a.page, "[data-mono-lobby]", 15000);

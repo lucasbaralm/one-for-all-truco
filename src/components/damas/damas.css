@@ -1,0 +1,110 @@
+/* The Damas table. The board is the largest square that fits the stage: beside the players when it is wide, between them
+   when it is tall. Everything on the board is measured in eighths of it. */
+
+.damas-table {
+  --strip: 3.6rem;
+  --gap: 0.4rem;
+  --board: min(100cqw, 100cqh - 2 * var(--strip) - 2 * var(--gap));
+  height: 100%;
+  display: grid;
+  gap: var(--gap);
+  justify-content: center;
+  grid-template-columns: var(--board);
+  grid-template-rows: var(--strip) var(--board) var(--strip) minmax(0, 1fr);
+  grid-template-areas: "rival" "board" "mine" "feed";
+}
+.damas-rival { grid-area: rival; }
+.damas-mine { grid-area: mine; }
+.damas-feed { grid-area: feed; min-height: 0; overflow: hidden; padding-top: 0.25rem; }
+
+@container kit (min-aspect-ratio: 13/10) {
+  .damas-table {
+    --side: clamp(10rem, 24cqw, 18rem);
+    --gap: 0.9rem;
+    --board: min(100cqh, 100cqw - 2 * var(--side) - 2 * var(--gap));
+    grid-template-columns: var(--side) var(--board) var(--side);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "feed board rival" "feed board ." "feed board mine";
+  }
+}
+
+.damas-board {
+  grid-area: board;
+  align-self: center;
+  width: var(--board);
+  height: var(--board);
+  padding: calc(var(--board) * 0.038);
+  position: relative;
+  border-radius: calc(var(--board) * 0.022);
+  background:
+    repeating-linear-gradient(94deg, rgb(0 0 0 / 0.14) 0 2px, transparent 2px 9px, rgb(255 220 170 / 0.06) 9px 11px, transparent 11px 17px),
+    linear-gradient(135deg, #7a4522, #4e2a13 55%, #6a3a1b);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5), inset 0 0 0 2px rgb(255 214 160 / 0.22), inset 0 0 0 5px rgb(0 0 0 / 0.25);
+}
+.damas-label {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  line-height: 1;
+  color: rgb(255 226 183 / 0.72);
+  font-size: calc(var(--board) * 0.022);
+}
+.damas-squares {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px #2d1608, inset 0 0 calc(var(--board) * 0.03) rgb(0 0 0 / 0.35);
+  background:
+    repeating-linear-gradient(88deg, rgb(70 35 10 / 0.1) 0 1px, transparent 1px 7px, rgb(255 240 210 / 0.07) 7px 9px, transparent 9px 15px),
+    repeating-conic-gradient(#8f5f38 0 25%, #eccf9b 0 50%) 0 0 / 25% 25%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.damas-cell {
+  position: absolute;
+  width: 12.5%;
+  height: 12.5%;
+}
+.damas-mark-last { background: rgb(255 205 70 / 0.34); }
+.damas-mark-from { background: rgb(120 220 130 / 0.45); }
+.damas-piece { pointer-events: none; z-index: 2; }
+.damas-piece[data-moving] { z-index: 4; }
+.damas-piece svg { display: block; width: 100%; height: 100%; }
+/* The piece that must (or may) capture now. */
+.damas-must::before {
+  content: "";
+  position: absolute;
+  inset: 3%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 calc(var(--board) * 0.006) #ffd24a, 0 0 calc(var(--board) * 0.025) #ffb300;
+  animation: damas-pulse 1.1s ease-in-out infinite;
+}
+@keyframes damas-pulse {
+  50% { opacity: 0.35; }
+}
+.damas-square {
+  z-index: 5;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: default;
+  touch-action: none;
+}
+.damas-square[data-can] { cursor: pointer; }
+.damas-square:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+/* Where the piece can land. */
+.damas-square[data-step]::after {
+  content: "";
+  position: absolute;
+  inset: 32%;
+  border-radius: 50%;
+  background: #7ee08a;
+  box-shadow: 0 0 0 calc(var(--board) * 0.005) rgb(10 60 20 / 0.55), 0 0 calc(var(--board) * 0.02) rgb(126 224 138 / 0.8);
+}
+.damas-square[data-step]:hover::after { inset: 24%; }
+@media (prefers-reduced-motion: reduce) {
+  .damas-must::before { animation: none; }
+}

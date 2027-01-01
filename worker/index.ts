@@ -1,14 +1,24 @@
 import { routePartykitRequest } from "partyserver";
 import AdedonhaRoom from "../party/adedonha";
+import BotaoRoom from "../party/botao";
 import CaraRoom from "../party/cara";
+import ConchavoRoom from "../party/conchavo";
+import DamasRoom from "../party/damas";
 import DobbleRoom from "../party/dobble";
 import DominoRoom from "../party/domino";
 import FodinhaRoom from "../party/server";
 import ForcaRoom from "../party/forca";
 import LudoRoom from "../party/ludo";
+import MemoriaRoom from "../party/memoria";
 import MimicaRoom from "../party/mimica";
+import MinasRoom from "../party/minas";
+import MinigolfeRoom from "../party/minigolfe";
 import { BancoRoom, MonopolyRoom } from "../party/monopoly";
+import RabiscoRoom from "../party/rabisco";
+import SinucaRoom from "../party/sinuca";
+import TriviaRoom from "../party/trivia";
 import UnoRoom from "../party/uno";
+import VinteumRoom from "../party/vinteum";
 import { keepSupabaseAwake } from "../party/keepalive";
 import { handleWakeRequest, wakeSupabase } from "../party/supabaseWake";
 import { handleRoomsRequest } from "../party/directory";
@@ -23,7 +33,12 @@ import { Directory, directoryOf } from "./directory";
 //   /parties/forca/<sala>  Forca         /parties/mimica/<sala> Mímica
 //   /parties/monopoly/<sala> Monopoly     /parties/banco/<sala>   Banco Imobiliário
 //   /parties/domino/<sala> Dominó         /parties/adedonha/<sala> Adedonha
-//   /parties/cara/<sala>   Cara a Cara
+//   /parties/cara/<sala>   Cara a Cara    /parties/rabisco/<sala> Rabisco
+//   /parties/conchavo/<sala> Conchavo     /parties/memoria/<sala> Memória
+//   /parties/damas/<sala>  Damas          /parties/minas/<sala>   Campo Minado
+//   /parties/vinteum/<sala> Vinte e Um    /parties/botao/<sala>   Futebol de Botão
+//   /parties/sinuca/<sala> Sinuca         /parties/minigolfe/<sala> Minigolfe
+//   /parties/trivia/<sala> Trivia
 export const Main = partyServer(FodinhaRoom, "fodinha");
 export const Ludo = partyServer(LudoRoom, "ludo");
 export const Dobble = partyServer(DobbleRoom, "dobble");
@@ -35,6 +50,16 @@ export const Banco = partyServer(BancoRoom, "banco");
 export const Domino = partyServer(DominoRoom, "domino");
 export const Adedonha = partyServer(AdedonhaRoom, "adedonha");
 export const Cara = partyServer(CaraRoom, "cara");
+export const Rabisco = partyServer(RabiscoRoom, "rabisco");
+export const Conchavo = partyServer(ConchavoRoom, "conchavo");
+export const Memoria = partyServer(MemoriaRoom, "memoria");
+export const Damas = partyServer(DamasRoom, "damas");
+export const Minas = partyServer(MinasRoom, "minas");
+export const Vinteum = partyServer(VinteumRoom, "vinteum");
+export const Botao = partyServer(BotaoRoom, "botao");
+export const Sinuca = partyServer(SinucaRoom, "sinuca");
+export const Minigolfe = partyServer(MinigolfeRoom, "minigolfe");
+export const Trivia = partyServer(TriviaRoom, "trivia");
 
 // Not a game: the live room list of the home page (GET /rooms).
 export { Directory };
